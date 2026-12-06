@@ -560,18 +560,22 @@ static void draw_rule_form(flux_app_t *app)
     s_hit(app, save, FLUX_ACT_SAVE_RULE, 0U);
 }
 
+bool flux_clay_txn_layout(flux_app_t *app, ui_rect_t *rects);
+
 static void draw_new_txn(flux_app_t *app)
 {
     ui_t *ui = &app->ui;
     s_header(app, flux_i18n(app->settings.lang, STR_NEW_ENTRY), true);
-    const ui_rect_t flow = ui_rect(UI_MARGIN, 74, ui->width - UI_MARGIN * 2, 46);
+    ui_rect_t slots[8];
+    const bool editorial = flux_clay_txn_layout(app, slots);
+    const ui_rect_t flow = editorial ? slots[0] : ui_rect(UI_MARGIN, 74, ui->width - UI_MARGIN * 2, 46);
     ui_segment(ui, flow, flux_i18n(app->settings.lang, STR_INCOME),
                flux_i18n(app->settings.lang, STR_EXPENSE),
                app->txn_form.flow == (uint8_t)FLUX_FLOW_IN ? 0 : 1);
     s_hit(app, ui_rect(flow.x, flow.y, flow.w / 2, flow.h), FLUX_ACT_SEG_IN, 0U);
     s_hit(app, ui_rect(flow.x + flow.w / 2, flow.y, flow.w / 2, flow.h),
           FLUX_ACT_SEG_OUT, 0U);
-    const ui_rect_t source = ui_rect(UI_MARGIN, 128, ui->width - UI_MARGIN * 2, 46);
+    const ui_rect_t source = editorial ? slots[1] : ui_rect(UI_MARGIN, 128, ui->width - UI_MARGIN * 2, 46);
     ui_segment(ui, source, flux_i18n(app->settings.lang, STR_TXN_KNOWN),
                flux_i18n(app->settings.lang, STR_ONE_OFF), app->txn_form.known ? 0 : 1);
     s_hit(app, ui_rect(source.x, source.y, source.w / 2, source.h), FLUX_ACT_SEG_KNOWN,
@@ -579,7 +583,7 @@ static void draw_new_txn(flux_app_t *app)
     s_hit(app, ui_rect(source.x + source.w / 2, source.y, source.w / 2, source.h),
           FLUX_ACT_SEG_ONE_OFF, 0U);
 
-    const ui_rect_t name_rect = ui_rect(UI_MARGIN, 184, ui->width - UI_MARGIN * 2, 56);
+    const ui_rect_t name_rect = editorial ? slots[2] : ui_rect(UI_MARGIN, 184, ui->width - UI_MARGIN * 2, 56);
     if (app->txn_form.known) {
         const flux_entry_t *entry = flux_book_entry_const(&app->book,
                                                           app->txn_form.entry_id);
@@ -596,7 +600,7 @@ static void draw_new_txn(flux_app_t *app)
     }
     char date[40];
     flux_i18n_date_full(app->settings.lang, app->txn_form.date, date, sizeof(date));
-    form_field(app, ui_rect(UI_MARGIN, 248, 356, 60),
+    form_field(app, editorial ? slots[3] : ui_rect(UI_MARGIN, 248, 356, 60),
                flux_i18n(app->settings.lang, STR_DATE), date, false, FLUX_FIELD_TXN_DATE);
     char amount[48];
     if (app->txn_form.amount_text[0] != '\0') {
@@ -604,32 +608,55 @@ static void draw_new_txn(flux_app_t *app)
     } else {
         amount[0] = '\0';
     }
-    const ui_rect_t amount_rect = ui_rect(396, 248, ui->width - 396 - UI_MARGIN, 60);
-    form_field(app, amount_rect, flux_i18n(app->settings.lang, STR_AMOUNT),
-               amount[0] != '\0' ? amount :
-               flux_i18n(app->settings.lang, STR_TAP_TO_TYPE),
-               amount[0] == '\0', FLUX_FIELD_TXN_AMOUNT);
+    const ui_rect_t amount_rect = editorial ? slots[4] : ui_rect(396, 248, ui->width - 396 - UI_MARGIN, 60);
+    if (editorial) {
+        const bool entered = amount[0] != 0;
+        if (!entered) s_money_text(app, 0, false, amount, sizeof(amount));
+        const int reserve = entered ? 54 : 0;
+        ui_font_t font = UI_FONT_40;
+        while (font > UI_FONT_12 &&
+               ui_text_width(ui, amount, font, UI_BOLD) > amount_rect.w - reserve)
+            font = (ui_font_t)(font - 1);
+        ui_text(ui, amount_rect.x, amount_rect.y + 28,
+                s_tr(app, STR_AMOUNT), UI_FONT_16, UI_REGULAR);
+        ui_text(ui, amount_rect.x, amount_rect.y + 78, amount, font, UI_BOLD);
+        if (amount_rect.h >= 136)
+            ui_text_fit(ui, amount_rect.x, amount_rect.y + 110, amount_rect.w - reserve,
+                        s_tr(app, STR_TAP_TO_TYPE), UI_FONT_12, UI_REGULAR);
+        ui_line(ui, amount_rect.x, amount_rect.y + amount_rect.h - 2,
+                amount_rect.x + amount_rect.w - 1, amount_rect.y + amount_rect.h - 2,
+                app->error_field == FLUX_FIELD_TXN_AMOUNT ? 4 : 1);
+        s_hit(app, ui_rect(amount_rect.x, amount_rect.y, amount_rect.w - reserve,
+                           amount_rect.h), FLUX_ACT_FIELD, FLUX_FIELD_TXN_AMOUNT);
+    } else {
+        form_field(app, amount_rect, s_tr(app, STR_AMOUNT),
+                   amount[0] != 0 ? amount : s_tr(app, STR_TAP_TO_TYPE),
+                   amount[0] == 0, FLUX_FIELD_TXN_AMOUNT);
+    }
     if (app->txn_form.amount_text[0] != '\0') {
         clear_button(app, amount_rect);
     }
     const flux_account_t *account = flux_book_account_const(&app->book,
                                                             app->txn_form.account_id);
-    const ui_rect_t account_rect = ui_rect(UI_MARGIN, 316, 496, 56);
+    const ui_rect_t account_rect = editorial ? slots[5] : ui_rect(UI_MARGIN, 316, 496, 56);
     ui_field(ui, account_rect, flux_i18n(app->settings.lang, STR_ACCOUNT),
              account != NULL ? account->name :
              flux_i18n(app->settings.lang, STR_CHOOSE_ACCOUNT), account == NULL, false,
              app->error_field == FLUX_FIELD_TXN_ACCOUNT);
     s_hit(app, account_rect, FLUX_ACT_PICK_ACCOUNT_TXN, 0U);
-    const ui_rect_t settled_rect = ui_rect(536, 316, ui->width - 536 - UI_MARGIN, 56);
+    const ui_rect_t settled_rect = editorial ? slots[6] : ui_rect(536, 316, ui->width - 536 - UI_MARGIN, 56);
     ui_checkbox(ui, settled_rect,
                 flux_i18n(app->settings.lang,
                           app->txn_form.flow == (uint8_t)FLUX_FLOW_IN ?
                           STR_ALREADY_RECEIVED : STR_ALREADY_PAID),
                 app->txn_form.settled);
     s_hit(app, settled_rect, FLUX_ACT_CHK_SETTLED, 0U);
-    form_save(app, flux_i18n(app->settings.lang, STR_SAVE_TXN), FLUX_ACT_SAVE_TXN);
+    if (editorial) {
+        ui_button(ui, slots[7], s_tr(app, STR_SAVE_TXN), UI_BTN_PRIMARY);
+        s_hit(app, slots[7], FLUX_ACT_SAVE_TXN, 0U);
+    } else form_save(app, s_tr(app, STR_SAVE_TXN), FLUX_ACT_SAVE_TXN);
     if (app->book.account_count == 0U) {
-        ui_text_centered(ui, ui_rect(0, 452, ui->width, 22),
+        ui_text_centered(ui, ui_rect(0, ui->height - 26, ui->width, 22),
                          flux_i18n(app->settings.lang, STR_NEED_ACCOUNT), UI_FONT_12,
                          UI_BOLD);
     }
