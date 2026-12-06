@@ -6,36 +6,17 @@
 #include "dates.h"
 #include "money.h"
 
-extern const uint8_t u8g2_font_solar_os_default_r_12_tf[];
-extern const uint8_t u8g2_font_solar_os_default_b_12_tf[];
-extern const uint8_t u8g2_font_solar_os_default_r_16_tf[];
-extern const uint8_t u8g2_font_solar_os_default_b_16_tf[];
-extern const uint8_t u8g2_font_solar_os_default_r_20_tf[];
-extern const uint8_t u8g2_font_solar_os_default_b_20_tf[];
-extern const uint8_t u8g2_font_solar_os_default_r_24_tf[];
-extern const uint8_t u8g2_font_solar_os_default_b_24_tf[];
-extern const uint8_t u8g2_font_solar_os_default_r_28_tf[];
-extern const uint8_t u8g2_font_solar_os_default_b_28_tf[];
-extern const uint8_t u8g2_font_solar_os_default_r_40_tf[];
-extern const uint8_t u8g2_font_solar_os_default_b_40_tf[];
-
+/* FreeUniversal proportional bitmap faces. Keep all sizes in a shared
+ * table so text measurement and rasterization always use the same face. */
 static const uint8_t *font_data(ui_font_t font, ui_weight_t weight)
 {
     static const uint8_t *const regular[] = {
-        u8g2_font_solar_os_default_r_12_tf,
-        u8g2_font_solar_os_default_r_16_tf,
-        u8g2_font_solar_os_default_r_20_tf,
-        u8g2_font_solar_os_default_r_24_tf,
-        u8g2_font_solar_os_default_r_28_tf,
-        u8g2_font_solar_os_default_r_40_tf,
+        u8g2_font_fur11_tf, u8g2_font_fur14_tf, u8g2_font_fur17_tf,
+        u8g2_font_fur20_tf, u8g2_font_fur25_tf, u8g2_font_fur35_tf,
     };
     static const uint8_t *const bold[] = {
-        u8g2_font_solar_os_default_b_12_tf,
-        u8g2_font_solar_os_default_b_16_tf,
-        u8g2_font_solar_os_default_b_20_tf,
-        u8g2_font_solar_os_default_b_24_tf,
-        u8g2_font_solar_os_default_b_28_tf,
-        u8g2_font_solar_os_default_b_40_tf,
+        u8g2_font_fub11_tf, u8g2_font_fub14_tf, u8g2_font_fub17_tf,
+        u8g2_font_fub20_tf, u8g2_font_fub25_tf, u8g2_font_fub35_tf,
     };
     const int index = (int)font;
     return weight == UI_BOLD ? bold[index] : regular[index];
@@ -122,8 +103,8 @@ static ui_rect_t scaled_rect(const ui_t *ui, ui_rect_t rect)
 
 static ui_font_t mapped_font(const ui_t *ui, ui_font_t font)
 {
-    static const uint8_t readable[] = {1, 2, 4, 4, 4, 5};
-    static const uint8_t compact[] = {0, 0, 1, 1, 2, 2};
+    static const uint8_t readable[] = {0, 1, 2, 3, 4, 5};
+    static const uint8_t compact[] = {0, 0, 0, 1, 1, 3};
     const int index = (int)font;
     return (ui_font_t)(ui->scale > 1 ? compact[index] : readable[index]);
 }
