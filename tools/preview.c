@@ -92,22 +92,22 @@ static void render(const char *name)
 static void seed_demo(void)
 {
     flux_book_t *book = &app.book;
-    const uint16_t picpay = flux_book_add_account(book, "PicPay", "PicPay", "Anderson",
-                                                  20000);
-    const uint16_t mercadopago = flux_book_add_account(book, "MercadoPago",
-                                                       "Mercado Pago", "Andrea", 352140);
-    const uint16_t nubank = flux_book_add_account(book, "Nubank", "Nubank", "Anderson",
-                                                  125075);
+    const uint16_t picpay = flux_book_add_account(book, "Conta A", "Conta A", "Demo A",
+                                                  12345);
+    const uint16_t mercadopago = flux_book_add_account(book, "Conta B",
+                                                       "Banco B", "Demo B", 234567);
+    const uint16_t nubank = flux_book_add_account(book, "Conta C", "Conta C", "Demo A",
+                                                  345678);
     const uint16_t academia = flux_book_add_entry(book, "Academia", FLUX_FLOW_OUT, true,
-                                                  12000);
+                                                  8900);
     (void)flux_book_add_entry(book, "Mercado", FLUX_FLOW_OUT, false, 0);
     const uint16_t internet = flux_book_add_entry(book, "Internet", FLUX_FLOW_OUT, true,
                                                   9990);
-    const uint16_t cpfl = flux_book_add_entry(book, "CPFL", FLUX_FLOW_OUT, true, 18050);
+    const uint16_t cpfl = flux_book_add_entry(book, "Energia", FLUX_FLOW_OUT, true, 18050);
     const uint16_t salario = flux_book_add_entry(book, "Salário", FLUX_FLOW_IN, true,
-                                                 520000);
+                                                 450000);
     const uint16_t adiantamento = flux_book_add_entry(book, "Adiantamento", FLUX_FLOW_IN,
-                                                      true, 80000);
+                                                      true, 65000);
     (void)flux_book_add_entry(book, "Freela", FLUX_FLOW_IN, false, 0);
     flux_book_add_rule(book, academia, 1UL << 19, false, mercadopago);
     flux_book_add_rule(book, internet, 1UL << 19, false, 0);
@@ -117,24 +117,24 @@ static void seed_demo(void)
 
     flux_book_add_txn(book, "Mercado", FLUX_FLOW_OUT, 18745,
                       flux_date_make(2026, 12, 19), picpay, true, 0, flux_date_zero());
-    flux_book_add_txn(book, "Salário", FLUX_FLOW_IN, 520000,
+    flux_book_add_txn(book, "Salário", FLUX_FLOW_IN, 450000,
                       flux_date_make(2026, 12, 18), mercadopago, true, 0,
                       flux_date_zero());
-    flux_book_add_txn(book, "Freela", FLUX_FLOW_IN, 120000,
+    flux_book_add_txn(book, "Freela", FLUX_FLOW_IN, 90000,
                       flux_date_make(2026, 12, 17), picpay, false, 0, flux_date_zero());
-    flux_book_add_txn(book, "Academia", FLUX_FLOW_OUT, 12000,
+    flux_book_add_txn(book, "Academia", FLUX_FLOW_OUT, 8900,
                       flux_date_make(2026, 12, 16), mercadopago, true, 0,
                       flux_date_zero());
-    flux_book_add_txn(book, "Adiantamento", FLUX_FLOW_IN, 80000,
+    flux_book_add_txn(book, "Adiantamento", FLUX_FLOW_IN, 65000,
                       flux_date_make(2026, 12, 15), picpay, true, 0, flux_date_zero());
     flux_book_add_txn(book, "Internet", FLUX_FLOW_OUT, 9990,
                       flux_date_make(2026, 12, 12), nubank, true, 0, flux_date_zero());
     flux_book_add_txn(book, "Mercado", FLUX_FLOW_OUT, 5420,
                       flux_date_make(2026, 12, 6), mercadopago, false, 0,
                       flux_date_zero());
-    flux_book_add_txn(book, "CPFL", FLUX_FLOW_OUT, 18050,
+    flux_book_add_txn(book, "Energia", FLUX_FLOW_OUT, 18050,
                       flux_date_make(2026, 11, 30), nubank, true, 0, flux_date_zero());
-    flux_book_add_txn(book, "Salário", FLUX_FLOW_IN, 520000,
+    flux_book_add_txn(book, "Salário", FLUX_FLOW_IN, 450000,
                       flux_date_make(2026, 11, 28), mercadopago, true, 0,
                       flux_date_zero());
     flux_app_data_changed(&app);
