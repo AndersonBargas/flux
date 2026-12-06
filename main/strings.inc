@@ -156,6 +156,11 @@
     X(STR_LANG_HINT, "Applies immediately.", "Aplica-se imediatamente.") \
     X(STR_CURRENCY, "Currency symbol", "Símbolo da moeda") \
     X(STR_CURRENCY_HINT, "Amounts stay in Brazilian reais.", "Os valores continuam em reais.") \
+    X(STR_FLUX_KEYBOARD, "Flux keyboard", "Teclado do Flux") \
+    X(STR_FLUX_KEYBOARD_HINT, "Off uses the SolarOS screen keyboard.", "Desligado usa o teclado virtual do SolarOS.") \
+    X(STR_OFF, "Off", "Desligado") \
+    X(STR_ON, "On", "Ligado") \
+    X(STR_KEYBOARD_FALLBACK, "SolarOS keyboard unavailable; using the Flux keyboard.", "Teclado do SolarOS indisponível; usando o teclado do Flux.") \
     X(STR_ABOUT, "About Flux", "Sobre o Flux") \
     X(STR_ABOUT_TEXT, "A local-first finance notebook for SolarOS. No cloud, no accounts, no tracking.", "Um caderno financeiro local para o SolarOS. Sem nuvem, sem conta, sem rastreio.") \
     X(STR_VERSION, "Version", "Versão") \

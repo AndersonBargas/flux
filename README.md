@@ -3,8 +3,8 @@
 Local-first personal finance for the **reTerminal Sticky** on **SolarOS**.
 
 Flux is a native SolarOS C application: a single 1-bit canvas, large touch
-targets, an on-device keyboard and keypad, and a small tab-separated data
-file. No network, no account, no background sync.
+targets, an optional Flux keyboard/keypad, the SolarOS screen keyboard, and a
+small tab-separated data file. No network, no account, no background sync.
 
 ![Flux home](docs/screenshots/home-en.png)
 
@@ -14,6 +14,13 @@ file. No network, no account, no background sync.
 
 Portuguese is available in Settings. Amounts are always Brazilian reais; the
 symbol setting changes only how they are written.
+
+## Design
+
+- [UX audit](docs/UX_AUDIT.md) — findings, evidence and physical-size analysis.
+- [Design system](docs/DESIGN_SYSTEM.md) — tokens, components, type, touch and e-paper rules.
+- [UX roadmap](docs/UX_ROADMAP.md) — incremental implementation plan and acceptance gates.
+- [Responsive layout study](docs/RESPONSIVE_LAYOUT.md) — Clay/LVGL/Yoga/custom evaluation, five-size PoC and migration plan.
 
 ## What it does
 
@@ -37,15 +44,18 @@ expected today. Without a due item the bell has no badge.
 ## Requirements
 
 - Seeed Studio **reTerminal Sticky** (800 × 480 mono e-paper, GT911 touch).
-- SolarOS with the **native modules** service and the full graphics stack. The
+- SolarOS with the **native modules** service, the full graphics stack, the
+  `jobs` service, and the optional `screen-keyboard` job. The
   current `full` flavor includes both; the Sticky must expose `mono1`
   foreground video, pointer events, and `file_size` / `read_file` /
   `replace_file`.
 - ESP-IDF **5.5.x** to build the module. The `espressif/elf_loader` managed
   component is fetched by the component manager.
 
-The app targets the Sticky's native 800 × 480 surface. Layouts are tuned for
-that size; other display sizes are not supported or tested.
+The app targets the Sticky's native 800 × 480 horizontal surface and supports
+the OS scale-2 400 × 240 compact canvas as a larger-type mode. Layouts are tuned
+for those two horizontal canvases; other display sizes and portrait are not yet
+supported or tested.
 
 ## Build
 
@@ -158,6 +168,10 @@ received. One-off pending entries can be settled from Timeline → entry →
 - **Language**: EN-US (default) or PT-BR. It applies immediately.
 - **Currency symbol**: `$` (default) or `R$`. This is a display glyph only;
   amounts remain Brazilian reais.
+- **Flux keyboard**: off by default. When off, text fields use the SolarOS
+  `screen-keyboard` job; Flux starts or restarts it with `visible=on` when a
+  text field is focused. When on, Flux uses its own compact keyboard. If the
+  SolarOS job is unavailable, Flux falls back to its own keyboard automatically.
 
 ## Limits and data
 

@@ -63,6 +63,7 @@ static void test_store_roundtrip(void)
     flux_book_init(&book);
     settings.lang = FLUX_LANG_PT;
     settings.currency = FLUX_CURRENCY_REAL;
+    settings.flux_keyboard = true;
     assert(flux_book_add_account(&book, "Conta Ágil", "Banco do Brasil", "João", -1500) != 0U);
     const uint16_t picpay = flux_book_add_account(&book, "PicPay", "PicPay", "Anderson", 20000);
     const uint16_t mercado = flux_book_add_account(&book, "MercadoPago", "Mercado Pago", "Andrea", 352140);
@@ -95,6 +96,7 @@ static void test_store_roundtrip(void)
     assert(!error);
     assert(loaded_settings.lang == FLUX_LANG_PT);
     assert(loaded_settings.currency == FLUX_CURRENCY_REAL);
+    assert(loaded_settings.flux_keyboard);
     assert(loaded.account_count == 3U);
     assert(loaded.entry_count == 3U);
     assert(loaded.rule_count == 3U);

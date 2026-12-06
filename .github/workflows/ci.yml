@@ -23,6 +23,9 @@ jobs:
       - name: Touch UI flow tests
         run: make ui-test
 
+      - name: Compact layout touch tests
+        run: make compact-test
+
       - name: SolarOS foreground harness
         run: make device-test
 
