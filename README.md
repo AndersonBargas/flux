@@ -20,6 +20,7 @@ symbol setting changes only how they are written.
 - [UX audit](docs/UX_AUDIT.md) — findings, evidence and physical-size analysis.
 - [Design system](docs/DESIGN_SYSTEM.md) — tokens, components, type, touch and e-paper rules.
 - [UX roadmap](docs/UX_ROADMAP.md) — incremental implementation plan and acceptance gates.
+- [Responsive layout study](docs/RESPONSIVE_LAYOUT.md) — Clay/LVGL/Yoga/custom evaluation, five-size PoC and migration plan.
 
 ## What it does
 

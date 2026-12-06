@@ -408,4 +408,4 @@ A design-system implementation is accepted when:
 - No use of a browser-style 44 px target as a justification for 3.9 mm controls.
 - No “pixel-perfect” claim from a raster preview alone; the panel is the final acceptance.
 
-The next document, [UX_ROADMAP.md](UX_ROADMAP.md), turns these decisions into an incremental implementation sequence with file-level dependencies and acceptance gates.
+The next document, [UX_ROADMAP.md](UX_ROADMAP.md), turns these decisions into an incremental implementation sequence with file-level dependencies and acceptance gates. The layout-engine study and isolated five-size PoC are in [RESPONSIVE_LAYOUT.md](RESPONSIVE_LAYOUT.md).
