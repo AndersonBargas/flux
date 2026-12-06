@@ -287,6 +287,47 @@ int main(void)
     tap(FLUX_ACT_BACK, 0U);
     assert(app.screen == FLUX_SCREEN_HOME);
 
+    /* A known entry prefills its amount and can be saved in one pass. */
+    flux_app_open_new_txn(&app);
+    tap(FLUX_ACT_PICK_ENTRY_TXN, 0U);
+    tap(FLUX_ACT_PICK_OPTION, entry_id);
+    assert(app.txn_form.entry_id == entry_id);
+    assert(app.txn_form.amount_cents == 12000);
+    tap(FLUX_ACT_PICK_ACCOUNT_TXN, 0U);
+    tap(FLUX_ACT_PICK_OPTION, account_id);
+    tap(FLUX_ACT_CHK_SETTLED, 0U);
+    tap(FLUX_ACT_SAVE_TXN, 0U);
+    assert(app.book.txns[0].amount_cents == 12000);
+    assert(strcmp(app.book.txns[0].name, "Academia") == 0);
+    assert(app.book.txns[0].settled == 1U);
+
+    /* Portuguese accents are two-byte UTF-8 and insert as one character. */
+    flux_app_open_new_txn(&app);
+    tap(FLUX_ACT_SEG_ONE_OFF, 0U);
+    tap(FLUX_ACT_FIELD, FLUX_FIELD_TXN_NAME);
+    tap(FLUX_ACT_KB_SHIFT, 0U);
+    tap(FLUX_ACT_KB_LAYOUT, FLUX_KEYBOARD_ACCENTS);
+    tap(FLUX_ACT_KB_CHAR, 0xE7U);
+    tap(FLUX_ACT_KB_DONE, 0U);
+    assert(strcmp(app.txn_form.name, "\xC3\xA7") == 0);
+
+    /* Backing out of a form returns to its list. */
+    flux_app_go_accounts(&app);
+    flux_app_open_account_form(&app, account_id);
+    tap(FLUX_ACT_BACK, 0U);
+    assert(app.screen == FLUX_SCREEN_ACCOUNTS);
+
+    /* Deleting a recurring rule goes through the same confirmation dialog. */
+    const uint16_t deleted_rule = app.book.rules[0].id;
+    const uint16_t rules_before = app.book.rule_count;
+    flux_app_go_rules(&app, FLUX_FLOW_OUT);
+    tap(FLUX_ACT_ROW_RULE, deleted_rule);
+    tap(FLUX_ACT_DELETE, 0U);
+    assert(app.modal == FLUX_MODAL_CONFIRM);
+    tap(FLUX_ACT_CONFIRM_YES, 0U);
+    assert(app.book.rule_count == rules_before - 1U);
+    assert(flux_book_rule_const(&app.book, deleted_rule) == NULL);
+
     printf("ui flow tests passed\n");
     return 0;
 }
