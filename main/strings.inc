@@ -18,7 +18,7 @@
     X(STR_SELECT, "Select", "Selecionar") \
     X(STR_NEW, "New", "Novo") \
     X(STR_SAVED, "Saved.", "Salvo.") \
-    X(STR_SAVE_ERROR, "Could not save. Check the SD card.", "Não foi possível salvar. Verifique o cartão SD.") \
+    X(STR_SAVE_ERROR, "Could not save. Check storage.", "Não foi possível salvar. Verifique o armazenamento.") \
     X(STR_DATA_ERROR, "Data file is unreadable. Starting empty.", "Arquivo de dados ilegível. Começando vazio.") \
     X(STR_DELETED, "Deleted.", "Excluído.") \
     X(STR_EMPTY_VALUE, "---", "---") \

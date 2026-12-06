@@ -201,6 +201,20 @@ int main(int argc, char **argv)
     render("pt-07-balance");
     flux_app_go_settings(&app);
     render("pt-08-settings");
+
+    char empty_path[300];
+    snprintf(empty_path, sizeof(empty_path), "%s/flux-empty.tsv", out_dir);
+    remove(empty_path);
+    flux_app_init(&app, &io, empty_path, flux_date_make(2026, 12, 20), 800, 480, 0);
+    render("empty-home");
+    flux_app_go_accounts(&app);
+    render("empty-accounts");
+    flux_app_go_balance(&app);
+    render("empty-balance");
+    flux_app_go_reminders(&app);
+    render("empty-reminders");
+    flux_app_go_timeline(&app);
+    render("empty-timeline");
     printf("preview written to %s\n", out_dir);
     return 0;
 }

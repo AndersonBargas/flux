@@ -471,9 +471,18 @@ static void draw_entry_form(flux_app_t *app)
     if (app->entry_form.has_amount) {
         clear_button(app, amount_rect);
     }
-    ui_text_fit(ui, UI_MARGIN, 306, ui->width - UI_MARGIN * 2,
-                flux_i18n(app->settings.lang, STR_ENTRY_AMOUNT_HINT), UI_FONT_12,
-                UI_REGULAR);
+    if (editing) {
+        ui_text_fit(ui, UI_MARGIN, 306, ui->width - UI_MARGIN * 2,
+                    flux_i18n(app->settings.lang, STR_TYPE_LOCKED), UI_FONT_12,
+                    UI_BOLD);
+        ui_text_fit(ui, UI_MARGIN, 328, ui->width - UI_MARGIN * 2,
+                    flux_i18n(app->settings.lang, STR_ENTRY_AMOUNT_HINT), UI_FONT_12,
+                    UI_REGULAR);
+    } else {
+        ui_text_fit(ui, UI_MARGIN, 306, ui->width - UI_MARGIN * 2,
+                    flux_i18n(app->settings.lang, STR_ENTRY_AMOUNT_HINT), UI_FONT_12,
+                    UI_REGULAR);
+    }
     form_save(app, flux_i18n(app->settings.lang, STR_SAVE), FLUX_ACT_SAVE_ENTRY);
 }
 
@@ -717,11 +726,17 @@ static void draw_balance(flux_app_t *app)
                   total_card.y + 82, count_line);
     u8g2_SetDrawColor(ui->g, 1);
     if (app->book.account_count == 0U) {
-        s_empty_state(app, UI_ICON_WALLET,
-                      flux_i18n(app->settings.lang, STR_ACCOUNT_EMPTY),
-                      flux_i18n(app->settings.lang, STR_BALANCE_EMPTY_HINT),
-                      flux_i18n(app->settings.lang, STR_ADD_ACCOUNT),
-                      FLUX_ACT_ADD_ACCOUNT);
+        ui_icon_tile(ui, ui_rect(ui->width / 2 - 28, 202, 56, 56), UI_ICON_WALLET,
+                     false);
+        ui_text_fit_centered(ui, ui_rect(UI_MARGIN, 270, ui->width - UI_MARGIN * 2, 30),
+                             flux_i18n(app->settings.lang, STR_ACCOUNT_EMPTY),
+                             UI_FONT_20, UI_BOLD);
+        ui_text_fit_centered(ui, ui_rect(UI_MARGIN, 306, ui->width - UI_MARGIN * 2, 22),
+                             flux_i18n(app->settings.lang, STR_BALANCE_EMPTY_HINT),
+                             UI_FONT_12, UI_REGULAR);
+        const ui_rect_t add = ui_rect(ui->width / 2 - 130, 338, 260, 54);
+        ui_button(ui, add, flux_i18n(app->settings.lang, STR_ADD_ACCOUNT), UI_BTN_PRIMARY);
+        s_hit(app, add, FLUX_ACT_ADD_ACCOUNT, 0U);
         return;
     }
     const int per_page = 4;
@@ -774,7 +789,6 @@ static void draw_reminders(flux_app_t *app)
         flux_str_copy(summary, sizeof(summary),
                       flux_i18n(app->settings.lang, STR_NOTHING_TODAY));
     }
-    ui_text(ui, UI_MARGIN, 78, summary, UI_FONT_16, UI_BOLD);
     if (app->reminder_count == 0) {
         s_empty_state(app, UI_ICON_BELL,
                       flux_i18n(app->settings.lang, STR_NOTHING_TODAY),
@@ -783,6 +797,7 @@ static void draw_reminders(flux_app_t *app)
                       FLUX_ACT_HOME_REGISTRATIONS);
         return;
     }
+    ui_text(ui, UI_MARGIN, 78, summary, UI_FONT_16, UI_BOLD);
     const int per_page = 3;
     const int pages = (app->reminder_count + per_page - 1) / per_page;
     if (app->reminder_page >= pages) {
