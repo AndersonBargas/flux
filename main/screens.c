@@ -114,11 +114,11 @@ static void registration_card(flux_app_t *app, ui_rect_t rect, ui_icon_t icon,
                               flux_action_t action)
 {
     ui_t *ui = &app->ui;
-    ui_frame_round(ui, rect, 14, 2);
-    ui_icon_tile(ui, ui_rect(rect.x + 20, rect.y + 24, 56, 56), icon, false);
-    ui_text_fit(ui, rect.x + 92, rect.y + 54, rect.w - 112, title, UI_FONT_20,
+    ui_divider(ui, rect.x, rect.y + rect.h - 1, rect.w);
+    ui_icon(ui, icon, ui_rect(rect.x + 12, rect.y + 22, 38, 38), false);
+    ui_text_fit(ui, rect.x + 64, rect.y + 50, rect.w - 84, title, UI_FONT_20,
                 UI_BOLD);
-    ui_text_fit(ui, rect.x + 20, rect.y + 124, rect.w - 40, hint, UI_FONT_12,
+    ui_text_fit(ui, rect.x + 12, rect.y + 96, rect.w - 24, hint, UI_FONT_12,
                 UI_REGULAR);
     s_hit(app, rect, action, 0U);
 }
@@ -154,7 +154,7 @@ static void draw_settings(flux_app_t *app)
     s_header(app, flux_i18n(app->settings.lang, STR_SETTINGS), true);
     const int x = UI_MARGIN;
     const int w = app->width - UI_MARGIN * 2;
-    ui_frame_round(ui, ui_rect(x, 80, w, 116), 12, 2);
+    ui_divider(ui, x, 196, w);
     ui_text(ui, x + 20, 108, flux_i18n(app->settings.lang, STR_LANGUAGE), UI_FONT_20,
             UI_BOLD);
     ui_text(ui, x + 20, 130, flux_i18n(app->settings.lang, STR_LANG_HINT), UI_FONT_12,
@@ -166,7 +166,7 @@ static void draw_settings(flux_app_t *app)
     s_hit(app, ui_rect(language.x + language.w / 2, language.y, language.w / 2,
                        language.h), FLUX_ACT_LANG_PT, 0U);
 
-    ui_frame_round(ui, ui_rect(x, 208, w, 116), 12, 2);
+    ui_divider(ui, x, 324, w);
     ui_text(ui, x + 20, 236, flux_i18n(app->settings.lang, STR_CURRENCY), UI_FONT_20,
             UI_BOLD);
     ui_text(ui, x + 20, 258, flux_i18n(app->settings.lang, STR_CURRENCY_HINT),
@@ -178,7 +178,7 @@ static void draw_settings(flux_app_t *app)
     s_hit(app, ui_rect(currency.x + currency.w / 2, currency.y, currency.w / 2,
                        currency.h), FLUX_ACT_CUR_REAL, 0U);
 
-    ui_frame_round(ui, ui_rect(x, 336, w, 116), 12, 2);
+    ui_divider(ui, x, 452, w);
     ui_text(ui, x + 20, 364, flux_i18n(app->settings.lang, STR_FLUX_KEYBOARD),
             UI_FONT_20, UI_BOLD);
     ui_text_fit(ui, x + 20, 386, w - 40,
@@ -798,8 +798,8 @@ static void draw_reminders(flux_app_t *app)
         const flux_reminder_t *reminder = &app->reminders[index];
         const ui_rect_t row = ui_rect(UI_MARGIN, 96 + i * 108,
                                       ui->width - UI_MARGIN * 2, 100);
-        ui_frame_round(ui, row, 12, 2);
-        ui_text_fit(ui, row.x + 16, row.y + 32, row.w - 380, reminder->name,
+        ui_divider(ui, row.x, row.y + row.h - 1, row.w);
+        ui_text_fit(ui, row.x, row.y + 32, row.w - 380, reminder->name,
                     UI_FONT_20, UI_BOLD);
         const flux_account_t *account = flux_book_account_const(&app->book,
                                                                 reminder->account_id);
@@ -812,7 +812,7 @@ static void draw_reminders(flux_app_t *app)
                           reminder->flow == (uint8_t)FLUX_FLOW_IN ?
                           STR_RULE_SHIFT_IN : STR_RULE_SHIFT_OUT) :
                 flux_i18n_flow(app->settings.lang, (flux_flow_t)reminder->flow));
-        ui_text_fit(ui, row.x + 16, row.y + 58, row.w - 380, detail, UI_FONT_12,
+        ui_text_fit(ui, row.x, row.y + 58, row.w - 380, detail, UI_FONT_12,
                     UI_REGULAR);
         if (reminder->has_amount) {
             char amount[48];
