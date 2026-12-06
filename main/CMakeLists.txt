@@ -13,6 +13,7 @@ idf_component_register(
         "modals.c"
         "money.c"
         "screens.c"
+        "home_clay.c"
         "store.c"
         "ui.c"
         ${U8G2_SOURCES}
