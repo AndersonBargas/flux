@@ -31,3 +31,36 @@ jobs:
 
       - name: Render every screen
         run: make preview
+
+      - name: Convert native frames to PNG
+        run: |
+          python3 -m pip install --user pillow
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          src = Path("build-host/screens")
+          dst = Path("build-host/preview-png")
+          dst.mkdir(parents=True, exist_ok=True)
+          frames = sorted(src.glob("*.pbm"))
+          if not frames:
+              raise SystemExit("No native preview frames produced")
+          for frame in frames:
+              with Image.open(frame) as image:
+                  image.convert("1").save(dst / (frame.stem + ".png"))
+          print(f"Converted {len(frames)} native frames")
+          PY
+
+      - name: Upload screen previews
+        id: previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: flux-native-previews
+          path: build-host/preview-png/*.png
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Link previews from CI summary
+        run: |
+          echo "## Flux native screen previews" >> "$GITHUB_STEP_SUMMARY"
+          echo "[Download PNG previews (800x480 and 400x240)](${{ steps.previews.outputs.artifact-url }})" >> "$GITHUB_STEP_SUMMARY"
+          echo "Rendered by the actual 1-bit canvas using fictional fixture data." >> "$GITHUB_STEP_SUMMARY"
