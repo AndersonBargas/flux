@@ -86,6 +86,23 @@ static void render(const char *name)
     char small_name[300];
     snprintf(small_name, sizeof(small_name), "%s-small", name);
     write_pbm_at(small_name, small_frame, 400, 240);
+    /* Real portrait layout, not a rotated landscape screenshot. Keep the
+     * same demo state and restore dimensions before the next screen. */
+    app.width = 480;
+    app.height = 800;
+    flux_canvas_setup(&g, frame, 480, 800);
+    flux_app_set_ui_scale(&app, 1);
+    flux_app_render(&app, &g);
+    char portrait_name[300];
+    snprintf(portrait_name, sizeof(portrait_name), "%s-portrait", name);
+    write_pbm_at(portrait_name, frame, 480, 800);
+    flux_canvas_setup(&small_g, small_frame, 240, 400);
+    flux_app_set_ui_scale(&app, 2);
+    flux_app_render(&app, &small_g);
+    snprintf(portrait_name, sizeof(portrait_name), "%s-portrait-small", name);
+    write_pbm_at(portrait_name, small_frame, 240, 400);
+    app.width = 800;
+    app.height = 480;
     flux_app_set_ui_scale(&app, 1);
 }
 
