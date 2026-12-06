@@ -3,6 +3,7 @@
 #define CLAY_DISABLE_SIMD
 #include "vendor/clay/clay.h"
 #include "screen_util.h"
+#include "dates.h"
 
 static _Alignas(64) unsigned char arena_memory[192 * 1024];
 static Clay_Context *context;
