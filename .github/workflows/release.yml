@@ -1,0 +1,105 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to release (vMAJOR.MINOR.PATCH)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: build-and-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Resolve and validate the tag
+        id: meta
+        env:
+          REQUESTED_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          tag="$REQUESTED_TAG"
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag '$tag' must match vMAJOR.MINOR.PATCH"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the tagged commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.meta.outputs.tag }}
+          fetch-depth: 0
+
+      - name: Require the tag commit to be on main
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::Tag commit is not on main"
+            exit 1
+          fi
+
+      - name: Check manifest version matches the tag
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' module.toml | head -n1)"
+          expected="${{ steps.meta.outputs.version }}"
+          if [[ "$version" != "$expected" ]]; then
+            echo "::error::module.toml version '$version' does not match tag '$expected'"
+            exit 1
+          fi
+          echo "Version $version matches ${{ steps.meta.outputs.tag }}"
+
+      - name: Host tests
+        run: make test ui-test device-test
+
+      - name: Build native module with ESP-IDF 5.5.6
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.5.6
+          target: esp32s3
+          command: idf.py set-target esp32s3 && idf.py elf
+
+      - name: Validate the ELF and manifest
+        run: python3 scripts/check_elf.py build/solaros_native_flux.app.elf
+
+      - name: Prepare release assets
+        id: assets
+        run: |
+          set -euo pipefail
+          tag="${{ steps.meta.outputs.tag }}"
+          version="${{ steps.meta.outputs.version }}"
+          asset="flux-${version}-reterminal-sticky.elf"
+          cp build/solaros_native_flux.app.elf "$asset"
+          sha256sum "$asset" > SHA256SUMS
+          python3 scripts/release_notes.py --version "$version" --tag "$tag" \
+            --asset "$asset" > release-notes.md
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
+          echo "Prepared $asset and SHA256SUMS"
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${{ steps.meta.outputs.tag }}"
+          version="${{ steps.meta.outputs.version }}"
+          asset="${{ steps.assets.outputs.asset }}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists; updating assets and notes"
+            gh release upload "$tag" "$asset" SHA256SUMS --clobber
+            gh release edit "$tag" --title "Flux $version" --notes-file release-notes.md
+          else
+            gh release create "$tag" "$asset" SHA256SUMS --verify-tag \
+              --title "Flux $version" --notes-file release-notes.md
+          fi
