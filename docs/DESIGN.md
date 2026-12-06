@@ -104,6 +104,10 @@ activates on release when the release hits the same control. Drags over lists
 change pages. A pointer reset (session switch, queue overflow) clears the
 pressed state without losing form data.
 
+The foreground key queue is a secondary input path: UP/DOWN or LEFT/RIGHT page
+through lists, and Escape closes a modal or returns to the previous screen.
+The Sticky's long DOWN press remains the operating system's app-exit action.
+
 Text fields use a custom keyboard sheet with QWERTY, digits, symbols, common
 Portuguese accents, shift, space, delete, cancel, and done. Amount fields use a
 numeric keypad with a locale decimal separator; the opening-balance keypad also

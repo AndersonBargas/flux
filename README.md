@@ -194,8 +194,9 @@ Architecture notes are in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Limitations
 
-- Touch-first: the Sticky's UP/DOWN buttons are not used; every action has a
-  touch target.
+- Touch-first; every action has a touch target. Short UP/DOWN presses page
+  through lists and Escape backs out on a keyboard (the Sticky's long DOWN
+  press remains the OS app exit).
 - Brazilian holiday rules are built in; other locales would need a holiday
   source.
 - No transfers between C/Cs, no bank synchronization, no multi-currency, and no

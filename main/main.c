@@ -153,6 +153,42 @@ static void device_read_pointer(void)
     }
 }
 
+static void device_read_key(void)
+{
+    if (!HAS_METHOD(device.app, read_key)) {
+        return;
+    }
+    for (int i = 0; i < 16; i++) {
+        solar_os_native_foreground_key_v1_t key;
+        bool available = false;
+        if (device.app->read_key(&key, &available) != SOLAR_OS_NATIVE_OK || !available) {
+            break;
+        }
+        if (key.action != SOLAR_OS_NATIVE_FOREGROUND_KEY_PRESS || key.key == 0U) {
+            continue;
+        }
+        switch (key.key) {
+        case SOLAR_OS_KEY_UP:
+            (void)flux_app_key(&app, FLUX_KEY_UP);
+            break;
+        case SOLAR_OS_KEY_DOWN:
+            (void)flux_app_key(&app, FLUX_KEY_DOWN);
+            break;
+        case SOLAR_OS_KEY_LEFT:
+            (void)flux_app_key(&app, FLUX_KEY_LEFT);
+            break;
+        case SOLAR_OS_KEY_RIGHT:
+            (void)flux_app_key(&app, FLUX_KEY_RIGHT);
+            break;
+        case SOLAR_OS_KEY_ESCAPE:
+            (void)flux_app_key(&app, FLUX_KEY_ESCAPE);
+            break;
+        default:
+            break;
+        }
+    }
+}
+
 static bool device_refresh_calendar(uint64_t now_us, bool force)
 {
     if (!force && now_us - device.last_calendar_us < 30000000ULL) {
@@ -248,6 +284,7 @@ int main(int argc, char **argv)
         const uint64_t now_us = device.app->time_us();
         (void)flux_app_tick(&app, now_us);
         device_read_pointer();
+        device_read_key();
         (void)device_refresh_calendar(now_us, false);
         if (device.app->stop_requested()) {
             break;

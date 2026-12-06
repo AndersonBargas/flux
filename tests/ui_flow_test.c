@@ -283,8 +283,11 @@ int main(void)
     assert(flux_book_txn_const(&app.book, deleted_txn) == NULL);
     assert(app.screen == FLUX_SCREEN_TIMELINE);
 
-    /* Back from the timeline returns home. */
+    /* Back from the timeline returns home, and Escape follows the same path. */
     tap(FLUX_ACT_BACK, 0U);
+    assert(app.screen == FLUX_SCREEN_HOME);
+    flux_app_go_timeline(&app);
+    assert(flux_app_key(&app, FLUX_KEY_ESCAPE));
     assert(app.screen == FLUX_SCREEN_HOME);
 
     /* A known entry prefills its amount and can be saved in one pass. */

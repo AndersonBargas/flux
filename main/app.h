@@ -77,6 +77,14 @@ typedef enum {
 } flux_keyboard_page_t;
 
 typedef enum {
+    FLUX_KEY_UP = 0,
+    FLUX_KEY_DOWN,
+    FLUX_KEY_LEFT,
+    FLUX_KEY_RIGHT,
+    FLUX_KEY_ESCAPE,
+} flux_key_t;
+
+typedef enum {
     FLUX_ACT_NONE = 0,
     FLUX_ACT_BACK,
     FLUX_ACT_MODAL_BLOCK,
@@ -299,6 +307,7 @@ void flux_app_render(flux_app_t *app, u8g2_t *g);
 /* Returns true when the frame needs to be presented again. */
 bool flux_app_pointer(flux_app_t *app, int x, int y, bool down);
 void flux_app_pointer_reset(flux_app_t *app);
+bool flux_app_key(flux_app_t *app, flux_key_t key);
 bool flux_app_tick(flux_app_t *app, uint64_t now_us);
 bool flux_app_set_today(flux_app_t *app, flux_date_t today);
 bool flux_app_flush(flux_app_t *app);

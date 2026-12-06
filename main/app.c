@@ -1624,6 +1624,52 @@ void flux_app_pointer_reset(flux_app_t *app)
     app->dirty = true;
 }
 
+bool flux_app_key(flux_app_t *app, flux_key_t key)
+{
+    if (app->modal == FLUX_MODAL_PICKER && (key == FLUX_KEY_UP || key == FLUX_KEY_LEFT ||
+                                             key == FLUX_KEY_DOWN || key == FLUX_KEY_RIGHT)) {
+        if (key == FLUX_KEY_UP || key == FLUX_KEY_LEFT) {
+            if (app->picker_page > 0U) {
+                app->picker_page--;
+                app->dirty = true;
+            }
+        } else {
+            const int pages = (app->picker_count + 3) / 4;
+            if ((int)app->picker_page + 1 < pages) {
+                app->picker_page++;
+                app->dirty = true;
+            }
+        }
+        return app->dirty;
+    }
+    if (key == FLUX_KEY_ESCAPE) {
+        if (app->modal != FLUX_MODAL_NONE) {
+            app->modal = FLUX_MODAL_NONE;
+            app->field = FLUX_FIELD_NONE;
+            app->dirty = true;
+            return true;
+        }
+        if (app->screen != FLUX_SCREEN_HOME) {
+            const flux_screen_t target = app_back_target(app);
+            app_set_screen(app, target, app_back_for_target(app, target));
+            return true;
+        }
+        return false;
+    }
+    if (app->modal != FLUX_MODAL_NONE) {
+        return false;
+    }
+    if (key == FLUX_KEY_UP || key == FLUX_KEY_LEFT) {
+        app_change_page(app, -1);
+        return app->dirty;
+    }
+    if (key == FLUX_KEY_DOWN || key == FLUX_KEY_RIGHT) {
+        app_change_page(app, 1);
+        return app->dirty;
+    }
+    return false;
+}
+
 bool flux_app_pointer(flux_app_t *app, int x, int y, bool down)
 {
     bool changed = false;
