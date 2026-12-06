@@ -1,0 +1,12 @@
+schema_version = 2
+type = "app"
+id = "flux"
+name = "Flux"
+version = "1.0.0"
+description = "Local-first personal finance for SolarOS."
+target = "esp32s3"
+native_abi = 1
+lifecycle_abi = 2
+minimum_host_api_size = 24
+required_capabilities = ["psram", "gfx", "pointer"]
+artifact = "solaros_native_flux.app.elf"
