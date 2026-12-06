@@ -226,3 +226,56 @@ bool flux_clay_home(flux_app_t *app)
     for(int i=0;i<4;i++) icon(ui,CLAY_IDI("HomeChevron",i),UI_ICON_RIGHT,false);
     return true;
 }
+
+/* Layout-only adapter for the transaction editor. The native screen keeps
+ * its field rendering and event semantics, including validation and modals. */
+bool flux_clay_txn_layout(flux_app_t *app, ui_rect_t *rects)
+{
+    int w=app->width,h=app->height;
+    bool portrait=h>w;
+    if(w<460 || h<(portrait?740:440)) return false;
+    layout_error=false;
+    if(!context){
+        Clay_SetMaxElementCount(128);
+        if(Clay_MinMemorySize()>sizeof(arena_memory)) return false;
+        context=Clay_Initialize(Clay_CreateArenaWithCapacityAndMemory(sizeof(arena_memory),arena_memory),
+            (Clay_Dimensions){w,h},(Clay_ErrorHandler){.errorHandlerFunction=clay_error});
+        if(!context||layout_error) return false;
+    }
+    Clay_SetCurrentContext(context);
+    Clay_SetLayoutDimensions((Clay_Dimensions){w,h});
+    Clay_SetMeasureTextFunction(measure,&app->ui);
+    Clay_ResetMeasureTextCache();
+    Clay_BeginLayout();
+    CLAY(CLAY_ID("TxnRoot"),{.layout={.sizing={.width=FIX(w),.height=FIX(h)},
+        .padding={24,24,74,32},.childGap=12,.layoutDirection=CLAY_TOP_TO_BOTTOM}}){
+        CLAY(CLAY_ID("TxnBody"),{.layout={.sizing={.width=GROW,.height=GROW},
+            .childGap=20,.layoutDirection=portrait?CLAY_TOP_TO_BOTTOM:CLAY_LEFT_TO_RIGHT}}){
+            CLAY(CLAY_ID("TxnAmountColumn"),{.layout={.sizing={.width=GROW,.height=portrait?FIT:GROW},
+                .childGap=12,.layoutDirection=CLAY_TOP_TO_BOTTOM}}){
+                CLAY(CLAY_IDI("TxnField",0),{.layout={.sizing={.width=GROW,.height=FIX(56)}}}){}
+                CLAY(CLAY_IDI("TxnField",4),{.layout={.sizing={.width=GROW,.height=portrait?FIX(112):GROW}}}){}
+                CLAY(CLAY_IDI("TxnField",6),{.layout={.sizing={.width=GROW,.height=FIX(56)}}}){}
+            }
+            if(!portrait) CLAY(CLAY_ID("TxnSeparator"),{.layout={.sizing={.width=FIX(1),.height=GROW}}}){}
+            CLAY(CLAY_ID("TxnDetailColumn"),{.layout={.sizing={.width=GROW,.height=GROW},
+                .childGap=8,.layoutDirection=CLAY_TOP_TO_BOTTOM}}){
+                CLAY(CLAY_IDI("TxnField",1),{.layout={.sizing={.width=GROW,.height=FIX(56)}}}){}
+                CLAY(CLAY_IDI("TxnField",2),{.layout={.sizing={.width=GROW,.height=GROW}}}){}
+                CLAY(CLAY_IDI("TxnField",5),{.layout={.sizing={.width=GROW,.height=GROW}}}){}
+                CLAY(CLAY_IDI("TxnField",3),{.layout={.sizing={.width=GROW,.height=GROW}}}){}
+            }
+        }
+        CLAY(CLAY_IDI("TxnField",7),{.layout={.sizing={.width=GROW,.height=FIX(64)}}}){}
+    }
+    Clay_EndLayout(0);
+    if(layout_error) return false;
+    for(int i=0;i<8;i++){
+        Clay_ElementData e=Clay_GetElementData(CLAY_IDI("TxnField",i));
+        if(!e.found) return false;
+        rects[i]=bounds(e.boundingBox);
+        ui_rect_t r=rects[i];
+        if(r.w<=0||r.h<48||r.x<0||r.y<0||r.x+r.w>w||r.y+r.h>h) return false;
+    }
+    return true;
+}
