@@ -124,7 +124,7 @@ bool flux_clay_home(flux_app_t *app)
     ui_t *ui=&app->ui;
     int w=app->width,h=app->height;
     if(w<360||h<240) return false;
-    bool portrait=h>w,compact=w<600&&!portrait;
+    bool portrait=h>w,compact=(w<600&&!portrait)||ui->scale>1;
     int margin=compact?12:20,gap=compact?8:16;
     int available=w-2*margin;
     int column=portrait?available:(available-2*gap-1)/2;
@@ -140,6 +140,7 @@ bool flux_clay_home(flux_app_t *app)
     Clay_SetCurrentContext(context);
     Clay_SetLayoutDimensions((Clay_Dimensions){w,h});
     Clay_SetMeasureTextFunction(measure,ui);
+    Clay_ResetMeasureTextCache(); /* Font metrics change with UI scale. */
     char date[40],total[48],status[80],count[16];
     flux_lang_t lang=app->settings.lang;
     flux_i18n_date_full(lang,app->today,date,sizeof(date));
@@ -171,7 +172,7 @@ bool flux_clay_home(flux_app_t *app)
                     label(ui,total,column,compact?UI_FONT_24:UI_FONT_40,UI_BOLD,false);
                     if(!compact) label(ui,s_tr(app,STR_BALANCE),column,UI_FONT_20,UI_REGULAR,false);
                 }
-                rule(false);
+                rule(false, 1);
                 CLAY(CLAY_ID("HomeReminderSummary"),{.layout={.sizing={.width=GROW,.height=GROW},
                     .childGap=4,.layoutDirection=CLAY_TOP_TO_BOTTOM,.childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}){
                     label(ui,s_tr(app,STR_REMINDERS),column,UI_FONT_16,UI_REGULAR,false);
