@@ -44,9 +44,8 @@ expected today. Without a due item the bell has no badge.
 - ESP-IDF **5.5.x** to build the module. The `espressif/elf_loader` managed
   component is fetched by the component manager.
 
-The app targets the Sticky's native 800 × 480 surface. It accepts any surface
-whose height is a multiple of 8 and at least 320 × 240, but the layouts were
-designed for the Sticky.
+The app targets the Sticky's native 800 × 480 surface. Layouts are tuned for
+that size; other display sizes are not supported or tested.
 
 ## Build
 

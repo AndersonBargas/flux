@@ -186,11 +186,15 @@ static void draw_amount_value(flux_app_t *app, ui_rect_t area)
     char text[64];
     const char *symbol = flux_money_symbol(app->settings.currency);
     size_t used = 0U;
+    const char *raw = app->edit_text[0] != '\0' ? app->edit_text : "0";
+    if (*raw == '-') {
+        text[used++] = '-';
+        raw++;
+    }
     while (*symbol != '\0' && used + 2U < sizeof(text)) {
         text[used++] = *symbol++;
     }
     text[used++] = ' ';
-    const char *raw = app->edit_text[0] != '\0' ? app->edit_text : "0";
     while (*raw != '\0' && used + 1U < sizeof(text)) {
         text[used++] = *raw++;
     }
@@ -362,10 +366,16 @@ static void draw_picker(flux_app_t *app)
     ui_button(ui, cancel, flux_i18n(app->settings.lang, STR_CANCEL), UI_BTN_SECONDARY);
     s_hit(app, cancel, FLUX_ACT_PICK_CANCEL, 0U);
     if (app->picker_count == 0) {
-        s_empty_state(app, UI_ICON_BOOK,
-                      flux_i18n(app->settings.lang, STR_ENTRY_EMPTY),
-                      flux_i18n(app->settings.lang, STR_KNOWN_EMPTY_HINT), NULL,
-                      FLUX_ACT_NONE);
+        const bool account_picker = app->picker_kind == FLUX_PICK_ACCOUNT_TXN ||
+            app->picker_kind == FLUX_PICK_ACCOUNT_SETTLE ||
+            app->picker_kind == FLUX_PICK_ACCOUNT_RULE;
+        s_empty_state(app, account_picker ? UI_ICON_WALLET : UI_ICON_BOOK,
+                      flux_i18n(app->settings.lang,
+                                account_picker ? STR_ACCOUNT_EMPTY : STR_KNOWN_EMPTY),
+                      flux_i18n(app->settings.lang,
+                                account_picker ? STR_ACCOUNT_EMPTY_HINT :
+                                STR_KNOWN_EMPTY_HINT),
+                      NULL, FLUX_ACT_NONE);
         return;
     }
     const int per_page = 4;

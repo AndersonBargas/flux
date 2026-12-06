@@ -9,6 +9,8 @@
 
 static char app_store_buffer[32768];
 
+static void app_refresh_reminders(flux_app_t *app);
+
 static uint8_t app_page_count(int count, int per_page)
 {
     if (count <= 0 || per_page <= 0) {
@@ -90,6 +92,7 @@ static flux_screen_t app_back_target(flux_app_t *app)
 
 void flux_app_go_home(flux_app_t *app)
 {
+    app_refresh_reminders(app);
     app_set_screen(app, FLUX_SCREEN_HOME, FLUX_SCREEN_HOME);
 }
 
@@ -107,6 +110,7 @@ void flux_app_go_balance(flux_app_t *app)
 
 void flux_app_go_reminders(flux_app_t *app)
 {
+    app_refresh_reminders(app);
     app_set_screen(app, FLUX_SCREEN_REMINDERS, FLUX_SCREEN_HOME);
     app->reminder_page = 0U;
 }
@@ -616,6 +620,7 @@ static void app_save_entry(flux_app_t *app)
     }
     app->storage_dirty = true;
     const bool saved = app_save(app);
+    app_refresh_reminders(app);
     flux_app_go_entries(app);
     if (saved) {
         app->toast_active = false;

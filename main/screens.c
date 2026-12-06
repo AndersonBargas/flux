@@ -707,12 +707,14 @@ static void draw_balance(flux_app_t *app)
     u8g2_DrawUTF8(ui->g, total_card.x + 20, total_card.y + 82, total);
     char count[48];
     s_int_text(app->book.account_count, count, sizeof(count));
-    s_join3(count, sizeof(count), count, " ",
-            flux_i18n(app->settings.lang, STR_ACCOUNT_COUNT));
+    char count_line[48];
+    s_join3(count_line, sizeof(count_line), count, " ",
+            flux_i18n(app->settings.lang,
+                      app->book.account_count == 1U ? STR_ACCOUNT_ONE : STR_ACCOUNT_COUNT));
     ui_set_font(ui, UI_FONT_12, UI_BOLD);
-    const int count_width = (int)u8g2_GetUTF8Width(ui->g, count);
+    const int count_width = (int)u8g2_GetUTF8Width(ui->g, count_line);
     u8g2_DrawUTF8(ui->g, total_card.x + total_card.w - 20 - count_width,
-                  total_card.y + 82, count);
+                  total_card.y + 82, count_line);
     u8g2_SetDrawColor(ui->g, 1);
     if (app->book.account_count == 0U) {
         s_empty_state(app, UI_ICON_WALLET,

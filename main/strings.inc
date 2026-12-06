@@ -198,3 +198,5 @@
     X(STR_ACCOUNT_NEEDS_BANK, "Enter the bank name.", "Informe o nome do banco.") \
     X(STR_ACCOUNT_NEEDS_OWNER, "Enter the owner name.", "Informe o nome do titular.") \
     X(STR_ENTRY_FIRST, "Create an entry for this flow first.", "Crie um lançamento deste tipo primeiro.")
+    X(STR_ACCOUNT_ONE, "account", "conta") \
+    X(STR_KNOWN_EMPTY_SHORT, "No known entries", "Nenhum lançamento conhecido")

@@ -12,3 +12,5 @@ compile_commands.json
 *.elf
 *.bin
 flux-preview/
+
+.DS_Store
