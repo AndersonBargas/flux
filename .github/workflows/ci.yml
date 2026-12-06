@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    name: host-tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Core model tests
+        run: make test
+
+      - name: Touch UI flow tests
+        run: make ui-test
+
+      - name: SolarOS foreground harness
+        run: make device-test
+
+      - name: Render every screen
+        run: make preview
