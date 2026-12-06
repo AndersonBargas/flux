@@ -76,6 +76,11 @@ make loader-check   # needs a SolarOS checkout one directory up
 
 ## Install on the Sticky
 
+Prebuilt modules are published on the repository's
+[Releases](https://github.com/AndersonBargas/flux/releases) page. Download
+`flux-<version>-reterminal-sticky.elf` and its `SHA256SUMS`, or build it
+yourself as described above.
+
 The signed catalog is not changed by this repository, so install the built ELF
 manually:
 
@@ -175,6 +180,7 @@ make test          # dates, money, recurring rules, storage
 make ui-test       # tap-driven end-to-end UI flow on the host
 make device-test   # fake SolarOS foreground service, suspend/resume, pointer
 make preview       # renders every screen into build-host/screens/*.pbm
+make elf-check     # validates build/solaros_native_flux.app.elf
 ```
 
 `make preview` needs no hardware. The PBM frames are 1-bit and can be viewed or
@@ -191,6 +197,25 @@ the built ELF and checks the manifest, relocations, and that only the host
 symbol is imported.
 
 Architecture notes are in [docs/DESIGN.md](docs/DESIGN.md).
+
+## Releasing
+
+Releases are tag-driven. The `release.yml` workflow checks that the tag is on
+`main` and matches `version` in `module.toml`, runs the host tests, builds the
+ELF with ESP-IDF 5.5.6, validates its imports and manifest, and publishes the
+ELF plus `SHA256SUMS` on GitHub Releases.
+
+After merging a version bump for `1.2.3`:
+
+```sh
+git switch main
+git pull --ff-only
+git tag -a v1.2.3 -m "Flux 1.2.3"
+git push origin v1.2.3
+```
+
+The tag must be `vMAJOR.MINOR.PATCH` and its commit must be on `main`. The
+workflow can also be started manually with an existing tag.
 
 ## Limitations
 

@@ -8,7 +8,7 @@ APP_SRCS := main/app.c main/book.c main/canvas.c main/dates.c main/i18n.c main/m
 U8G2_SRCS := $(wildcard main/vendor/u8g2/*.c)
 FONT_SRCS := $(wildcard main/fonts/*.c)
 
-.PHONY: all test ui-test device-test preview loader-check clean
+.PHONY: all test ui-test device-test preview loader-check elf-check clean
 
 all: test ui-test device-test preview
 
@@ -36,6 +36,10 @@ loader-check: | $(BUILD)
 	$(CC) -std=c11 -O1 -Itests/stubs -Iinclude -I../src/services tests/loader_probe.c \
 	    ../src/services/solar_os_native_elf.c -o $(BUILD)/loader-probe
 	$(BUILD)/loader-probe build/solaros_native_flux.app.elf
+
+# Run after `idf.py elf` to validate the module structure and manifest.
+elf-check:
+	python3 scripts/check_elf.py build/solaros_native_flux.app.elf
 
 clean:
 	rm -rf $(BUILD)
