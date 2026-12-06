@@ -23,7 +23,13 @@ static void test_dates(void)
     assert(flux_date_is_holiday(flux_date_make(2026, 1, 1)));
     /* Good Friday 2026 is April 3. */
     assert(flux_date_is_holiday(flux_date_make(2026, 4, 3)));
+    assert(flux_date_is_holiday(flux_date_make(2026, 2, 17))); /* Carnival Tuesday */
+    assert(flux_date_is_holiday(flux_date_make(2026, 6, 4)));  /* Corpus Christi */
     assert(!flux_date_is_business_day(flux_date_make(2026, 12, 20)));
+    assert(flux_date_same(flux_date_adjust_business_day(flux_date_make(2026, 12, 25), 1),
+                          flux_date_make(2026, 12, 28)));
+    assert(flux_date_same(flux_date_adjust_business_day(flux_date_make(2026, 5, 1), -1),
+                          flux_date_make(2026, 4, 30)));
     assert(flux_date_same(flux_date_adjust_business_day(flux_date_make(2026, 12, 20), 1),
                           flux_date_make(2026, 12, 21)));
     assert(flux_date_same(flux_date_adjust_business_day(flux_date_make(2026, 5, 31), -1),
@@ -57,6 +63,7 @@ static void test_store_roundtrip(void)
     flux_book_init(&book);
     settings.lang = FLUX_LANG_PT;
     settings.currency = FLUX_CURRENCY_REAL;
+    assert(flux_book_add_account(&book, "Conta Ágil", "Banco do Brasil", "João", -1500) != 0U);
     const uint16_t picpay = flux_book_add_account(&book, "PicPay", "PicPay", "Anderson", 20000);
     const uint16_t mercado = flux_book_add_account(&book, "MercadoPago", "Mercado Pago", "Andrea", 352140);
     assert(picpay != 0U && mercado != 0U);
@@ -88,19 +95,22 @@ static void test_store_roundtrip(void)
     assert(!error);
     assert(loaded_settings.lang == FLUX_LANG_PT);
     assert(loaded_settings.currency == FLUX_CURRENCY_REAL);
-    assert(loaded.account_count == 2U);
+    assert(loaded.account_count == 3U);
     assert(loaded.entry_count == 3U);
     assert(loaded.rule_count == 3U);
     assert(loaded.txn_count == 3U);
-    assert(strcmp(loaded.accounts[0].name, "PicPay") == 0);
-    assert(strcmp(loaded.accounts[1].owner, "Andrea") == 0);
+    assert(strcmp(loaded.accounts[0].name, "Conta Ágil") == 0);
+    assert(loaded.accounts[0].initial_cents == -1500);
+    assert(strcmp(loaded.accounts[0].owner, "João") == 0);
+    assert(strcmp(loaded.accounts[1].name, "PicPay") == 0);
+    assert(strcmp(loaded.accounts[2].owner, "Andrea") == 0);
     assert(loaded.entries[1].flow == FLUX_FLOW_IN);
     assert(loaded.entries[2].has_amount == 0U);
     assert(loaded.txns[0].date.year == 2026U);
     assert(loaded.txns[0].settled == 1U);
     assert(flux_book_account_balance(&loaded, picpay) == 20000);
     assert(flux_book_account_balance(&loaded, mercado) == 352140 - 12000 + 520000);
-    assert(flux_book_total_balance(&loaded) == 20000 + 352140 - 12000 + 520000);
+    assert(flux_book_total_balance(&loaded) == -1500 + 20000 + 352140 - 12000 + 520000);
 }
 
 static void test_reminders(void)
@@ -127,6 +137,18 @@ static void test_reminders(void)
                                 FLUX_REMINDERS_MAX);
     assert(count == 1);
     assert(reminders[0].rule_id == salary_rule);
+
+    /* Labor Day, 1 May 2026, shifts income back to 30 April. */
+    flux_book_t labor;
+    flux_book_init(&labor);
+    (void)flux_book_add_account(&labor, "C", "B", "O", 0);
+    const uint16_t labor_entry = flux_book_add_entry(&labor, "Salário", FLUX_FLOW_IN,
+                                                     true, 100);
+    const uint16_t labor_rule = flux_book_add_rule(&labor, labor_entry, 1UL, true, 0U);
+    count = flux_book_reminders(&labor, flux_date_make(2026, 4, 30), reminders,
+                                FLUX_REMINDERS_MAX);
+    assert(count == 1);
+    assert(reminders[0].rule_id == labor_rule);
 
     /* February 2026 has 28 days; day 31 maps to the 28th, which is a Saturday.
      * The expense shift moves it to Monday, March 2. */
