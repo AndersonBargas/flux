@@ -60,6 +60,20 @@ jobs:
           fi
           echo "Version $version matches ${{ steps.meta.outputs.tag }}"
 
+      - name: Capture changes since the previous tag
+        run: |
+          set -euo pipefail
+          git fetch --tags --force
+          tag="${{ steps.meta.outputs.tag }}"
+          previous="$(git describe --tags --abbrev=0 "${tag}^" 2>/dev/null || true)"
+          if [[ -n "$previous" ]]; then
+            git log --pretty=format:'- %s' "$previous..$tag" > release-changes.md
+            echo "Changes since $previous:"
+            cat release-changes.md
+          else
+            : > release-changes.md
+          fi
+
       - name: Host tests
         run: make test ui-test device-test
 
@@ -83,7 +97,7 @@ jobs:
           cp build/solaros_native_flux.app.elf "$asset"
           sha256sum "$asset" > SHA256SUMS
           python3 scripts/release_notes.py --version "$version" --tag "$tag" \
-            --asset "$asset" > release-notes.md
+            --asset "$asset" --changes release-changes.md > release-notes.md
           echo "asset=$asset" >> "$GITHUB_OUTPUT"
           echo "Prepared $asset and SHA256SUMS"
 
