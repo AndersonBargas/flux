@@ -659,7 +659,7 @@ static void draw_timeline(flux_app_t *app)
         const flux_txn_t *txn = &app->book.txns[index];
         const ui_rect_t row = ui_rect(UI_MARGIN, 82 + i * 84, ui->width - UI_MARGIN * 2,
                                       78);
-        ui_frame_round(ui, row, 12, 2);
+        ui_divider(ui, row.x, row.y + row.h - 1, row.w);
         const int date_x = row.x + 10;
         const int date_w = 76;
         char day[8];
@@ -669,8 +669,7 @@ static void draw_timeline(flux_app_t *app)
         ui_text_centered(ui, ui_rect(date_x, row.y + 44, date_w, 20),
                          flux_i18n_month_short(app->settings.lang, txn->date.month),
                          UI_FONT_12, UI_BOLD);
-        ui_divider(ui, row.x + 94, row.y + 14, 2);
-        ui_line(ui, row.x + 94, row.y + 14, row.x + 94, row.y + row.h - 14, 2);
+        ui_line(ui, row.x + 94, row.y + 14, row.x + 94, row.y + row.h - 14, 1);
         ui_text_fit(ui, row.x + 108, row.y + 30, row.w - 360, txn->name, UI_FONT_20,
                     UI_BOLD);
         const flux_account_t *account = flux_book_account_const(&app->book,
@@ -711,13 +710,13 @@ static void draw_balance(flux_app_t *app)
         return;
     }
     const ui_rect_t total_card = ui_rect(UI_MARGIN, 80, ui->width - UI_MARGIN * 2, 104);
-    ui_fill_round(ui, total_card, 14);
-    ui_inverted_text(ui, total_card.x + 20, total_card.y + 30,
+    ui_divider(ui, total_card.x, total_card.y + total_card.h, total_card.w);
+    ui_text(ui, total_card.x, total_card.y + 30,
                      flux_i18n(app->settings.lang, STR_TOTAL_BALANCE),
                      UI_FONT_16, UI_REGULAR);
     char total[48];
     s_money_text(app, flux_book_total_balance(&app->book), false, total, sizeof(total));
-    ui_inverted_text(ui, total_card.x + 20, total_card.y + 82, total,
+    ui_text(ui, total_card.x, total_card.y + 82, total,
                      UI_FONT_40, UI_BOLD);
     char count[48];
     s_int_text(app->book.account_count, count, sizeof(count));
@@ -726,7 +725,7 @@ static void draw_balance(flux_app_t *app)
             flux_i18n(app->settings.lang,
                       app->book.account_count == 1U ? STR_ACCOUNT_ONE : STR_ACCOUNT_COUNT));
     const int count_width = ui_text_width(ui, count_line, UI_FONT_12, UI_BOLD);
-    ui_inverted_text(ui, total_card.x + total_card.w - 20 - count_width,
+    ui_text(ui, total_card.x + total_card.w - count_width,
                      total_card.y + 82, count_line, UI_FONT_12, UI_BOLD);
     const int per_page = 4;
     const int pages = (app->book.account_count + per_page - 1) / per_page;
@@ -741,12 +740,12 @@ static void draw_balance(flux_app_t *app)
         const flux_account_t *account = &app->book.accounts[index];
         const ui_rect_t row = ui_rect(UI_MARGIN, 198 + i * 58, ui->width - UI_MARGIN * 2,
                                       54);
-        ui_frame_round(ui, row, 10, 1);
-        ui_text_fit(ui, row.x + 16, row.y + 24, row.w - 250, account->name, UI_FONT_16,
+        ui_divider(ui, row.x, row.y + row.h - 1, row.w);
+        ui_text_fit(ui, row.x, row.y + 24, row.w - 250, account->name, UI_FONT_16,
                     UI_BOLD);
         char detail[72];
         s_join3(detail, sizeof(detail), account->bank, " · ", account->owner);
-        ui_text_fit(ui, row.x + 16, row.y + 44, row.w - 250, detail, UI_FONT_12,
+        ui_text_fit(ui, row.x, row.y + 44, row.w - 250, detail, UI_FONT_12,
                     UI_REGULAR);
         char balance[48];
         s_money_text(app, flux_book_account_balance(&app->book, account->id), false,
