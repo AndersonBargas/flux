@@ -17,15 +17,7 @@ static void key_button(flux_app_t *app, ui_rect_t rect, const char *label,
                        flux_action_t action, uint16_t id, bool primary, bool filled)
 {
     ui_t *ui = &app->ui;
-    if (primary) {
-        ui_button(ui, rect, label, UI_BTN_PRIMARY);
-    } else if (filled) {
-        ui_fill_round(ui, rect, 8);
-        ui_inverted_text_centered(ui, rect, label, UI_FONT_16, UI_BOLD);
-    } else {
-        ui_frame_round(ui, rect, 8, 2);
-        ui_text_fit_centered(ui, rect, label, UI_FONT_16, UI_BOLD);
-    }
+    ui_button(ui, rect, label, (primary || filled) ? UI_BTN_PRIMARY : UI_BTN_SECONDARY);
     s_hit(app, rect, action, id);
 }
 
@@ -199,8 +191,14 @@ static void draw_amount_value(flux_app_t *app, ui_rect_t area)
         text[used++] = *raw++;
     }
     text[used] = '\0';
-    const int width = ui_text_width(ui, text, UI_FONT_28, UI_BOLD);
-    ui_text(ui, area.x + area.w - width, area.y, text, UI_FONT_28, UI_BOLD);
+    ui_font_t font = UI_FONT_40;
+    while(font > UI_FONT_12 && ui_text_width(ui, text, font, UI_BOLD)>area.w)
+        font = (ui_font_t)(font-1);
+    const int width = ui_text_width(ui, text, font, UI_BOLD);
+    if(width<=area.w)
+        ui_text(ui, area.x + area.w - width, area.y, text, font, UI_BOLD);
+    else
+        ui_text_fit(ui, area.x, area.y, area.w, text, font, UI_BOLD);
 }
 
 static void draw_keypad(flux_app_t *app)
@@ -209,12 +207,12 @@ static void draw_keypad(flux_app_t *app)
     modal_blocker(app);
     const ui_rect_t card = ui_dialog_rect(ui, 540, 400);
     s_fill_white(ui, card);
-    ui_frame_round(ui, card, 16, 3);
+    ui_frame_round(ui, card, 4, 2);
     ui_text_fit(ui, card.x + 24, card.y + 34, card.w - 48, app->edit_label,
                 UI_FONT_16, UI_BOLD);
     if (app->edit_sign) {
         const ui_rect_t sign = ui_rect(card.x + 24, card.y + 50, 58, 36);
-        ui_frame_round(ui, sign, 8, 2);
+        ui_frame_round(ui, sign, 4, 1);
         ui_text_centered(ui, sign, app->edit_text[0] == '-' ? "+" : "-", UI_FONT_16,
                          UI_BOLD);
         s_hit(app, sign, FLUX_ACT_KP_SIGN, 0U);
@@ -272,7 +270,7 @@ static void draw_date_picker(flux_app_t *app)
     modal_blocker(app);
     const ui_rect_t card = ui_dialog_rect(ui, 640, 400);
     s_fill_white(ui, card);
-    ui_frame_round(ui, card, 16, 3);
+    ui_frame_round(ui, card, 4, 2);
     ui_text_centered(ui, ui_rect(card.x, card.y + 14, card.w, 28),
                      flux_i18n(app->settings.lang, STR_CHOOSE_DATE), UI_FONT_20,
                      UI_BOLD);
@@ -325,7 +323,7 @@ static void draw_date_picker(flux_app_t *app)
         char text[4];
         s_int_text(day, text, sizeof(text));
         if (selected) {
-            ui_fill_round(ui, cell, 8);
+            ui_fill_round(ui, cell, 4);
             ui_inverted_text_centered(ui, cell, text, UI_FONT_16, UI_BOLD);
         } else {
             if (today) {
@@ -381,7 +379,7 @@ static void draw_picker(flux_app_t *app)
         const flux_pick_option_t *option = &app->picker[index];
         const ui_rect_t row = ui_rect(UI_MARGIN, 80 + i * 80,
                                       ui->width - UI_MARGIN * 2, 72);
-        ui_frame_round(ui, row, 12, 2);
+        ui_divider(ui, row.x, row.y + row.h - 1, row.w);
         ui_text_fit(ui, row.x + 16, row.y + 30, row.w - 80, option->label, UI_FONT_20,
                     UI_BOLD);
         if (option->sub[0] != '\0') {
@@ -404,7 +402,7 @@ static void draw_confirm(flux_app_t *app)
     modal_blocker(app);
     const ui_rect_t card = ui_dialog_rect(ui, 560, 240);
     s_fill_white(ui, card);
-    ui_frame_round(ui, card, 16, 3);
+    ui_frame_round(ui, card, 4, 2);
     const char *title = "";
     const char *hint = "";
     switch (app->confirm) {
