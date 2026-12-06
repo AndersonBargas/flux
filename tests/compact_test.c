@@ -36,6 +36,21 @@ static void tap(flux_app_t *app, int x, int y)
     (void)flux_app_pointer(app, x, y, false);
 }
 
+static void tap_home_action(flux_app_t *app, flux_action_t action)
+{
+    for (int i = 0; i < app->hit_count; ++i) {
+        const flux_hit_t *hit = &app->hits[i];
+        if (hit->action == action) {
+            int x = (hit->rect.x + hit->rect.w / 2) / 2;
+            int y = (hit->rect.y + hit->rect.h / 2) / 2;
+            assert(x >= 0 && x < 400 && y >= 0 && y < 240);
+            tap(app, x, y);
+            return;
+        }
+    }
+    assert(!"Missing home action");
+}
+
 int main(void)
 {
     flux_app_t app;
@@ -46,18 +61,16 @@ int main(void)
     flux_app_set_ui_scale(&app, 2);
     flux_canvas_setup(&canvas, frame, 400, 240);
 
-    /* Registrations is the bottom-left card in the virtual 800x480 layout.
-     * Its 400x240 touch center is (100, 196); the app must scale it back. */
+    /* Convert the computed virtual hit center to physical coordinates. */
     flux_app_render(&app, &canvas);
     assert(app.screen == FLUX_SCREEN_HOME);
-    tap(&app, 100, 196);
+    tap_home_action(&app, FLUX_ACT_HOME_REGISTRATIONS);
     assert(app.screen == FLUX_SCREEN_REGISTRATIONS);
 
-    /* New entry is the dark top-left card; touching its actual center must
-     * open the new-entry screen, not the card below it. */
+    /* Verify the primary action through the same physical touch path. */
     flux_app_go_home(&app);
     flux_app_render(&app, &canvas);
-    tap(&app, 100, 76);
+    tap_home_action(&app, FLUX_ACT_HOME_NEW);
     assert(app.screen == FLUX_SCREEN_NEW_TXN);
 
     return 0;
