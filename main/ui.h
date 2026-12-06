@@ -66,11 +66,13 @@ typedef struct {
     int height;
     flux_lang_t lang;
     flux_currency_t currency;
+    int scale; /* 1 = native layout, 2 = compact 400x240/240x400 layout */
 } ui_t;
 
 void ui_init(ui_t *ui, u8g2_t *g, int width, int height, flux_lang_t lang,
              flux_currency_t currency);
 void ui_set_language(ui_t *ui, flux_lang_t lang, flux_currency_t currency);
+void ui_set_scale(ui_t *ui, int scale);
 
 bool ui_rect_contains(ui_rect_t rect, int x, int y);
 ui_rect_t ui_rect(int x, int y, int w, int h);
@@ -84,6 +86,7 @@ void ui_clear(ui_t *ui);
 void ui_set_font(ui_t *ui, ui_font_t font, ui_weight_t weight);
 int ui_font_ascent(ui_t *ui, ui_font_t font, ui_weight_t weight);
 int ui_font_height(ui_t *ui, ui_font_t font, ui_weight_t weight);
+int ui_text_baseline(ui_t *ui, ui_rect_t rect, ui_font_t font, ui_weight_t weight);
 int ui_text_width(ui_t *ui, const char *text, ui_font_t font, ui_weight_t weight);
 void ui_text(ui_t *ui, int x, int baseline, const char *text, ui_font_t font,
              ui_weight_t weight);
@@ -98,9 +101,11 @@ void ui_text_fit_centered(ui_t *ui, ui_rect_t rect, const char *text, ui_font_t 
                           ui_weight_t weight);
 
 void ui_fill(ui_t *ui, ui_rect_t rect);
+void ui_fill_white(ui_t *ui, ui_rect_t rect);
 void ui_frame(ui_t *ui, ui_rect_t rect, int thickness);
 void ui_fill_round(ui_t *ui, ui_rect_t rect, int radius);
 void ui_frame_round(ui_t *ui, ui_rect_t rect, int radius, int thickness);
+void ui_inverted_frame_round(ui_t *ui, ui_rect_t rect, int radius, int thickness);
 void ui_line(ui_t *ui, int x0, int y0, int x1, int y1, int thickness);
 void ui_divider(ui_t *ui, int x, int y, int width);
 void ui_inverted_text(ui_t *ui, int x, int baseline, const char *text,

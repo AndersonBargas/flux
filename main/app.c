@@ -257,6 +257,7 @@ void flux_app_init(flux_app_t *app, const flux_io_t *io, const char *path,
     app->today = today;
     app->width = width;
     app->height = height;
+    app->ui_scale = 1;
     app->now_us = now_us;
     app->screen = FLUX_SCREEN_HOME;
     app->back_screen = FLUX_SCREEN_HOME;
@@ -272,6 +273,18 @@ void flux_app_init(flux_app_t *app, const flux_io_t *io, const char *path,
     app->dirty = true;
     if (data_error) {
         flux_app_toast(app, flux_i18n(app->settings.lang, STR_DATA_ERROR), true, now_us);
+    }
+}
+
+void flux_app_set_ui_scale(flux_app_t *app, int scale)
+{
+    if (app == NULL) {
+        return;
+    }
+    const int next = scale > 1 ? 2 : 1;
+    if (app->ui_scale != next) {
+        app->ui_scale = next;
+        app->dirty = true;
     }
 }
 
@@ -304,6 +317,7 @@ void flux_app_render(flux_app_t *app, u8g2_t *g)
 {
     ui_init(&app->ui, g, app->width, app->height, app->settings.lang,
             app->settings.currency);
+    ui_set_scale(&app->ui, app->ui_scale);
     ui_clear(&app->ui);
     app->hit_count = 0;
     flux_app_screens_render(app);
@@ -454,6 +468,7 @@ void flux_app_open_rule_form(flux_app_t *app, uint16_t id, flux_flow_t flow)
     app_clear_error(app);
     app->rule_form = (flux_rule_form_t){0};
     app->rule_form.flow = (uint8_t)flow;
+    app->rule_form.days = 1UL;
     if (id != 0U) {
         const flux_rule_t *rule = flux_book_rule_const(&app->book, id);
         if (rule == NULL) {
@@ -1357,11 +1372,19 @@ static void app_activate(flux_app_t *app, flux_action_t action, uint16_t id)
         app->rule_form.shift = !app->rule_form.shift;
         app->dirty = true;
         break;
-    case FLUX_ACT_TOGGLE_DAY: {
-        const uint32_t bit = 1UL << ((id - 1U) & 31U);
-        if (id >= 1U && id <= 31U) {
-            app->rule_form.days ^= bit;
+    case FLUX_ACT_DAY_DEC:
+    case FLUX_ACT_DAY_INC: {
+        int day = 1;
+        for (int i = 0; i < 31; i++) {
+            if ((app->rule_form.days & (1UL << i)) != 0U) {
+                day = i + 1;
+                break;
+            }
         }
+        day += action == FLUX_ACT_DAY_INC ? 1 : -1;
+        if (day < 1) day = 1;
+        if (day > 31) day = 31;
+        app->rule_form.days = 1UL << (day - 1);
         app->dirty = true;
         break;
     }

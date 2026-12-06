@@ -19,9 +19,7 @@ static inline void s_hit(flux_app_t *app, ui_rect_t rect, flux_action_t action, 
 
 static inline void s_fill_white(ui_t *ui, ui_rect_t rect)
 {
-    u8g2_SetDrawColor(ui->g, 0);
-    u8g2_DrawBox(ui->g, rect.x, rect.y, rect.w, rect.h);
-    u8g2_SetDrawColor(ui->g, 1);
+    ui_fill_white(ui, rect);
 }
 
 static inline void s_int_text(int value, char *out, size_t capacity)
@@ -181,12 +179,5 @@ static inline void s_draw_toast(flux_app_t *app)
     const ui_rect_t rect = ui_rect((app->width - box_width) / 2, app->height - 58,
                                    box_width, 44);
     ui_fill_round(ui, rect, 22);
-    ui_set_font(ui, UI_FONT_16, UI_BOLD);
-    const int baseline = rect.y + (rect.h - (u8g2_GetAscent(ui->g) -
-                                               u8g2_GetDescent(ui->g))) / 2 +
-        u8g2_GetAscent(ui->g);
-    const int text_width = (int)u8g2_GetUTF8Width(ui->g, fit);
-    u8g2_SetDrawColor(ui->g, 0);
-    u8g2_DrawUTF8(ui->g, rect.x + (rect.w - text_width) / 2, baseline, fit);
-    u8g2_SetDrawColor(ui->g, 1);
+    ui_inverted_text_centered(ui, rect, fit, UI_FONT_16, UI_BOLD);
 }

@@ -169,7 +169,7 @@ int main(void)
     tap(FLUX_ACT_ADD_RULE, 0U);
     tap(FLUX_ACT_PICK_ENTRY_RULE, 0U);
     tap(FLUX_ACT_PICK_OPTION, entry_id);
-    tap(FLUX_ACT_TOGGLE_DAY, 20U);
+    for (int day = 1; day < 20; day++) tap(FLUX_ACT_DAY_INC, 0U);
     tap(FLUX_ACT_CHK_SHIFT, 0U);
     tap(FLUX_ACT_PICK_ACCOUNT_RULE, 0U);
     tap(FLUX_ACT_PICK_OPTION, account_id);
@@ -228,7 +228,7 @@ int main(void)
     tap(FLUX_ACT_ADD_RULE, 0U);
     tap(FLUX_ACT_PICK_ENTRY_RULE, 0U);
     tap(FLUX_ACT_PICK_OPTION, app.book.entries[1].id);
-    tap(FLUX_ACT_TOGGLE_DAY, 20U);
+    for (int day = 1; day < 20; day++) tap(FLUX_ACT_DAY_INC, 0U);
     tap(FLUX_ACT_PICK_ACCOUNT_RULE, 0U);
     tap(FLUX_ACT_PICK_OPTION, 0U);
     tap(FLUX_ACT_SAVE_RULE, 0U);

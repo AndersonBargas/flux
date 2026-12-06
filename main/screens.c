@@ -17,23 +17,19 @@ static void home_card(flux_app_t *app, ui_rect_t rect, ui_icon_t icon,
     ui_t *ui = &app->ui;
     if (primary) {
         ui_fill_round(ui, rect, 14);
-        u8g2_SetDrawColor(ui->g, 0);
-        u8g2_DrawRFrame(ui->g, rect.x + 18, rect.y + 26, 50, 50, 12);
-        u8g2_SetDrawColor(ui->g, 1);
+        ui_inverted_frame_round(ui, ui_rect(rect.x + 18, rect.y + 26, 50, 50), 12, 2);
         ui_icon(ui, icon, ui_rect(rect.x + 29, rect.y + 37, 28, 28), true);
-        ui_set_font(ui, UI_FONT_20, UI_BOLD);
-        const int baseline = rect.y + (106 - (u8g2_GetAscent(ui->g) -
-                                              u8g2_GetDescent(ui->g))) / 2 +
-            u8g2_GetAscent(ui->g) - 8;
+        const int baseline = ui_text_baseline(ui, ui_rect(rect.x, rect.y,
+                                                          rect.w, 106),
+                                              UI_FONT_20, UI_BOLD) - 8;
         ui_inverted_text(ui, rect.x + 86, baseline, title, UI_FONT_20, UI_BOLD);
         ui_inverted_text(ui, rect.x + 86, rect.y + 74, sub, UI_FONT_12, UI_REGULAR);
     } else {
         ui_frame_round(ui, rect, 14, 2);
         ui_icon_tile(ui, ui_rect(rect.x + 18, rect.y + 26, 50, 50), icon, badge);
-        ui_set_font(ui, UI_FONT_20, UI_BOLD);
-        const int baseline = rect.y + (106 - (u8g2_GetAscent(ui->g) -
-                                              u8g2_GetDescent(ui->g))) / 2 +
-            u8g2_GetAscent(ui->g) - 8;
+        const int baseline = ui_text_baseline(ui, ui_rect(rect.x, rect.y,
+                                                          rect.w, 106),
+                                              UI_FONT_20, UI_BOLD) - 8;
         ui_text_fit(ui, rect.x + 86, baseline, rect.w - 102, title, UI_FONT_20, UI_BOLD);
         ui_text_fit(ui, rect.x + 86, rect.y + 74, rect.w - 102, sub, UI_FONT_12,
                     UI_REGULAR);
@@ -486,37 +482,32 @@ static void draw_entry_form(flux_app_t *app)
     form_save(app, flux_i18n(app->settings.lang, STR_SAVE), FLUX_ACT_SAVE_ENTRY);
 }
 
-static void draw_day_grid(flux_app_t *app)
+static int rule_day(const flux_rule_form_t *form)
+{
+    for (int i = 0; i < 31; i++) {
+        if ((form->days & (1UL << i)) != 0U) {
+            return i + 1;
+        }
+    }
+    return 1;
+}
+
+static void draw_day_stepper(flux_app_t *app, int y)
 {
     ui_t *ui = &app->ui;
-    const int x0 = UI_MARGIN;
-    const int cell_w = 64;
-    const int gap = 4;
-    for (int day = 1; day <= 31; day++) {
-        const int index = day - 1;
-        const int col = index % 11;
-        const int row = index / 11;
-        const ui_rect_t cell = ui_rect(x0 + col * (cell_w + gap), 158 + row * 36,
-                                       cell_w, 32);
-        const bool selected = (app->rule_form.days & (1UL << index)) != 0U;
-        if (selected) {
-            ui_fill_round(ui, cell, 8);
-            char text[4];
-            s_int_text(day, text, sizeof(text));
-            ui_set_font(ui, UI_FONT_16, UI_BOLD);
-            const int width = (int)u8g2_GetUTF8Width(ui->g, text);
-            const int baseline = cell.y + (cell.h - (u8g2_GetAscent(ui->g) -
-                u8g2_GetDescent(ui->g))) / 2 + u8g2_GetAscent(ui->g);
-            ui_inverted_text(ui, cell.x + (cell.w - width) / 2, baseline, text,
-                             UI_FONT_16, UI_BOLD);
-        } else {
-            ui_frame_round(ui, cell, 8, 1);
-            char text[4];
-            s_int_text(day, text, sizeof(text));
-            ui_text_centered(ui, cell, text, UI_FONT_16, UI_REGULAR);
-        }
-        s_hit(app, cell, FLUX_ACT_TOGGLE_DAY, (uint16_t)day);
-    }
+    const ui_rect_t minus = ui_rect(UI_MARGIN, y, 64, 56);
+    const ui_rect_t plus = ui_rect(ui->width - UI_MARGIN - 64, y, 64, 56);
+    ui_button(ui, minus, "-", UI_BTN_SECONDARY);
+    ui_button(ui, plus, "+", UI_BTN_SECONDARY);
+    s_hit(app, minus, FLUX_ACT_DAY_DEC, 0U);
+    s_hit(app, plus, FLUX_ACT_DAY_INC, 0U);
+
+    const ui_rect_t value = ui_rect(minus.x + 72, y,
+                                    plus.x - minus.x - 144, 56);
+    ui_frame_round(ui, value, 12, 2);
+    char text[4];
+    s_int_text(rule_day(&app->rule_form), text, sizeof(text));
+    ui_text_centered(ui, value, text, UI_FONT_28, UI_BOLD);
 }
 
 static void draw_rule_form(flux_app_t *app)
@@ -539,11 +530,11 @@ static void draw_rule_form(flux_app_t *app)
     s_hit(app, entry_rect, FLUX_ACT_PICK_ENTRY_RULE, 0U);
     ui_text(ui, UI_MARGIN, 152, flux_i18n(app->settings.lang, STR_RULE_DAYS), UI_FONT_12,
             UI_REGULAR);
-    draw_day_grid(app);
-    ui_text_fit(ui, UI_MARGIN, 286, ui->width - UI_MARGIN * 2,
+    draw_day_stepper(app, 160);
+    ui_text_fit(ui, UI_MARGIN, 232, ui->width - UI_MARGIN * 2,
                 flux_i18n(app->settings.lang, STR_BUSINESS_DAY_HINT), UI_FONT_12,
                 UI_REGULAR);
-    const ui_rect_t check = ui_rect(UI_MARGIN, 294, ui->width - UI_MARGIN * 2, 36);
+    const ui_rect_t check = ui_rect(UI_MARGIN, 252, ui->width - UI_MARGIN * 2, 36);
     ui_checkbox(ui, check,
                 flux_i18n(app->settings.lang,
                           is_in ? STR_RULE_SHIFT_IN : STR_RULE_SHIFT_OUT),
@@ -551,7 +542,7 @@ static void draw_rule_form(flux_app_t *app)
     s_hit(app, check, FLUX_ACT_CHK_SHIFT, 0U);
     const flux_account_t *account = flux_book_account_const(&app->book,
                                                             app->rule_form.account_id);
-    const ui_rect_t account_rect = ui_rect(UI_MARGIN, 338, ui->width - UI_MARGIN * 2, 56);
+    const ui_rect_t account_rect = ui_rect(UI_MARGIN, 300, ui->width - UI_MARGIN * 2, 56);
     ui_field(ui, account_rect, flux_i18n(app->settings.lang, STR_RULE_ACCOUNT),
              account != NULL ? account->name :
              flux_i18n(app->settings.lang, STR_RULE_ACCOUNT_NONE),
@@ -706,25 +697,22 @@ static void draw_balance(flux_app_t *app)
     s_header_add(app, flux_i18n(app->settings.lang, STR_BALANCE), FLUX_ACT_ADD_ACCOUNT);
     const ui_rect_t total_card = ui_rect(UI_MARGIN, 80, ui->width - UI_MARGIN * 2, 104);
     ui_fill_round(ui, total_card, 14);
-    u8g2_SetDrawColor(ui->g, 0);
-    ui_set_font(ui, UI_FONT_16, UI_REGULAR);
-    u8g2_DrawUTF8(ui->g, total_card.x + 20, total_card.y + 30,
-                  flux_i18n(app->settings.lang, STR_TOTAL_BALANCE));
+    ui_inverted_text(ui, total_card.x + 20, total_card.y + 30,
+                     flux_i18n(app->settings.lang, STR_TOTAL_BALANCE),
+                     UI_FONT_16, UI_REGULAR);
     char total[48];
     s_money_text(app, flux_book_total_balance(&app->book), false, total, sizeof(total));
-    ui_set_font(ui, UI_FONT_40, UI_BOLD);
-    u8g2_DrawUTF8(ui->g, total_card.x + 20, total_card.y + 82, total);
+    ui_inverted_text(ui, total_card.x + 20, total_card.y + 82, total,
+                     UI_FONT_40, UI_BOLD);
     char count[48];
     s_int_text(app->book.account_count, count, sizeof(count));
     char count_line[48];
     s_join3(count_line, sizeof(count_line), count, " ",
             flux_i18n(app->settings.lang,
                       app->book.account_count == 1U ? STR_ACCOUNT_ONE : STR_ACCOUNT_COUNT));
-    ui_set_font(ui, UI_FONT_12, UI_BOLD);
-    const int count_width = (int)u8g2_GetUTF8Width(ui->g, count_line);
-    u8g2_DrawUTF8(ui->g, total_card.x + total_card.w - 20 - count_width,
-                  total_card.y + 82, count_line);
-    u8g2_SetDrawColor(ui->g, 1);
+    const int count_width = ui_text_width(ui, count_line, UI_FONT_12, UI_BOLD);
+    ui_inverted_text(ui, total_card.x + total_card.w - 20 - count_width,
+                     total_card.y + 82, count_line, UI_FONT_12, UI_BOLD);
     if (app->book.account_count == 0U) {
         ui_icon_tile(ui, ui_rect(ui->width / 2 - 28, 202, 56, 56), UI_ICON_WALLET,
                      false);

@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define FLUX_VERSION "1.0.1"
+#define FLUX_VERSION "1.1.0"
 
 #define FLUX_ACCOUNTS_MAX 16
 #define FLUX_ENTRIES_MAX 48

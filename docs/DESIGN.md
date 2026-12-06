@@ -117,6 +117,14 @@ Cancel. A picker sheet selects C/Cs or known entries.
 All of these are drawn with the same 1-bit primitives and registered as hits;
 there is no host text-input overlay and no dependency on a physical keyboard.
 
+## Display scale
+
+The UI is authored against an 800x480 virtual canvas. At display scale 2 the
+logical canvas is 400x240; `ui` applies a half-coordinate transform and maps
+the font hierarchy to smaller logical faces, so the same screens stay legible
+instead of being cropped. The current responsive pass covers landscape; a
+dedicated portrait arrangement is still to be done.
+
 ## Lifecycle
 
 The manifest declares `RESUMABLE | POINTER_EVENTS`, a 12 KiB worker stack, and

@@ -41,6 +41,7 @@ typedef struct {
     uint16_t pointer_x;
     uint16_t pointer_y;
     bool suspend_enabled;
+    bool scale2;
 } flux_device_t;
 
 static flux_app_t app;
@@ -269,7 +270,11 @@ int main(int argc, char **argv)
     (void)device_read_calendar(&today);
     const flux_io_t io = {device_read, device_write, &device};
     const uint64_t start_us = device.app->time_us();
-    flux_app_init(&app, &io, device.path, today, device.width, device.height, start_us);
+    device.scale2 = device.width == 400 && device.height == 240;
+    const int layout_width = device.scale2 ? 800 : device.width;
+    const int layout_height = device.scale2 ? 480 : device.height;
+    flux_app_init(&app, &io, device.path, today, layout_width, layout_height, start_us);
+    flux_app_set_ui_scale(&app, device.scale2 ? 2 : 1);
     device.last_calendar_us = start_us;
     device.suspend_enabled = HAS_METHOD(device.app, suspend) &&
         HAS_METHOD(device.app, suspend_requested) &&

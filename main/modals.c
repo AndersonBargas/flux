@@ -32,22 +32,22 @@ static void key_button(flux_app_t *app, ui_rect_t rect, const char *label,
 static void draw_edit_value(flux_app_t *app, ui_rect_t area)
 {
     ui_t *ui = &app->ui;
-    ui_set_font(ui, UI_FONT_20, UI_BOLD);
     const int max_width = area.w - 8;
     const char *text = app->edit_text;
     size_t start = 0U;
     const size_t length = flux_str_len(text);
-    while (start < length && (int)u8g2_GetUTF8Width(ui->g, text + start) > max_width) {
+    while (start < length &&
+           ui_text_width(ui, text + start, UI_FONT_20, UI_BOLD) > max_width) {
         start++;
         while (start < length && ((unsigned char)text[start] & 0xC0U) == 0x80U) {
             start++;
         }
     }
     const char *shown = text + start;
-    const int width = (int)u8g2_GetUTF8Width(ui->g, shown);
-    u8g2_DrawUTF8(ui->g, area.x, area.y, shown);
+    const int width = ui_text_width(ui, shown, UI_FONT_20, UI_BOLD);
+    ui_text(ui, area.x, area.y, shown, UI_FONT_20, UI_BOLD);
     const int cursor_x = area.x + width + 2;
-    u8g2_DrawBox(ui->g, cursor_x, area.y - 18, 2, 22);
+    ui_fill(ui, ui_rect(cursor_x, area.y - 18, 2, 22));
 }
 
 static void draw_keyboard(flux_app_t *app)
@@ -199,10 +199,8 @@ static void draw_amount_value(flux_app_t *app, ui_rect_t area)
         text[used++] = *raw++;
     }
     text[used] = '\0';
-    ui_set_font(ui, UI_FONT_28, UI_BOLD);
-    const int width = (int)u8g2_GetUTF8Width(ui->g, text);
+    const int width = ui_text_width(ui, text, UI_FONT_28, UI_BOLD);
     ui_text(ui, area.x + area.w - width, area.y, text, UI_FONT_28, UI_BOLD);
-    (void)ui;
 }
 
 static void draw_keypad(flux_app_t *app)
@@ -328,12 +326,7 @@ static void draw_date_picker(flux_app_t *app)
         s_int_text(day, text, sizeof(text));
         if (selected) {
             ui_fill_round(ui, cell, 8);
-            ui_set_font(ui, UI_FONT_16, UI_BOLD);
-            const int width = (int)u8g2_GetUTF8Width(ui->g, text);
-            const int baseline = cell.y + (cell.h - (u8g2_GetAscent(ui->g) -
-                u8g2_GetDescent(ui->g))) / 2 + u8g2_GetAscent(ui->g);
-            ui_inverted_text(ui, cell.x + (cell.w - width) / 2, baseline, text,
-                             UI_FONT_16, UI_BOLD);
+            ui_inverted_text_centered(ui, cell, text, UI_FONT_16, UI_BOLD);
         } else {
             if (today) {
                 ui_frame_round(ui, cell, 8, 2);

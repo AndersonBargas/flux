@@ -120,7 +120,8 @@ typedef enum {
     FLUX_ACT_SEG_ONE_OFF,
     FLUX_ACT_CHK_SETTLED,
     FLUX_ACT_CHK_SHIFT,
-    FLUX_ACT_TOGGLE_DAY,
+    FLUX_ACT_DAY_DEC,
+    FLUX_ACT_DAY_INC,
     FLUX_ACT_PICK_ACCOUNT_TXN,
     FLUX_ACT_PICK_ACCOUNT_SETTLE,
     FLUX_ACT_PICK_ACCOUNT_RULE,
@@ -247,6 +248,7 @@ typedef struct {
     ui_t ui;
     int width;
     int height;
+    int ui_scale;
     flux_date_t today;
 
     flux_reminder_t reminders[FLUX_REMINDERS_MAX];
@@ -310,6 +312,7 @@ void flux_app_pointer_reset(flux_app_t *app);
 bool flux_app_key(flux_app_t *app, flux_key_t key);
 bool flux_app_tick(flux_app_t *app, uint64_t now_us);
 bool flux_app_set_today(flux_app_t *app, flux_date_t today);
+void flux_app_set_ui_scale(flux_app_t *app, int scale);
 bool flux_app_flush(flux_app_t *app);
 void flux_app_data_changed(flux_app_t *app);
 

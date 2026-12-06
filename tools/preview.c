@@ -12,7 +12,9 @@
 #include "money.h"
 
 static uint8_t frame[800 * 480 / 8];
+static uint8_t small_frame[400 * 240 / 8];
 static u8g2_t g;
+static u8g2_t small_g;
 static flux_app_t app;
 static char out_dir[256];
 
@@ -46,7 +48,7 @@ static bool demo_write(void *context, const char *path, const char *data, size_t
     return ok;
 }
 
-static void write_pbm(const char *name)
+static void write_pbm_at(const char *name, const uint8_t *bitmap, int width, int height)
 {
     char path[512];
     snprintf(path, sizeof(path), "%s/%s.pbm", out_dir, name);
@@ -55,11 +57,11 @@ static void write_pbm(const char *name)
         fprintf(stderr, "cannot write %s\n", path);
         return;
     }
-    fprintf(file, "P4\n800 480\n");
-    const int stride = flux_canvas_stride(800);
-    for (int y = 0; y < 480; y++) {
+    fprintf(file, "P4\n%d %d\n", width, height);
+    const int stride = flux_canvas_stride(width);
+    for (int y = 0; y < height; y++) {
         for (int xb = 0; xb < stride; xb++) {
-            const uint8_t value = frame[y * stride + xb];
+            const uint8_t value = bitmap[y * stride + xb];
             uint8_t reversed = 0;
             for (int bit = 0; bit < 8; bit++) {
                 if ((value & (1U << bit)) != 0U) {
@@ -74,8 +76,17 @@ static void write_pbm(const char *name)
 
 static void render(const char *name)
 {
+    flux_canvas_setup(&g, frame, 800, 480);
+    flux_app_set_ui_scale(&app, 1);
     flux_app_render(&app, &g);
-    write_pbm(name);
+    write_pbm_at(name, frame, 800, 480);
+    flux_canvas_setup(&small_g, small_frame, 400, 240);
+    flux_app_set_ui_scale(&app, 2);
+    flux_app_render(&app, &small_g);
+    char small_name[300];
+    snprintf(small_name, sizeof(small_name), "%s-small", name);
+    write_pbm_at(small_name, small_frame, 400, 240);
+    flux_app_set_ui_scale(&app, 1);
 }
 
 static void seed_demo(void)
@@ -144,6 +155,7 @@ int main(int argc, char **argv)
     flux_app_init(&app, &io, data_path, flux_date_make(2026, 12, 20), 800, 480, 0);
     seed_demo();
     flux_canvas_setup(&g, frame, 800, 480);
+    flux_canvas_setup(&small_g, small_frame, 400, 240);
 
     render("01-home");
     flux_app_go_registrations(&app);
