@@ -669,7 +669,7 @@ static void app_save_txn(flux_app_t *app)
 {
     if (app->txn_form.account_id == 0U ||
         flux_book_account_const(&app->book, app->txn_form.account_id) == NULL) {
-        app->field = FLUX_FIELD_NONE;
+        app->error_field = FLUX_FIELD_TXN_ACCOUNT;
         flux_app_toast(app, app->book.account_count == 0U ?
                        flux_i18n(app->settings.lang, STR_NEED_ACCOUNT) :
                        flux_i18n(app->settings.lang, STR_ERR_ACCOUNT), true, app->now_us);
@@ -751,6 +751,7 @@ static void app_save_settle(flux_app_t *app)
     int64_t amount = 0;
     if (app->settle_form.account_id == 0U ||
         flux_book_account_const(&app->book, app->settle_form.account_id) == NULL) {
+        app->error_field = FLUX_FIELD_SETTLE_ACCOUNT;
         flux_app_toast(app, flux_i18n(app->settings.lang, STR_NEED_ACCOUNT_SETTLE), true,
                        app->now_us);
         return;
@@ -1010,6 +1011,7 @@ static void app_apply_date(flux_app_t *app, flux_date_t date)
     }
     app->modal = FLUX_MODAL_NONE;
     app->field = FLUX_FIELD_NONE;
+    app->error_field = FLUX_FIELD_NONE;
     app->dirty = true;
 }
 
@@ -1047,6 +1049,7 @@ static void app_apply_picker(flux_app_t *app, uint16_t id)
         break;
     }
     app->modal = FLUX_MODAL_NONE;
+    app->error_field = FLUX_FIELD_NONE;
     app->dirty = true;
 }
 

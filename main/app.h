@@ -51,6 +51,8 @@ typedef enum {
     FLUX_FIELD_TXN_AMOUNT,
     FLUX_FIELD_TXN_DATE,
     FLUX_FIELD_SETTLE_AMOUNT,
+    FLUX_FIELD_TXN_ACCOUNT,
+    FLUX_FIELD_SETTLE_ACCOUNT,
 } flux_field_t;
 
 typedef enum {

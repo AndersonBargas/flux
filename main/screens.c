@@ -620,7 +620,7 @@ static void draw_new_txn(flux_app_t *app)
     ui_field(ui, account_rect, flux_i18n(app->settings.lang, STR_ACCOUNT),
              account != NULL ? account->name :
              flux_i18n(app->settings.lang, STR_CHOOSE_ACCOUNT), account == NULL, false,
-             app->error_field == FLUX_FIELD_NONE);
+             app->error_field == FLUX_FIELD_TXN_ACCOUNT);
     s_hit(app, account_rect, FLUX_ACT_PICK_ACCOUNT_TXN, 0U);
     const ui_rect_t settled_rect = ui_rect(536, 316, ui->width - 536 - UI_MARGIN, 56);
     ui_checkbox(ui, settled_rect,
@@ -764,7 +764,6 @@ static void draw_balance(flux_app_t *app)
                      balance, sizeof(balance));
         ui_text_right(ui, ui_rect(row.x + row.w - 240, row.y + 12, 224, 30), balance,
                       UI_FONT_20, UI_BOLD);
-        s_hit(app, row, FLUX_ACT_ROW_ACCOUNT, account->id);
     }
     s_page_controls(app, app->balance_page, (uint8_t)pages, FLUX_ACT_PAGE_PREV,
                     FLUX_ACT_PAGE_NEXT);
@@ -944,7 +943,7 @@ static void draw_settle(flux_app_t *app)
     ui_field(ui, account_rect, flux_i18n(app->settings.lang, STR_ACCOUNT),
              account != NULL ? account->name :
              flux_i18n(app->settings.lang, STR_SETTLE_ACCOUNT), account == NULL, false,
-             false);
+             app->error_field == FLUX_FIELD_SETTLE_ACCOUNT);
     s_hit(app, account_rect, FLUX_ACT_PICK_ACCOUNT_SETTLE, 0U);
     ui_text_fit(ui, UI_MARGIN, 332, ui->width - UI_MARGIN * 2,
                 flux_i18n(app->settings.lang, STR_SETTLE_HINT), UI_FONT_12,
