@@ -102,7 +102,7 @@
     X(STR_AT_CONFIRMATION, "Account at confirmation", "Conta na confirmação") \
     X(STR_DAYS, "days", "dias") \
     \
-    X(STR_TXN_KNOWN, "Known entry", "Lançamento conhecido") \
+    X(STR_TXN_KNOWN, "Known", "Conhecido") \
     X(STR_ONE_OFF, "One-off", "Pontual") \
     X(STR_CHOOSE_ENTRY, "Choose an entry", "Escolha um lançamento") \
     X(STR_DATE, "Date", "Data") \
