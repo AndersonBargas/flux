@@ -41,7 +41,7 @@ static void home_card(flux_app_t *app, ui_rect_t rect, ui_icon_t icon,
     s_hit(app, rect, action, 0U);
 }
 
-static void draw_home(flux_app_t *app)
+static void draw_home_legacy(flux_app_t *app)
 {
     ui_t *ui = &app->ui;
     ui_text(ui, UI_MARGIN, 50, flux_i18n(app->settings.lang, STR_APP_NAME),
@@ -102,6 +102,137 @@ static void draw_home(flux_app_t *app)
               flux_i18n(app->settings.lang, STR_SETTINGS),
               flux_i18n(app->settings.lang, STR_HOME_SETTINGS_HINT),
               FLUX_ACT_HOME_SETTINGS, false, false);
+}
+
+/* Compact editorial home: layout is derived from the viewport; drawing and
+ * hit testing use the same rectangles. Keep the legacy layout for unsupported
+ * small surfaces until the responsive engine is integrated. */
+static ui_font_t home_font(ui_t *ui, const char *text, int width,
+                           ui_font_t preferred, ui_weight_t weight)
+{
+    while (preferred > UI_FONT_12 &&
+           ui_text_width(ui, text, preferred, weight) > width) {
+        preferred = (ui_font_t)(preferred - 1);
+    }
+    return preferred;
+}
+
+static void home_label(ui_t *ui, int x, int baseline, int width,
+                       const char *text, ui_font_t preferred, ui_weight_t weight)
+{
+    const ui_font_t font = home_font(ui, text, width, preferred, weight);
+    ui_text_fit(ui, x, baseline, width, text, font, weight);
+}
+
+static void home_editorial_row(flux_app_t *app, ui_rect_t r,
+                               const char *title, const char *subtitle,
+                               flux_action_t action)
+{
+    ui_t *ui = &app->ui;
+    const int text_width = r.w - 40;
+    const int middle = r.y + r.h / 2;
+    home_label(ui, r.x, middle - 4, text_width, title, UI_FONT_28, UI_BOLD);
+    home_label(ui, r.x, middle + 25, text_width, subtitle, UI_FONT_20, UI_REGULAR);
+    ui_icon(ui, UI_ICON_RIGHT, ui_rect(r.x + r.w - 27, middle - 13, 24, 26), false);
+    ui_divider(ui, r.x, r.y + r.h - 1, r.w);
+    s_hit(app, r, action, 0U);
+}
+
+static void draw_home(flux_app_t *app)
+{
+    ui_t *ui = &app->ui;
+    const int w = app->width, h = app->height;
+    const bool portrait = h > w;
+    if ((!portrait && (w < 720 || h < 440)) ||
+        (portrait && (w < 460 || h < 760))) {
+        draw_home_legacy(app);
+        return;
+    }
+
+    const int margin = 20, gap = 20;
+    const int body_top = 82, bottom = h - margin;
+    const int usable = w - 2 * margin;
+    const int left_w = portrait ? usable : (usable - 2 * gap) * 48 / 100;
+    const int right_x = portrait ? margin : margin + left_w + 2 * gap;
+    const int right_w = w - margin - right_x;
+    const int menu_top = portrait ? body_top + (bottom - body_top) * 53 / 100 : body_top;
+    const int summary_bottom = portrait ? menu_top - 12 : bottom;
+    const int summary_h = summary_bottom - body_top;
+    const int balance_h = summary_h * 36 / 100;
+    const int status_h = summary_h * 26 / 100;
+    const int action_y = body_top + balance_h + status_h;
+    const flux_lang_t lang = app->settings.lang;
+
+    char date[40], total[48], status[80], count[16];
+    flux_i18n_date_full(lang, app->today, date, sizeof(date));
+    const char *weekday = flux_i18n_weekday_short(lang, flux_date_weekday(app->today));
+    ui_text(ui, margin, 45, "flux.", UI_FONT_40, UI_BOLD);
+    ui_text_right(ui, ui_rect(w / 2, 12, w / 2 - margin, 26), date, UI_FONT_20, UI_BOLD);
+    ui_text_right(ui, ui_rect(w / 2, 39, w / 2 - margin, 22), weekday, UI_FONT_16, UI_REGULAR);
+    ui_line(ui, margin, 65, w - margin - 1, 65, 2);
+
+    flux_money_format(flux_book_total_balance(&app->book), lang,
+                      app->settings.currency, total, sizeof(total));
+    home_label(ui, margin, body_top + 23, left_w,
+               flux_i18n(lang, STR_TOTAL_BALANCE), UI_FONT_20, UI_REGULAR);
+    const ui_font_t money_font = home_font(ui, total, left_w, UI_FONT_40, UI_BOLD);
+    /* Financial amounts must never use the ellipsis helper. */
+    ui_text(ui, margin, body_top + balance_h * 57 / 100, total, money_font, UI_BOLD);
+    home_label(ui, margin, body_top + balance_h - 19, left_w - 32,
+               flux_i18n(lang, STR_BALANCE), UI_FONT_20, UI_REGULAR);
+    const int ax = margin + left_w - 8, ay = body_top + balance_h - 32;
+    ui_line(ui, ax - 17, ay + 17, ax, ay, 2);
+    ui_line(ui, ax - 17, ay, ax, ay, 2);
+    ui_line(ui, ax, ay, ax, ay + 17, 2);
+    ui_divider(ui, margin, body_top + balance_h - 1, left_w);
+    s_hit(app, ui_rect(margin, body_top, left_w, balance_h), FLUX_ACT_HOME_BALANCE, 0U);
+
+    if (app->reminder_count > 0) {
+        s_int_text(app->reminder_count, count, sizeof(count));
+        s_join3(status, sizeof(status), count, " ", flux_i18n(lang, STR_DUE_TODAY));
+    } else {
+        flux_str_copy(status, sizeof(status), flux_i18n(lang, STR_NOTHING_TODAY));
+    }
+    const int sy = body_top + balance_h;
+    home_label(ui, margin, sy + 26, left_w, flux_i18n(lang, STR_REMINDERS),
+               UI_FONT_20, UI_REGULAR);
+    home_label(ui, margin, sy + 61, left_w - (app->reminder_count > 0 ? 28 : 0),
+               status, UI_FONT_28, UI_BOLD);
+    if (app->reminder_count > 0) {
+        ui_icon(ui, UI_ICON_ALERT, ui_rect(margin + left_w - 24, sy + 35, 24, 24), false);
+    }
+    s_hit(app, ui_rect(margin, sy, left_w, status_h), FLUX_ACT_HOME_REMINDERS, 0U);
+
+    const ui_rect_t action = ui_rect(margin, action_y, left_w, summary_bottom - action_y);
+    ui_fill_round(ui, action, 4);
+    const char *title = flux_i18n(lang, STR_NEW_ENTRY);
+    const char *hint = flux_i18n(lang, STR_HOME_NEW_HINT);
+    const int tx = action.x + 16;
+    const int tw = action.w - 32;
+    ui_icon(ui, UI_ICON_PLUS, ui_rect(tx, action.y + 12, 32, 32), true);
+    const ui_font_t title_font = home_font(ui, title, tw, UI_FONT_28, UI_BOLD);
+    const ui_font_t hint_font = home_font(ui, hint, tw, UI_FONT_20, UI_REGULAR);
+    ui_inverted_text(ui, tx, action.y + action.h - 39, title, title_font, UI_BOLD);
+    if (ui_text_width(ui, hint, hint_font, UI_REGULAR) <= tw) {
+        ui_inverted_text(ui, tx, action.y + action.h - 13, hint, hint_font, UI_REGULAR);
+    }
+    s_hit(app, action, FLUX_ACT_HOME_NEW, 0U);
+
+    if (!portrait) {
+        const int divider = margin + left_w + gap;
+        ui_line(ui, divider, body_top, divider, bottom - 1, 1);
+    }
+    const flux_str_t titles[] = {STR_TIMELINE, STR_REMINDERS, STR_REGISTRATIONS, STR_SETTINGS};
+    const flux_str_t hints[] = {STR_HOME_TIMELINE_HINT, STR_HOME_REMINDERS_HINT,
+                                STR_HOME_REG_HINT, STR_HOME_SETTINGS_HINT};
+    const flux_action_t actions[] = {FLUX_ACT_HOME_TIMELINE, FLUX_ACT_HOME_REMINDERS,
+                                      FLUX_ACT_HOME_REGISTRATIONS, FLUX_ACT_HOME_SETTINGS};
+    for (int i = 0; i < 4; ++i) {
+        const int y = menu_top + (bottom - menu_top) * i / 4;
+        const int next = menu_top + (bottom - menu_top) * (i + 1) / 4;
+        home_editorial_row(app, ui_rect(right_x, y, right_w, next - y),
+                           flux_i18n(lang, titles[i]), flux_i18n(lang, hints[i]), actions[i]);
+    }
 }
 
 static void registration_card(flux_app_t *app, ui_rect_t rect, ui_icon_t icon,

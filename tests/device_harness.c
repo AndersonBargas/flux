@@ -37,9 +37,11 @@ typedef struct {
     int16_t y;
 } pointer_step_t;
 
+/* Open Reminders from the editorial home (second navigation row),
+ * open its confirmation, then dismiss/back as in the original scenario. */
 static const pointer_step_t pointer_steps[] = {
-    {4, SOLAR_OS_NATIVE_POINTER_PRESS, 592, 285},
-    {5, SOLAR_OS_NATIVE_POINTER_RELEASE, 592, 285},
+    {4, SOLAR_OS_NATIVE_POINTER_PRESS, 592, 224},
+    {5, SOLAR_OS_NATIVE_POINTER_RELEASE, 592, 224},
     {8, SOLAR_OS_NATIVE_POINTER_PRESS, 685, 161},
     {9, SOLAR_OS_NATIVE_POINTER_RELEASE, 685, 161},
     {12, SOLAR_OS_NATIVE_POINTER_PRESS, 36, 36},
