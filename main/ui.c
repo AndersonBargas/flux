@@ -240,7 +240,8 @@ void ui_text_fit(ui_t *ui, int x, int baseline, int max_width, const char *text,
             return;
         }
     }
-    ui_text(ui, x, baseline, "...", font, weight);
+    if ((int)u8g2_GetUTF8Width(ui->g, "...") <= max_pixels)
+        ui_text(ui, x, baseline, "...", font, weight);
 }
 void ui_text_fit_centered(ui_t *ui, ui_rect_t rect, const char *text, ui_font_t font,
                           ui_weight_t weight)
@@ -537,30 +538,59 @@ void ui_icon_tile(ui_t *ui, ui_rect_t rect, ui_icon_t icon, bool badge)
     }
 }
 
+/* Shared bounded text fitting for normal and inverted controls. */
+static void fit_centered_state(ui_t *ui, ui_rect_t rect, const char *text,
+                               ui_font_t font, ui_weight_t weight, bool inverse)
+{
+    const int max_width = rect.w - 12;
+    if (!text || max_width <= 0) return;
+    while (font > UI_FONT_12 &&
+           ui_text_width(ui, text, font, weight) > max_width)
+        font = (ui_font_t)(font - 1);
+    char buffer[192];
+    const char *shown = text;
+    if (ui_text_width(ui, text, font, weight) > max_width) {
+        size_t length = flux_str_len(text);
+        while (length >= sizeof(buffer)-3) length = utf8_step_back(text,length);
+        do {
+            length = utf8_step_back(text,length);
+            for (size_t i=0;i<length;i++) buffer[i]=text[i];
+            buffer[length]='.';
+            buffer[length+1]='.';
+            buffer[length+2]='.';
+            buffer[length+3]=0;
+            if (ui_text_width(ui,buffer,font,weight)<=max_width) break;
+        } while(length>0);
+        shown=buffer;
+        if(ui_text_width(ui,shown,font,weight)>max_width) return;
+    }
+    const int width=ui_text_width(ui,shown,font,weight);
+    const int x=rect.x+(rect.w-width)/2;
+    const int y=baseline_for(ui,rect,font,weight);
+    if(inverse) ui_inverted_text(ui,x,y,shown,font,weight);
+    else ui_text(ui,x,y,shown,font,weight);
+}
+
 void ui_button(ui_t *ui, ui_rect_t rect, const char *label, ui_button_style_t style)
 {
     const ui_font_t font = rect.h >= 56 ? UI_FONT_20 : UI_FONT_16;
     if (style == UI_BTN_PRIMARY) {
-        ui_fill_round(ui, rect, 12);
-        ui_set_font(ui, font, UI_BOLD);
-        const int baseline = baseline_for(ui, rect, font, UI_BOLD);
-        const int width = ui_text_width(ui, label, font, UI_BOLD);
-        ui_inverted_text(ui, rect.x + (rect.w - width) / 2, baseline, label, font,
-                         UI_BOLD);
+        ui_fill_round(ui, rect, 4);
+        fit_centered_state(ui, rect, label, font, UI_BOLD, true);
     } else if (style == UI_BTN_SECONDARY) {
-        ui_frame_round(ui, rect, 12, 2);
-        ui_text_fit_centered(ui, rect, label, font, UI_BOLD);
+        ui_frame_round(ui, rect, 4, 1);
+        fit_centered_state(ui, rect, label, font, UI_BOLD, false);
     } else {
-        ui_text_fit_centered(ui, rect, label, font, UI_REGULAR);
+        fit_centered_state(ui, rect, label, font, UI_REGULAR, false);
     }
 }
 
 void ui_icon_button(ui_t *ui, ui_rect_t rect, ui_icon_t icon, bool filled)
 {
     if (filled) {
-        ui_fill_round(ui, rect, 12);
+        ui_fill_round(ui, rect, 4);
     } else {
-        ui_frame_round(ui, rect, 12, 2);
+        ui_frame_round(ui, rect, 4, 1);
     }
     const int inset = rect.w >= 48 ? 12 : 9;
     ui_icon(ui, icon, ui_rect(rect.x + inset, rect.y + inset,
@@ -570,7 +600,7 @@ void ui_icon_button(ui_t *ui, ui_rect_t rect, ui_icon_t icon, bool filled)
 void ui_header(ui_t *ui, const char *title, bool back)
 {
     if (back) {
-        ui_icon_button(ui, ui_back_rect(), UI_ICON_BACK, false);
+        ui_icon(ui, UI_ICON_BACK, ui_rect(24, 16, 30, 30), false);
     }
     const int ascent = ui_font_ascent(ui, UI_FONT_24, UI_BOLD);
     const int height = ui_font_height(ui, UI_FONT_24, UI_BOLD);
@@ -583,15 +613,16 @@ void ui_header(ui_t *ui, const char *title, bool back)
 void ui_field(ui_t *ui, ui_rect_t rect, const char *label, const char *value,
               bool placeholder, bool focused, bool invalid)
 {
-    ui_frame_round(ui, rect, 10, (focused || invalid) ? 3 : 2);
+    ui_line(ui, rect.x, rect.y + rect.h - 2, rect.x + rect.w - 1,
+            rect.y + rect.h - 2, (focused || invalid) ? 4 : 1);
     if (label != NULL && label[0] != '\0') {
-        ui_text_fit(ui, rect.x + 14, rect.y + 21, rect.w - 28, label, UI_FONT_12,
+        ui_text_fit(ui, rect.x + 4, rect.y + 21, rect.w - 12, label, UI_FONT_12,
                     UI_REGULAR);
     }
     const ui_font_t font = placeholder ? UI_FONT_16 : UI_FONT_20;
     ui_set_font(ui, font, placeholder ? UI_REGULAR : UI_BOLD);
     const int baseline = rect.y + rect.h - 12;
-    ui_text_fit(ui, rect.x + 14, baseline, rect.w - 28, value, font,
+    ui_text_fit(ui, rect.x + 4, baseline, rect.w - 12, value, font,
                 placeholder ? UI_REGULAR : UI_BOLD);
 }
 
@@ -600,9 +631,9 @@ void ui_checkbox(ui_t *ui, ui_rect_t rect, const char *label, bool checked)
     const int box = 30;
     const int bx = rect.x;
     const int by = rect.y + (rect.h - box) / 2;
-    ui_frame_round(ui, ui_rect(bx, by, box, box), 6, 2);
+    ui_frame_round(ui, ui_rect(bx, by, box, box), 2, 2);
     if (checked) {
-        ui_fill_round(ui, ui_rect(bx, by, box, box), 6);
+        ui_fill_round(ui, ui_rect(bx, by, box, box), 2);
         ui_icon(ui, UI_ICON_CHECK, ui_rect(bx + 4, by + 4, box - 8, box - 8), true);
     }
     const ui_font_t font = UI_FONT_16;
@@ -614,28 +645,18 @@ void ui_checkbox(ui_t *ui, ui_rect_t rect, const char *label, bool checked)
 void ui_segment(ui_t *ui, ui_rect_t rect, const char *left, const char *right,
                 int selected)
 {
-    ui_frame_round(ui, rect, 12, 2);
+    ui_frame_round(ui, rect, 4, 1);
     const int half = rect.w / 2;
-    if (selected == 0) {
-        ui_fill_round(ui, ui_rect(rect.x + 2, rect.y + 2, half - 3, rect.h - 4), 10);
-    } else {
-        ui_fill_round(ui, ui_rect(rect.x + half + 1, rect.y + 2, half - 3, rect.h - 4),
-                      10);
-    }
-    u8g2_SetDrawColor(ui->g, 1);
-    ui_line(ui, rect.x + half, rect.y + 8, rect.x + half, rect.y + rect.h - 8, 2);
+    const ui_rect_t cells[2] = {
+        ui_rect(rect.x + 2, rect.y + 2, half - 3, rect.h - 4),
+        ui_rect(rect.x + half + 1, rect.y + 2, rect.w - half - 3, rect.h - 4)
+    };
     const ui_font_t font = rect.h >= 52 ? UI_FONT_20 : UI_FONT_16;
-    const ui_rect_t left_rect = ui_rect(rect.x + 2, rect.y + 2, half - 3, rect.h - 4);
-    const ui_rect_t right_rect = ui_rect(rect.x + half + 1, rect.y + 2, half - 3,
-                                         rect.h - 4);
-    if (selected == 0) {
-        ui_inverted_text(ui, left_rect.x + (left_rect.w - ui_text_width(ui, left, font, UI_BOLD)) / 2,
-                         baseline_for(ui, left_rect, font, UI_BOLD), left, font, UI_BOLD);
-        ui_text_fit_centered(ui, right_rect, right, font, UI_REGULAR);
-    } else {
-        ui_text_fit_centered(ui, left_rect, left, font, UI_REGULAR);
-        ui_inverted_text(ui, right_rect.x + (right_rect.w - ui_text_width(ui, right, font, UI_BOLD)) / 2,
-                         baseline_for(ui, right_rect, font, UI_BOLD), right, font, UI_BOLD);
+    const char *labels[2] = {left,right};
+    for(int i=0;i<2;i++){
+        if(i==selected) ui_fill_round(ui,cells[i],2);
+        fit_centered_state(ui,cells[i],labels[i],font,
+                           i==selected?UI_BOLD:UI_REGULAR,i==selected);
     }
 }
 
