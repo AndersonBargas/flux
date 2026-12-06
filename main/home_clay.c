@@ -1,0 +1,209 @@
+/* Clay owns layout; native Flux owns rendering and press/release dispatch. */
+#define CLAY_IMPLEMENTATION
+#define CLAY_DISABLE_SIMD
+#include "vendor/clay/clay.h"
+#include "screen_util.h"
+
+static _Alignas(64) unsigned char arena_memory[192 * 1024];
+static Clay_Context *context;
+static bool layout_error;
+static const Clay_Color ink = {0,0,0,255};
+static const Clay_Color paper = {255,255,255,255};
+
+static void clay_error(Clay_ErrorData error)
+{
+    (void)error;
+    layout_error = true;
+}
+static void copy_text(char *out, Clay_StringSlice slice)
+{
+    int n = slice.length;
+    if (n < 0) n = 0;
+    if (n > 255) n = 255;
+    for (int i = 0; i < n; ++i) out[i] = slice.chars[i];
+    out[n] = 0;
+}
+static Clay_Dimensions measure(Clay_StringSlice slice, Clay_TextElementConfig *cfg, void *data)
+{
+    ui_t *ui = data;
+    char text[256];
+    copy_text(text, slice);
+    ui_font_t font = (ui_font_t)(cfg->fontId / 2);
+    ui_weight_t weight = (ui_weight_t)(cfg->fontId % 2);
+    return (Clay_Dimensions){ui_text_width(ui,text,font,weight),
+                             ui_font_height(ui,font,weight)};
+}
+static ui_font_t fit(ui_t *ui, const char *text, int width, ui_font_t font, ui_weight_t weight)
+{
+    while (font > UI_FONT_12 && ui_text_width(ui,text,font,weight)>width)
+        font = (ui_font_t)(font-1);
+    return font;
+}
+static void label(ui_t *ui,const char *text,int width,ui_font_t preferred,ui_weight_t weight,bool inverse)
+{
+    ui_font_t font=fit(ui,text,width,preferred,weight);
+    Clay_String str={.isStaticallyAllocated=false,.length=(int32_t)flux_str_len(text),.chars=text};
+    CLAY_TEXT(str, CLAY_TEXT_CONFIG({.fontId=(uint16_t)(font*2+weight),
+        .fontSize=(uint16_t)ui_font_height(ui,font,weight),
+        .textColor=inverse?paper:ink,.wrapMode=CLAY_TEXT_WRAP_NONE}));
+}
+#define GROW CLAY_SIZING_GROW(0)
+#define FIX(n) CLAY_SIZING_FIXED(n)
+#define FIT CLAY_SIZING_FIT(0)
+
+static void rule(bool vertical)
+{
+    CLAY({.layout={.sizing={.width=vertical?FIX(1):GROW,
+                            .height=vertical?GROW:FIX(1)}},.backgroundColor=ink}) {}
+}
+static void nav_row(flux_app_t *app,int index,int width,const char *title,const char *hint,bool compact)
+{
+    ui_t *ui=&app->ui;
+    CLAY(CLAY_IDI("HomeNavigation",index),{.layout={.sizing={.width=GROW,.height=GROW},
+        .childAlignment={.y=CLAY_ALIGN_Y_CENTER},.childGap=8,.layoutDirection=CLAY_LEFT_TO_RIGHT},
+        .border={.color=ink,.width={.bottom=1}}}) {
+        CLAY({.layout={.sizing={.width=GROW,.height=FIT},.childGap=4,
+            .layoutDirection=CLAY_TOP_TO_BOTTOM}}) {
+            label(ui,title,width-34,compact?UI_FONT_20:UI_FONT_28,UI_BOLD,false);
+            if(!compact) label(ui,hint,width-34,UI_FONT_16,UI_REGULAR,false);
+        }
+        CLAY(CLAY_IDI("HomeChevron",index),{.layout={.sizing={.width=FIX(24),.height=FIX(24)}}}) {}
+    }
+}
+static ui_rect_t bounds(Clay_BoundingBox b)
+{
+    int x=(int)(b.x+0.5f),y=(int)(b.y+0.5f);
+    return ui_rect(x,y,(int)(b.x+b.width+0.5f)-x,(int)(b.y+b.height+0.5f)-y);
+}
+static void render(ui_t *ui,Clay_RenderCommandArray commands)
+{
+    for(int32_t i=0;i<commands.length;i++){
+        Clay_RenderCommand *c=Clay_RenderCommandArray_Get(&commands,i);
+        ui_rect_t r=bounds(c->boundingBox);
+        if(r.w<=0||r.h<=0) continue;
+        switch(c->commandType){
+        case CLAY_RENDER_COMMAND_TYPE_RECTANGLE:
+            if(c->renderData.rectangle.backgroundColor.r<128)
+                ui_fill_round(ui,r,(int)c->renderData.rectangle.cornerRadius.topLeft);
+            break;
+        case CLAY_RENDER_COMMAND_TYPE_BORDER:
+            if(c->renderData.border.width.bottom)
+                ui_divider(ui,r.x,r.y+r.h-1,r.w);
+            break;
+        case CLAY_RENDER_COMMAND_TYPE_TEXT:{
+            Clay_TextRenderData t=c->renderData.text;
+            char text[256];copy_text(text,t.stringContents);
+            ui_font_t f=(ui_font_t)(t.fontId/2);
+            ui_weight_t weight=(ui_weight_t)(t.fontId%2);
+            int baseline=r.y+ui_font_ascent(ui,f,weight);
+            if(t.textColor.r>128) ui_inverted_text(ui,r.x,baseline,text,f,weight);
+            else ui_text(ui,r.x,baseline,text,f,weight);
+            break;}
+        default:break;
+        }
+    }
+}
+static bool hit(flux_app_t *app,Clay_ElementId id,flux_action_t action)
+{
+    Clay_ElementData e=Clay_GetElementData(id);
+    if(!e.found) return false;
+    ui_rect_t r=bounds(e.boundingBox);
+    if(r.w<=0||r.h<=0||r.x<0||r.y<0||r.x+r.w>app->width||r.y+r.h>app->height)
+        return false;
+    s_hit(app,r,action,0);
+    return true;
+}
+static void icon(ui_t *ui,Clay_ElementId id,ui_icon_t glyph,bool inverse)
+{
+    Clay_ElementData e=Clay_GetElementData(id);
+    if(e.found) ui_icon(ui,glyph,bounds(e.boundingBox),inverse);
+}
+
+bool flux_clay_home(flux_app_t *app)
+{
+    ui_t *ui=&app->ui;
+    int w=app->width,h=app->height;
+    if(w<360||h<240) return false;
+    bool portrait=h>w,compact=w<600&&!portrait;
+    int margin=compact?12:20,gap=compact?8:16;
+    int available=w-2*margin;
+    int column=portrait?available:(available-2*gap-1)/2;
+    int header_h=compact?36:48;
+    layout_error=false;
+    if(!context){
+        Clay_SetMaxElementCount(128);
+        if(Clay_MinMemorySize()>sizeof(arena_memory)) return false;
+        context=Clay_Initialize(Clay_CreateArenaWithCapacityAndMemory(sizeof(arena_memory),arena_memory),
+            (Clay_Dimensions){w,h},(Clay_ErrorHandler){.errorHandlerFunction=clay_error});
+        if(!context||layout_error) return false;
+    }
+    Clay_SetCurrentContext(context);
+    Clay_SetLayoutDimensions((Clay_Dimensions){w,h});
+    Clay_SetMeasureTextFunction(measure,ui);
+    char date[40],total[48],status[80],count[16];
+    flux_lang_t lang=app->settings.lang;
+    flux_i18n_date_full(lang,app->today,date,sizeof(date));
+    flux_money_format(flux_book_total_balance(&app->book),lang,app->settings.currency,total,sizeof(total));
+    if(app->reminder_count>0){
+        s_int_text(app->reminder_count,count,sizeof(count));
+        s_join3(status,sizeof(status),count," ",s_tr(app,STR_DUE_TODAY));
+    }else flux_str_copy(status,sizeof(status),s_tr(app,STR_NOTHING_TODAY));
+    /* Do not clip or abbreviate money. Unsupported widths use the existing fallback. */
+    if(ui_text_width(ui,total,UI_FONT_12,UI_BOLD)>column) return false;
+    Clay_BeginLayout();
+    CLAY(CLAY_ID("HomeRoot"),{.layout={.sizing={.width=FIX(w),.height=FIX(h)},
+        .padding={margin,margin,margin,margin},.childGap=gap,.layoutDirection=CLAY_TOP_TO_BOTTOM}}){
+        CLAY({.layout={.sizing={.width=GROW,.height=FIX(header_h)},
+            .layoutDirection=CLAY_LEFT_TO_RIGHT,.childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}){
+            label(ui,"flux.",available/3,compact?UI_FONT_24:UI_FONT_40,UI_BOLD,false);
+            CLAY({.layout={.sizing={.width=GROW,.height=FIX(1)}}}){}
+            label(ui,date,available*2/3,compact?UI_FONT_16:UI_FONT_20,UI_REGULAR,false);
+        }
+        rule(false);
+        CLAY({.layout={.sizing={.width=GROW,.height=GROW},.childGap=gap,
+            .layoutDirection=portrait?CLAY_TOP_TO_BOTTOM:CLAY_LEFT_TO_RIGHT}}){
+            CLAY({.layout={.sizing={.width=portrait?GROW:FIX(column),.height=GROW},
+                .childGap=gap,.layoutDirection=CLAY_TOP_TO_BOTTOM}}){
+                CLAY(CLAY_ID("HomeBalance"),{.layout={.sizing={.width=GROW,.height=GROW},
+                    .childGap=compact?2:8,.layoutDirection=CLAY_TOP_TO_BOTTOM,
+                    .childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}){
+                    label(ui,s_tr(app,STR_TOTAL_BALANCE),column,compact?UI_FONT_16:UI_FONT_20,UI_REGULAR,false);
+                    label(ui,total,column,compact?UI_FONT_24:UI_FONT_40,UI_BOLD,false);
+                    if(!compact) label(ui,s_tr(app,STR_BALANCE),column,UI_FONT_20,UI_REGULAR,false);
+                }
+                rule(false);
+                CLAY(CLAY_ID("HomeReminderSummary"),{.layout={.sizing={.width=GROW,.height=GROW},
+                    .childGap=4,.layoutDirection=CLAY_TOP_TO_BOTTOM,.childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}){
+                    label(ui,s_tr(app,STR_REMINDERS),column,UI_FONT_16,UI_REGULAR,false);
+                    label(ui,status,column,compact?UI_FONT_20:UI_FONT_28,UI_BOLD,false);
+                }
+                CLAY(CLAY_ID("HomeNew"),{.layout={.sizing={.width=GROW,.height=GROW},
+                    .padding={12,12,8,8},.childGap=6,.layoutDirection=CLAY_TOP_TO_BOTTOM,
+                    .childAlignment={.y=CLAY_ALIGN_Y_CENTER}},.backgroundColor=ink,.cornerRadius=CLAY_CORNER_RADIUS(4)}){
+                    if(!compact) CLAY(CLAY_ID("HomePlus"),{.layout={.sizing={.width=FIX(28),.height=FIX(28)}}}){}
+                    label(ui,s_tr(app,STR_NEW_ENTRY),column-24,compact?UI_FONT_20:UI_FONT_28,UI_BOLD,true);
+                    if(!compact) label(ui,s_tr(app,STR_HOME_NEW_HINT),column-24,UI_FONT_16,UI_REGULAR,true);
+                }
+            }
+            if(!portrait) rule(true);
+            CLAY({.layout={.sizing={.width=GROW,.height=GROW},.layoutDirection=CLAY_TOP_TO_BOTTOM}}){
+                const flux_str_t titles[]={STR_TIMELINE,STR_REMINDERS,STR_REGISTRATIONS,STR_SETTINGS};
+                const flux_str_t hints[]={STR_HOME_TIMELINE_HINT,STR_HOME_REMINDERS_HINT,STR_HOME_REG_HINT,STR_HOME_SETTINGS_HINT};
+                for(int i=0;i<4;i++) nav_row(app,i,column,s_tr(app,titles[i]),s_tr(app,hints[i]),compact);
+            }
+        }
+    }
+    Clay_RenderCommandArray commands=Clay_EndLayout(0);
+    if(layout_error) return false;
+    int previous_hits=app->hit_count;
+    bool ok=hit(app,CLAY_ID("HomeBalance"),FLUX_ACT_HOME_BALANCE)
+        &&hit(app,CLAY_ID("HomeReminderSummary"),FLUX_ACT_HOME_REMINDERS)
+        &&hit(app,CLAY_ID("HomeNew"),FLUX_ACT_HOME_NEW);
+    const flux_action_t actions[]={FLUX_ACT_HOME_TIMELINE,FLUX_ACT_HOME_REMINDERS,FLUX_ACT_HOME_REGISTRATIONS,FLUX_ACT_HOME_SETTINGS};
+    for(int i=0;i<4&&ok;i++) ok=hit(app,CLAY_IDI("HomeNavigation",i),actions[i]);
+    if(!ok){app->hit_count=previous_hits;return false;}
+    render(ui,commands);
+    if(!compact) icon(ui,CLAY_ID("HomePlus"),UI_ICON_PLUS,true);
+    for(int i=0;i<4;i++) icon(ui,CLAY_IDI("HomeChevron",i),UI_ICON_RIGHT,false);
+    return true;
+}
