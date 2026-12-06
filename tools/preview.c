@@ -186,7 +186,10 @@ int main(int argc, char **argv)
     render("13-settings");
     flux_app_open_new_txn(&app);
     render("14-new-entry");
+    app.settings.flux_keyboard = true;
+    app.txn_form.known = false;
     flux_app_text_edit(&app, FLUX_FIELD_TXN_NAME);
+    if (app.modal != FLUX_MODAL_TEXT) return 1;
     render("15-keyboard");
     flux_app_amount_edit(&app, FLUX_FIELD_TXN_AMOUNT);
     render("16-keypad");
