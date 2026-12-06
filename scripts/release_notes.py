@@ -4,12 +4,20 @@
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--version", required=True)
 parser.add_argument("--tag", required=True)
 parser.add_argument("--asset", required=True)
+parser.add_argument("--changes", default="")
 args = parser.parse_args()
+
+changes = ""
+if args.changes:
+    changes_path = Path(args.changes)
+    if changes_path.is_file():
+        changes = changes_path.read_text().strip()
 
 print(f"""# Flux {args.version}
 
@@ -43,3 +51,6 @@ build, install, usage and data-format guide.
 CI validates the ELF structure and manifest and has not flashed a physical
 Sticky; the device-side test remains the final installation check.
 """)
+if changes:
+    print("## Changes\n")
+    print(changes)

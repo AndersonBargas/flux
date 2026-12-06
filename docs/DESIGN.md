@@ -119,7 +119,7 @@ there is no host text-input overlay and no dependency on a physical keyboard.
 
 ## Lifecycle
 
-The manifest declares `RESUMABLE | POINTER_EVENTS`, a 24 KiB worker stack, and
+The manifest declares `RESUMABLE | POINTER_EVENTS`, a 12 KiB worker stack, and
 a PSRAM admission minimum. `main` calls `enable_suspend`, handles
 `suspend_requested` by flushing the data file and calling `suspend`, and
 re-renders after resume with pointer state cleared. `stop_requested` exits the
