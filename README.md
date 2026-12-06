@@ -15,6 +15,12 @@ small tab-separated data file. No network, no account, no background sync.
 Portuguese is available in Settings. Amounts are always Brazilian reais; the
 symbol setting changes only how they are written.
 
+## Design
+
+- [UX audit](docs/UX_AUDIT.md) — findings, evidence and physical-size analysis.
+- [Design system](docs/DESIGN_SYSTEM.md) — tokens, components, type, touch and e-paper rules.
+- [UX roadmap](docs/UX_ROADMAP.md) — incremental implementation plan and acceptance gates.
+
 ## What it does
 
 - **New entry** — record an income or expense, choose a known entry or type a
@@ -45,8 +51,10 @@ expected today. Without a due item the bell has no badge.
 - ESP-IDF **5.5.x** to build the module. The `espressif/elf_loader` managed
   component is fetched by the component manager.
 
-The app targets the Sticky's native 800 × 480 surface. Layouts are tuned for
-that size; other display sizes are not supported or tested.
+The app targets the Sticky's native 800 × 480 horizontal surface and supports
+the OS scale-2 400 × 240 compact canvas as a larger-type mode. Layouts are tuned
+for those two horizontal canvases; other display sizes and portrait are not yet
+supported or tested.
 
 ## Build
 
