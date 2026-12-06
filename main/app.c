@@ -1696,6 +1696,10 @@ bool flux_app_key(flux_app_t *app, flux_key_t key)
 bool flux_app_pointer(flux_app_t *app, int x, int y, bool down)
 {
     bool changed = false;
+    if (app->ui_scale > 1) {
+        x *= app->ui_scale;
+        y *= app->ui_scale;
+    }
     if (x < 0) {
         x = 0;
     }

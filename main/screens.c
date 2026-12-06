@@ -101,19 +101,15 @@ static void draw_home(flux_app_t *app)
 }
 
 static void registration_card(flux_app_t *app, ui_rect_t rect, ui_icon_t icon,
-                              const char *title, const char *hint, int count,
+                              const char *title, const char *hint,
                               flux_action_t action)
 {
     ui_t *ui = &app->ui;
     ui_frame_round(ui, rect, 14, 2);
-    ui_icon_tile(ui, ui_rect(rect.x + 20, rect.y + 22, 52, 52), icon, false);
-    ui_text_fit(ui, rect.x + 88, rect.y + 50, rect.w - 116, title, UI_FONT_20,
+    ui_icon_tile(ui, ui_rect(rect.x + 20, rect.y + 24, 56, 56), icon, false);
+    ui_text_fit(ui, rect.x + 92, rect.y + 54, rect.w - 112, title, UI_FONT_20,
                 UI_BOLD);
-    char count_text[16];
-    s_int_text(count, count_text, sizeof(count_text));
-    ui_text_right(ui, ui_rect(rect.x + rect.w - 64, rect.y + 34, 44, 24), count_text,
-                  UI_FONT_12, UI_BOLD);
-    ui_text_fit(ui, rect.x + 20, rect.y + 106, rect.w - 40, hint, UI_FONT_12,
+    ui_text_fit(ui, rect.x + 20, rect.y + 124, rect.w - 40, hint, UI_FONT_12,
                 UI_REGULAR);
     s_hit(app, rect, action, 0U);
 }
@@ -122,30 +118,25 @@ static void draw_registrations(flux_app_t *app)
 {
     s_header(app, flux_i18n(app->settings.lang, STR_REGISTRATIONS), true);
     const int w = (app->width - UI_MARGIN * 2 - 16) / 2;
-    const int h = 148;
+    const int h = 168;
     const int x1 = UI_MARGIN;
     const int x2 = UI_MARGIN + w + 16;
     registration_card(app, ui_rect(x1, 80, w, h), UI_ICON_WALLET,
                       flux_i18n(app->settings.lang, STR_ACCOUNTS),
                       flux_i18n(app->settings.lang, STR_REG_ACCOUNTS_HINT),
-                      app->book.account_count, FLUX_ACT_OPEN_ACCOUNTS);
+                      FLUX_ACT_OPEN_ACCOUNTS);
     registration_card(app, ui_rect(x2, 80, w, h), UI_ICON_BOOK,
                       flux_i18n(app->settings.lang, STR_ENTRIES),
                       flux_i18n(app->settings.lang, STR_REG_ENTRIES_HINT),
-                      app->book.entry_count, FLUX_ACT_OPEN_ENTRIES);
-    registration_card(app, ui_rect(x1, 244, w, h), UI_ICON_OUT,
+                      FLUX_ACT_OPEN_ENTRIES);
+    registration_card(app, ui_rect(x1, 264, w, h), UI_ICON_OUT,
                       flux_i18n(app->settings.lang, STR_RECUR_OUT),
                       flux_i18n(app->settings.lang, STR_REG_RECUR_OUT_HINT),
-                      flux_app_rule_count_for_flow(app, FLUX_FLOW_OUT),
                       FLUX_ACT_OPEN_RULES_OUT);
-    registration_card(app, ui_rect(x2, 244, w, h), UI_ICON_IN,
+    registration_card(app, ui_rect(x2, 264, w, h), UI_ICON_IN,
                       flux_i18n(app->settings.lang, STR_RECUR_IN),
                       flux_i18n(app->settings.lang, STR_REG_RECUR_IN_HINT),
-                      flux_app_rule_count_for_flow(app, FLUX_FLOW_IN),
                       FLUX_ACT_OPEN_RULES_IN);
-    ui_text_centered(&app->ui, ui_rect(0, 418, app->width, 28),
-                     flux_i18n(app->settings.lang, STR_REG_HINT), UI_FONT_12,
-                     UI_REGULAR);
 }
 
 static void draw_settings(flux_app_t *app)
@@ -695,6 +686,14 @@ static void draw_balance(flux_app_t *app)
 {
     ui_t *ui = &app->ui;
     s_header_add(app, flux_i18n(app->settings.lang, STR_BALANCE), FLUX_ACT_ADD_ACCOUNT);
+    if (app->book.account_count == 0U) {
+        s_empty_state(app, UI_ICON_WALLET,
+                      flux_i18n(app->settings.lang, STR_ACCOUNT_EMPTY),
+                      flux_i18n(app->settings.lang, STR_BALANCE_EMPTY_HINT),
+                      flux_i18n(app->settings.lang, STR_ADD_ACCOUNT),
+                      FLUX_ACT_ADD_ACCOUNT);
+        return;
+    }
     const ui_rect_t total_card = ui_rect(UI_MARGIN, 80, ui->width - UI_MARGIN * 2, 104);
     ui_fill_round(ui, total_card, 14);
     ui_inverted_text(ui, total_card.x + 20, total_card.y + 30,
@@ -713,20 +712,6 @@ static void draw_balance(flux_app_t *app)
     const int count_width = ui_text_width(ui, count_line, UI_FONT_12, UI_BOLD);
     ui_inverted_text(ui, total_card.x + total_card.w - 20 - count_width,
                      total_card.y + 82, count_line, UI_FONT_12, UI_BOLD);
-    if (app->book.account_count == 0U) {
-        ui_icon_tile(ui, ui_rect(ui->width / 2 - 28, 202, 56, 56), UI_ICON_WALLET,
-                     false);
-        ui_text_fit_centered(ui, ui_rect(UI_MARGIN, 270, ui->width - UI_MARGIN * 2, 30),
-                             flux_i18n(app->settings.lang, STR_ACCOUNT_EMPTY),
-                             UI_FONT_20, UI_BOLD);
-        ui_text_fit_centered(ui, ui_rect(UI_MARGIN, 306, ui->width - UI_MARGIN * 2, 22),
-                             flux_i18n(app->settings.lang, STR_BALANCE_EMPTY_HINT),
-                             UI_FONT_12, UI_REGULAR);
-        const ui_rect_t add = ui_rect(ui->width / 2 - 130, 338, 260, 54);
-        ui_button(ui, add, flux_i18n(app->settings.lang, STR_ADD_ACCOUNT), UI_BTN_PRIMARY);
-        s_hit(app, add, FLUX_ACT_ADD_ACCOUNT, 0U);
-        return;
-    }
     const int per_page = 4;
     const int pages = (app->book.account_count + per_page - 1) / per_page;
     if (app->balance_page >= pages) {
