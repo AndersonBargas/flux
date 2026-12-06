@@ -26,9 +26,12 @@ ignored.
 ```text
 L<TAB>0|1              language: 0 = EN-US, 1 = PT-BR
 C<TAB>0|1              symbol:   0 = $,     1 = R$
+K<TAB>0|1              Flux keyboard: 0 = SolarOS screen keyboard, 1 = Flux
 ```
 
-Both are optional; missing lines use the defaults above.
+All are optional; missing lines use the defaults above. The keyboard default is
+off, so existing files use the SolarOS screen keyboard until the setting is
+turned on.
 
 ## Accounts (C/C)
 

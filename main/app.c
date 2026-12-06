@@ -10,6 +10,8 @@
 static char app_store_buffer[32768];
 
 static void app_refresh_reminders(flux_app_t *app);
+static void app_keyboard_insert(flux_app_t *app, uint32_t codepoint);
+static void app_keyboard_backspace(flux_app_t *app);
 
 static uint8_t app_page_count(int count, int per_page)
 {
@@ -846,7 +848,7 @@ static void app_delete_current(flux_app_t *app)
     }
 }
 
-void flux_app_text_edit(flux_app_t *app, flux_field_t field)
+static bool app_text_edit_load(flux_app_t *app, flux_field_t field)
 {
     const char *label = "";
     const char *value = "";
@@ -878,7 +880,7 @@ void flux_app_text_edit(flux_app_t *app, flux_field_t field)
         max = sizeof(app->txn_form.name) - 1U;
         break;
     default:
-        return;
+        return false;
     }
     flux_str_copy(app->edit_label, sizeof(app->edit_label), label);
     flux_str_copy(app->edit_text, sizeof(app->edit_text), value);
@@ -888,7 +890,23 @@ void flux_app_text_edit(flux_app_t *app, flux_field_t field)
     app->edit_shift = true;
     app->keyboard_page = FLUX_KEYBOARD_LETTERS;
     app->field = field;
-    app->modal = FLUX_MODAL_TEXT;
+    return true;
+}
+
+void flux_app_text_edit(flux_app_t *app, flux_field_t field)
+{
+    if (!app_text_edit_load(app, field)) {
+        return;
+    }
+    if (app->settings.flux_keyboard) {
+        app->os_text_active = false;
+        app->request_screen_keyboard_hide = true;
+        app->modal = FLUX_MODAL_TEXT;
+    } else {
+        app->os_text_active = true;
+        app->modal = FLUX_MODAL_NONE;
+        app->request_screen_keyboard = true;
+    }
     app->dirty = true;
 }
 
@@ -923,6 +941,8 @@ void flux_app_amount_edit(flux_app_t *app, flux_field_t field)
     app->edit_length = (uint8_t)flux_str_len(app->edit_text);
     app->edit_max = sizeof(app->edit_text) - 1U;
     app->edit_sign = sign;
+    app->os_text_active = false;
+    app->request_screen_keyboard_hide = true;
     app->field = field;
     app->modal = FLUX_MODAL_AMOUNT;
     app->dirty = true;
@@ -934,6 +954,8 @@ void flux_app_date_edit(flux_app_t *app, flux_field_t field)
         return;
     }
     app->edit_label[0] = '\0';
+    app->os_text_active = false;
+    app->request_screen_keyboard_hide = true;
     app->field = field;
     app->date_value = app->txn_form.date;
     app->date_view = app->txn_form.date;
@@ -941,7 +963,7 @@ void flux_app_date_edit(flux_app_t *app, flux_field_t field)
     app->dirty = true;
 }
 
-static void app_apply_text(flux_app_t *app)
+static void app_store_text(flux_app_t *app)
 {
     switch (app->field) {
     case FLUX_FIELD_ACCOUNT_NAME:
@@ -962,8 +984,58 @@ static void app_apply_text(flux_app_t *app)
     default:
         break;
     }
+}
+
+static void app_apply_text(flux_app_t *app)
+{
+    app_store_text(app);
     app->modal = FLUX_MODAL_NONE;
     app->field = FLUX_FIELD_NONE;
+    app->os_text_active = false;
+    app->dirty = true;
+}
+
+bool flux_app_text_key(flux_app_t *app, uint8_t key)
+{
+    if (app == NULL || !app->os_text_active) {
+        return false;
+    }
+    if (key == 8U || key == 127U) {
+        app_keyboard_backspace(app);
+        app_store_text(app);
+        app->dirty = true;
+        return true;
+    }
+    if (key == '\r' || key == '\n') {
+        app_store_text(app);
+        app->os_text_active = false;
+        app->field = FLUX_FIELD_NONE;
+        app->modal = FLUX_MODAL_NONE;
+        app->request_screen_keyboard_hide = true;
+        app->dirty = true;
+        return true;
+    }
+    if (key >= 32U && key < 127U) {
+        app_keyboard_insert(app, key);
+        app_store_text(app);
+        app->dirty = true;
+        return true;
+    }
+    return false;
+}
+
+void flux_app_screen_keyboard_result(flux_app_t *app, bool available)
+{
+    if (app == NULL || !app->os_text_active || available) {
+        return;
+    }
+    const flux_field_t field = app->field;
+    app->os_text_active = false;
+    if (app_text_edit_load(app, field)) {
+        app->modal = FLUX_MODAL_TEXT;
+    }
+    flux_app_toast(app, flux_i18n(app->settings.lang, STR_KEYBOARD_FALLBACK), true,
+                   app->now_us);
     app->dirty = true;
 }
 
@@ -1177,6 +1249,11 @@ static void app_change_page(flux_app_t *app, int delta)
 
 static void app_activate(flux_app_t *app, flux_action_t action, uint16_t id)
 {
+    if (app->os_text_active && action != FLUX_ACT_FIELD) {
+        app->os_text_active = false;
+        app->field = FLUX_FIELD_NONE;
+        app->request_screen_keyboard_hide = true;
+    }
     switch (action) {
     case FLUX_ACT_BACK:
         if (app->modal != FLUX_MODAL_NONE) {
@@ -1595,6 +1672,17 @@ static void app_activate(flux_app_t *app, flux_action_t action, uint16_t id)
         break;
     case FLUX_ACT_CUR_REAL:
         app->settings.currency = FLUX_CURRENCY_REAL;
+        app->storage_dirty = true;
+        if (app_save(app)) {
+            flux_app_toast(app, flux_i18n(app->settings.lang, STR_SETTINGS_SAVED), false,
+                           app->now_us);
+        }
+        break;
+    case FLUX_ACT_FLUX_KB_OFF:
+    case FLUX_ACT_FLUX_KB_ON:
+        app->settings.flux_keyboard = action == FLUX_ACT_FLUX_KB_ON;
+        app->os_text_active = false;
+        app->request_screen_keyboard_hide = true;
         app->storage_dirty = true;
         if (app_save(app)) {
             flux_app_toast(app, flux_i18n(app->settings.lang, STR_SETTINGS_SAVED), false,

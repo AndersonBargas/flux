@@ -9,6 +9,7 @@
 #include "i18n.h"
 #include "solar_os_native_abi.h"
 #include "solar_os_native_app_abi.h"
+#include "solar_os_native_jobs_abi.h"
 
 SOLAR_OS_NATIVE_APP_MANIFEST = {
     .magic = SOLAR_OS_NATIVE_APP_MANIFEST_MAGIC,
@@ -33,6 +34,7 @@ SOLAR_OS_NATIVE_APP_MANIFEST = {
 typedef struct {
     const solar_os_native_host_api_v1_t *host;
     const solar_os_native_foreground_api_v1_t *app;
+    const solar_os_native_jobs_api_v1_t *jobs;
     uint8_t *frame;
     int width;
     int height;
@@ -42,6 +44,7 @@ typedef struct {
     uint16_t pointer_y;
     bool suspend_enabled;
     bool scale2;
+    bool screen_keyboard_started;
 } flux_device_t;
 
 static flux_app_t app;
@@ -154,6 +157,67 @@ static void device_read_pointer(void)
     }
 }
 
+static bool device_job_active(const solar_os_job_inspection_v1_t *inspection)
+{
+    return inspection->status.state == SOLAR_OS_JOB_RUNNING ||
+        inspection->status.state == SOLAR_OS_JOB_WAITING;
+}
+
+static bool device_start_screen_keyboard(void)
+{
+    if (device.jobs == NULL || !HAS_METHOD(device.jobs, find) ||
+        !HAS_METHOD(device.jobs, start)) {
+        return false;
+    }
+    solar_os_job_inspection_v1_t inspection;
+    const bool found = device.jobs->find("screen-keyboard", &inspection) ==
+        SOLAR_OS_NATIVE_OK;
+    /* The job may already be running but hidden. Restart it so visible=on is
+     * applied; the jobs API has no separate show/hide operation. */
+    if (found && device_job_active(&inspection)) {
+        if (!HAS_METHOD(device.jobs, stop) ||
+            device.jobs->stop("screen-keyboard") != SOLAR_OS_NATIVE_OK) {
+            return false;
+        }
+        for (int i = 0; i < 20; i++) {
+            device.app->sleep_ms(10U);
+            if (device.jobs->find("screen-keyboard", &inspection) != SOLAR_OS_NATIVE_OK ||
+                !device_job_active(&inspection)) {
+                break;
+            }
+        }
+        if (device_job_active(&inspection)) {
+            return false;
+        }
+    }
+    char name[] = "screen-keyboard";
+    char mode[] = "mode=full";
+    char target[] = "display=display0";
+    char visible[] = "visible=on";
+    char *argv[] = {name, mode, target, visible};
+    if (device.jobs->start("screen-keyboard", 4, argv) != SOLAR_OS_NATIVE_OK) {
+        return false;
+    }
+    for (int i = 0; i < 20; i++) {
+        device.app->sleep_ms(10U);
+        if (device.jobs->find("screen-keyboard", &inspection) == SOLAR_OS_NATIVE_OK &&
+            device_job_active(&inspection)) {
+            device.screen_keyboard_started = true;
+            return true;
+        }
+    }
+    return false;
+}
+
+static void device_hide_screen_keyboard(void)
+{
+    if (device.screen_keyboard_started && device.jobs != NULL &&
+        HAS_METHOD(device.jobs, stop)) {
+        (void)device.jobs->stop("screen-keyboard");
+    }
+    device.screen_keyboard_started = false;
+}
+
 static void device_read_key(void)
 {
     if (!HAS_METHOD(device.app, read_key)) {
@@ -166,6 +230,9 @@ static void device_read_key(void)
             break;
         }
         if (key.action != SOLAR_OS_NATIVE_FOREGROUND_KEY_PRESS || key.key == 0U) {
+            continue;
+        }
+        if (flux_app_text_key(&app, key.key)) {
             continue;
         }
         switch (key.key) {
@@ -216,6 +283,9 @@ int main(int argc, char **argv)
     device.app = device.host->get_service(SOLAR_OS_NATIVE_FOREGROUND_SERVICE,
                                           SOLAR_OS_NATIVE_FOREGROUND_ABI,
                                           sizeof(solar_os_native_foreground_api_v1_t));
+    device.jobs = device.host->get_service(SOLAR_OS_NATIVE_JOBS_SERVICE,
+                                           SOLAR_OS_NATIVE_JOBS_ABI,
+                                           sizeof(solar_os_native_jobs_api_v1_t));
     if (device.app == NULL || !HAS_METHOD(device.app, video_open_mono1) ||
         !HAS_METHOD(device.app, video_dimensions) ||
         !HAS_METHOD(device.app, video_acquire) ||
@@ -290,6 +360,14 @@ int main(int argc, char **argv)
         (void)flux_app_tick(&app, now_us);
         device_read_pointer();
         device_read_key();
+        if (app.request_screen_keyboard) {
+            app.request_screen_keyboard = false;
+            flux_app_screen_keyboard_result(&app, device_start_screen_keyboard());
+        }
+        if (app.request_screen_keyboard_hide) {
+            app.request_screen_keyboard_hide = false;
+            device_hide_screen_keyboard();
+        }
         (void)device_refresh_calendar(now_us, false);
         if (device.app->stop_requested()) {
             break;
@@ -311,5 +389,6 @@ int main(int argc, char **argv)
         device.app->sleep_ms(20U);
     }
     (void)flux_app_flush(&app);
+    device_hide_screen_keyboard();
     return 0;
 }

@@ -82,6 +82,7 @@ typedef struct {
 typedef struct {
     flux_lang_t lang;
     flux_currency_t currency;
+    bool flux_keyboard;
 } flux_settings_t;
 
 typedef struct {

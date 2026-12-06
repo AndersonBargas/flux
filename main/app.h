@@ -158,6 +158,8 @@ typedef enum {
     FLUX_ACT_LANG_PT,
     FLUX_ACT_CUR_DOLLAR,
     FLUX_ACT_CUR_REAL,
+    FLUX_ACT_FLUX_KB_OFF,
+    FLUX_ACT_FLUX_KB_ON,
     FLUX_ACT_DELETE,
     FLUX_ACT_CLEAR_AMOUNT,
     FLUX_ACT_CONFIRM_YES,
@@ -236,6 +238,9 @@ typedef struct {
     char data_path[FLUX_PATH_MAX];
     bool data_error;
     bool storage_dirty;
+    bool os_text_active;
+    bool request_screen_keyboard;
+    bool request_screen_keyboard_hide;
 
     flux_screen_t screen;
     flux_screen_t back_screen;
@@ -314,6 +319,8 @@ bool flux_app_tick(flux_app_t *app, uint64_t now_us);
 bool flux_app_set_today(flux_app_t *app, flux_date_t today);
 void flux_app_set_ui_scale(flux_app_t *app, int scale);
 bool flux_app_flush(flux_app_t *app);
+bool flux_app_text_key(flux_app_t *app, uint8_t key);
+void flux_app_screen_keyboard_result(flux_app_t *app, bool available);
 void flux_app_data_changed(flux_app_t *app);
 
 void flux_app_go_home(flux_app_t *app);

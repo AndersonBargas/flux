@@ -145,6 +145,7 @@ bool flux_store_parse(flux_book_t *book, flux_settings_t *settings, char *text,
     text[length] = '\0';
     settings->lang = FLUX_LANG_EN;
     settings->currency = FLUX_CURRENCY_DOLLAR;
+    settings->flux_keyboard = false;
 
     bool header_seen = false;
     size_t offset = 0U;
@@ -189,6 +190,11 @@ bool flux_store_parse(flux_book_t *book, flux_settings_t *settings, char *text,
             uint32_t value;
             if (parse_u32(fields.value[1], &value) && value <= 1U) {
                 settings->currency = (flux_currency_t)value;
+            }
+        } else if (flux_str_same(tag, "K") && fields.count >= 2) {
+            uint32_t value;
+            if (parse_u32(fields.value[1], &value) && value <= 1U) {
+                settings->flux_keyboard = value != 0U;
             }
         } else if (flux_str_same(tag, "A") && fields.count >= 5) {
             uint32_t id;
@@ -370,6 +376,9 @@ size_t flux_store_format(const flux_book_t *book, const flux_settings_t *setting
     writer_raw(&writer, "C\t");
     writer_uint(&writer, (uint32_t)settings->currency);
     writer_char(&writer, '\n');
+    writer_raw(&writer, "K\t");
+    writer_uint(&writer, settings->flux_keyboard ? 1U : 0U);
+    writer_char(&writer, '\n');
     for (uint16_t i = 0U; i < book->account_count; i++) {
         const flux_account_t *account = &book->accounts[i];
         writer_raw(&writer, "A\t");
@@ -457,6 +466,7 @@ bool flux_store_load(flux_book_t *book, flux_settings_t *settings, const flux_io
     flux_book_init(book);
     settings->lang = FLUX_LANG_EN;
     settings->currency = FLUX_CURRENCY_DOLLAR;
+    settings->flux_keyboard = false;
     size_t length = 0U;
     const flux_io_result_t result = io->read(io->context, path, buffer, capacity, &length);
     if (result == FLUX_IO_MISSING) {

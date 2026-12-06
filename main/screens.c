@@ -169,18 +169,25 @@ static void draw_settings(flux_app_t *app)
     s_hit(app, ui_rect(currency.x + currency.w / 2, currency.y, currency.w / 2,
                        currency.h), FLUX_ACT_CUR_REAL, 0U);
 
-    ui_frame_round(ui, ui_rect(x, 336, w, 118), 12, 2);
-    ui_text(ui, x + 20, 364, flux_i18n(app->settings.lang, STR_ABOUT), UI_FONT_20,
-            UI_BOLD);
-    ui_text_fit(ui, x + 20, 388, w - 40,
-                flux_i18n(app->settings.lang, STR_ABOUT_TEXT), UI_FONT_12,
+    ui_frame_round(ui, ui_rect(x, 336, w, 116), 12, 2);
+    ui_text(ui, x + 20, 364, flux_i18n(app->settings.lang, STR_FLUX_KEYBOARD),
+            UI_FONT_20, UI_BOLD);
+    ui_text_fit(ui, x + 20, 386, w - 40,
+                flux_i18n(app->settings.lang, STR_FLUX_KEYBOARD_HINT), UI_FONT_12,
                 UI_REGULAR);
+    const ui_rect_t keyboard = ui_rect(x + 20, 398, w - 40, 44);
+    ui_segment(ui, keyboard, flux_i18n(app->settings.lang, STR_OFF),
+               flux_i18n(app->settings.lang, STR_ON),
+               app->settings.flux_keyboard ? 1 : 0);
+    s_hit(app, ui_rect(keyboard.x, keyboard.y, keyboard.w / 2, keyboard.h),
+          FLUX_ACT_FLUX_KB_OFF, 0U);
+    s_hit(app, ui_rect(keyboard.x + keyboard.w / 2, keyboard.y, keyboard.w / 2,
+                       keyboard.h), FLUX_ACT_FLUX_KB_ON, 0U);
+
     char version[64];
     s_join3(version, sizeof(version), flux_i18n(app->settings.lang, STR_VERSION), " ",
             FLUX_VERSION);
-    ui_text(ui, x + 20, 428, version, UI_FONT_12, UI_BOLD);
-    ui_text_right(ui, ui_rect(x + 260, 414, w - 280, 20), app->data_path,
-                  UI_FONT_12, UI_REGULAR);
+    ui_text(ui, x, 468, version, UI_FONT_12, UI_BOLD);
 }
 
 static void draw_list_empty(flux_app_t *app, ui_icon_t icon, const char *title,

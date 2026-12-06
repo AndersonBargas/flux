@@ -3,8 +3,8 @@
 Local-first personal finance for the **reTerminal Sticky** on **SolarOS**.
 
 Flux is a native SolarOS C application: a single 1-bit canvas, large touch
-targets, an on-device keyboard and keypad, and a small tab-separated data
-file. No network, no account, no background sync.
+targets, an optional Flux keyboard/keypad, the SolarOS screen keyboard, and a
+small tab-separated data file. No network, no account, no background sync.
 
 ![Flux home](docs/screenshots/home-en.png)
 
@@ -37,7 +37,8 @@ expected today. Without a due item the bell has no badge.
 ## Requirements
 
 - Seeed Studio **reTerminal Sticky** (800 × 480 mono e-paper, GT911 touch).
-- SolarOS with the **native modules** service and the full graphics stack. The
+- SolarOS with the **native modules** service, the full graphics stack, the
+  `jobs` service, and the optional `screen-keyboard` job. The
   current `full` flavor includes both; the Sticky must expose `mono1`
   foreground video, pointer events, and `file_size` / `read_file` /
   `replace_file`.
@@ -158,6 +159,10 @@ received. One-off pending entries can be settled from Timeline → entry →
 - **Language**: EN-US (default) or PT-BR. It applies immediately.
 - **Currency symbol**: `$` (default) or `R$`. This is a display glyph only;
   amounts remain Brazilian reais.
+- **Flux keyboard**: off by default. When off, text fields use the SolarOS
+  `screen-keyboard` job; Flux starts or restarts it with `visible=on` when a
+  text field is focused. When on, Flux uses its own compact keyboard. If the
+  SolarOS job is unavailable, Flux falls back to its own keyboard automatically.
 
 ## Limits and data
 
