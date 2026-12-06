@@ -48,6 +48,7 @@ static const pointer_step_t pointer_steps[] = {
     {13, SOLAR_OS_NATIVE_POINTER_RELEASE, 36, 36},
 };
 static size_t pointer_index;
+static void home_reminders_pointer(int16_t *x, int16_t *y);
 
 static void write_pbm(const char *path, const uint8_t *buffer)
 {
@@ -157,6 +158,12 @@ static int fake_read_pointer(solar_os_native_foreground_pointer_v1_t *pointer,
         }
         pointer->x = step->x;
         pointer->y = step->y;
+        if (step->loop == 4 || step->loop == 5) {
+            int16_t x = step->x, y = step->y;
+            home_reminders_pointer(&x, &y);
+            pointer->x = x;
+            pointer->y = y;
+        }
         pointer->action = step->action;
         pointer->mode = SOLAR_OS_NATIVE_POINTER_ABSOLUTE;
         pointer->buttons = step->action == SOLAR_OS_NATIVE_POINTER_PRESS ? 1U : 0U;
@@ -267,6 +274,20 @@ const solar_os_native_host_api_v1_t *solar_os_native_host_v1(void)
 #define main flux_app_main
 #include "../main/main.c"
 #undef main
+
+/* Resolve the action from the current layout, then exercise real pointer events. */
+static void home_reminders_pointer(int16_t *x, int16_t *y)
+{
+    for (int i = 0; i < app.hit_count; ++i) {
+        const flux_hit_t *hit = &app.hits[i];
+        if (hit->action == FLUX_ACT_HOME_REMINDERS) {
+            *x = hit->rect.x + hit->rect.w / 2;
+            *y = hit->rect.y + hit->rect.h / 2;
+            return;
+        }
+    }
+    assert(!"Home reminders action missing");
+}
 
 int main(void)
 {
