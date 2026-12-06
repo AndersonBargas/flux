@@ -229,7 +229,7 @@ static void draw_accounts(flux_app_t *app)
         }
         const flux_account_t *account = &app->book.accounts[index];
         const ui_rect_t row = ui_rect(UI_MARGIN, 82 + i * 78, ui->width - UI_MARGIN * 2, 72);
-        ui_frame_round(ui, row, 12, 2);
+        ui_divider(ui, row.x, row.y + row.h - 1, row.w);
         ui_text_fit(ui, row.x + 16, row.y + 30, row.w - 190, account->name, UI_FONT_20,
                     UI_BOLD);
         char detail[72];
@@ -271,7 +271,7 @@ static void draw_entries(flux_app_t *app)
         }
         const flux_entry_t *entry = &app->book.entries[index];
         const ui_rect_t row = ui_rect(UI_MARGIN, 82 + i * 78, ui->width - UI_MARGIN * 2, 72);
-        ui_frame_round(ui, row, 12, 2);
+        ui_divider(ui, row.x, row.y + row.h - 1, row.w);
         ui_text_fit(ui, row.x + 16, row.y + 30, row.w - 170, entry->name, UI_FONT_20,
                     UI_BOLD);
         char amount[48];
@@ -330,7 +330,7 @@ static void draw_rules(flux_app_t *app, flux_flow_t flow)
             continue;
         }
         const ui_rect_t row = ui_rect(UI_MARGIN, 82 + i * 80, ui->width - UI_MARGIN * 2, 74);
-        ui_frame_round(ui, row, 12, 2);
+        ui_divider(ui, row.x, row.y + row.h - 1, row.w);
         if (rule->shift_business_day) {
             ui_icon(ui, UI_ICON_REPEAT, ui_rect(row.x + 12, row.y + 12, 16, 16), false);
         }
@@ -392,7 +392,7 @@ static void clear_button(flux_app_t *app, ui_rect_t field)
 {
     const ui_rect_t rect = ui_rect(field.x + field.w - 50, field.y + (field.h - 40) / 2,
                                    40, 40);
-    ui_frame_round(&app->ui, rect, 8, 2);
+    ui_frame_round(&app->ui, rect, 4, 1);
     ui_line(&app->ui, rect.x + 13, rect.y + 13, rect.x + 27, rect.y + 27, 2);
     ui_line(&app->ui, rect.x + 27, rect.y + 13, rect.x + 13, rect.y + 27, 2);
     s_hit(app, rect, FLUX_ACT_CLEAR_AMOUNT, 0U);
@@ -511,7 +511,7 @@ static void draw_day_stepper(flux_app_t *app, int y)
 
     const ui_rect_t value = ui_rect(minus.x + 72, y,
                                     plus.x - minus.x - 144, 56);
-    ui_frame_round(ui, value, 12, 2);
+    ui_divider(ui, value.x, value.y + value.h - 1, value.w);
     char text[4];
     s_int_text(rule_day(&app->rule_form), text, sizeof(text));
     ui_text_centered(ui, value, text, UI_FONT_28, UI_BOLD);
