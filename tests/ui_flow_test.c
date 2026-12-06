@@ -117,6 +117,22 @@ int main(void)
     remove(data_path);
     const flux_io_t io = {test_read, test_write, NULL};
     flux_app_init(&app, &io, data_path, flux_date_make(2026, 12, 20), 800, 480, 0);
+    assert(!app.settings.flux_keyboard);
+    app.settings.flux_keyboard = false;
+    flux_app_open_account_form(&app, 0);
+    flux_app_text_edit(&app, FLUX_FIELD_ACCOUNT_NAME);
+    assert(app.os_text_active && app.request_screen_keyboard);
+    assert(flux_app_text_key(&app, 'A'));
+    assert(flux_app_text_key(&app, 'n'));
+    assert(strcmp(app.account_form.name, "An") == 0);
+    assert(flux_app_text_key(&app, 8));
+    assert(strcmp(app.account_form.name, "A") == 0);
+    assert(flux_app_text_key(&app, '\r'));
+    assert(!app.os_text_active && app.request_screen_keyboard_hide);
+    app.request_screen_keyboard = false;
+    app.request_screen_keyboard_hide = false;
+    app.settings.flux_keyboard = true;
+    flux_app_go_home(&app);
     flux_canvas_setup(&g, frame, 800, 480);
 
     /* Empty state: add an account from the home registration path. */
@@ -169,7 +185,7 @@ int main(void)
     tap(FLUX_ACT_ADD_RULE, 0U);
     tap(FLUX_ACT_PICK_ENTRY_RULE, 0U);
     tap(FLUX_ACT_PICK_OPTION, entry_id);
-    tap(FLUX_ACT_TOGGLE_DAY, 20U);
+    for (int day = 1; day < 20; day++) tap(FLUX_ACT_DAY_INC, 0U);
     tap(FLUX_ACT_CHK_SHIFT, 0U);
     tap(FLUX_ACT_PICK_ACCOUNT_RULE, 0U);
     tap(FLUX_ACT_PICK_OPTION, account_id);
@@ -228,7 +244,7 @@ int main(void)
     tap(FLUX_ACT_ADD_RULE, 0U);
     tap(FLUX_ACT_PICK_ENTRY_RULE, 0U);
     tap(FLUX_ACT_PICK_OPTION, app.book.entries[1].id);
-    tap(FLUX_ACT_TOGGLE_DAY, 20U);
+    for (int day = 1; day < 20; day++) tap(FLUX_ACT_DAY_INC, 0U);
     tap(FLUX_ACT_PICK_ACCOUNT_RULE, 0U);
     tap(FLUX_ACT_PICK_OPTION, 0U);
     tap(FLUX_ACT_SAVE_RULE, 0U);
@@ -252,11 +268,16 @@ int main(void)
     assert(app.settings.lang == FLUX_LANG_PT);
     tap(FLUX_ACT_CUR_REAL, 0U);
     assert(app.settings.currency == FLUX_CURRENCY_REAL);
+    tap(FLUX_ACT_FLUX_KB_OFF, 0U);
+    assert(!app.settings.flux_keyboard);
+    tap(FLUX_ACT_FLUX_KB_ON, 0U);
+    assert(app.settings.flux_keyboard);
     assert(flux_app_flush(&app));
 
     /* The persisted file loads the same data. */
     flux_app_t reloaded;
     flux_app_init(&reloaded, &io, data_path, flux_date_make(2026, 12, 20), 800, 480, 0);
+    reloaded.settings.flux_keyboard = true;
     assert(reloaded.book.account_count == 1U);
     assert(reloaded.book.entry_count == 2U);
     assert(reloaded.book.rule_count == 2U);

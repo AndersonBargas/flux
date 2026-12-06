@@ -108,14 +108,29 @@ The foreground key queue is a secondary input path: UP/DOWN or LEFT/RIGHT page
 through lists, and Escape closes a modal or returns to the previous screen.
 The Sticky's long DOWN press remains the operating system's app-exit action.
 
-Text fields use a custom keyboard sheet with QWERTY, digits, symbols, common
-Portuguese accents, shift, space, delete, cancel, and done. Amount fields use a
-numeric keypad with a locale decimal separator; the opening-balance keypad also
-has a sign toggle. Dates use a month calendar with year/month arrows, Today, and
+Text fields can use either the SolarOS `screen-keyboard` job or the optional
+Flux keyboard. The Flux keyboard is a QWERTY sheet with digits, symbols, common
+Portuguese accents, shift, space, delete, cancel, and done. It is off by
+default; when enabled, the app starts the SolarOS job with `visible=on` on the
+first text focus, restarts it if it was hidden, and forwards printable keys,
+backspace, and Enter into the focused form buffer. The screen keyboard is drawn
+above the app and consumes its own touch panel. Amount fields use a numeric
+keypad with a locale decimal separator; the opening-balance keypad also has a
+sign toggle. Dates use a month calendar with year/month arrows, Today, and
 Cancel. A picker sheet selects C/Cs or known entries.
 
-All of these are drawn with the same 1-bit primitives and registered as hits;
-there is no host text-input overlay and no dependency on a physical keyboard.
+If the SolarOS jobs service or screen-keyboard job is unavailable, Flux falls
+back to its own keyboard for the focused field. All custom controls are drawn
+with the same 1-bit primitives and registered as hits; a physical keyboard is
+not required.
+
+## Display scale
+
+The UI is authored against an 800x480 virtual canvas. At display scale 2 the
+logical canvas is 400x240; `ui` applies a half-coordinate transform and maps
+the font hierarchy to smaller logical faces, so the same screens stay legible
+instead of being cropped. The current responsive pass covers landscape; a
+dedicated portrait arrangement is still to be done.
 
 ## Lifecycle
 

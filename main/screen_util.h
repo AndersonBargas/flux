@@ -19,9 +19,7 @@ static inline void s_hit(flux_app_t *app, ui_rect_t rect, flux_action_t action, 
 
 static inline void s_fill_white(ui_t *ui, ui_rect_t rect)
 {
-    u8g2_SetDrawColor(ui->g, 0);
-    u8g2_DrawBox(ui->g, rect.x, rect.y, rect.w, rect.h);
-    u8g2_SetDrawColor(ui->g, 1);
+    ui_fill_white(ui, rect);
 }
 
 static inline void s_int_text(int value, char *out, size_t capacity)
@@ -124,14 +122,25 @@ static inline void s_empty_state(flux_app_t *app, ui_icon_t icon, const char *ti
                                  const char *hint, const char *cta, flux_action_t action)
 {
     ui_t *ui = &app->ui;
-    const int icon_y = 104;
-    ui_icon_tile(ui, ui_rect(app->width / 2 - 34, icon_y, 68, 68), icon, false);
-    ui_text_fit_centered(ui, ui_rect(UI_MARGIN, 198, app->width - UI_MARGIN * 2, 34),
+    const int button_h = 64;
+    const bool has_cta = cta != NULL && cta[0] != '\0';
+    const int group_h = 68 + 16 + 34 + 10 + 26 + (has_cta ? 20 + button_h : 0);
+    int top = UI_HEADER_H + (ui->height - UI_HEADER_H - group_h) / 2;
+    if (top < UI_HEADER_H + 12) {
+        top = UI_HEADER_H + 12;
+    }
+    ui_icon_tile(ui, ui_rect(app->width / 2 - 34, top, 68, 68), icon, false);
+    ui_text_fit_centered(ui, ui_rect(UI_MARGIN, top + 84,
+                                    app->width - UI_MARGIN * 2, 34),
                          title, UI_FONT_24, UI_BOLD);
-    ui_text_fit_centered(ui, ui_rect(UI_MARGIN, 238, app->width - UI_MARGIN * 2, 26),
+    ui_text_fit_centered(ui, ui_rect(UI_MARGIN, top + 124,
+                                    app->width - UI_MARGIN * 2, 26),
                          hint, UI_FONT_16, UI_REGULAR);
-    if (cta != NULL && cta[0] != '\0') {
-        const ui_rect_t button = ui_rect(app->width / 2 - 130, 292, 260, 56);
+    if (has_cta) {
+        const int width = app->width - UI_MARGIN * 2;
+        const int button_w = width > 320 ? 320 : width;
+        const ui_rect_t button = ui_rect((app->width - button_w) / 2,
+                                        top + 174, button_w, button_h);
         ui_button(ui, button, cta, UI_BTN_PRIMARY);
         s_hit(app, button, action, 0U);
     }
@@ -181,12 +190,5 @@ static inline void s_draw_toast(flux_app_t *app)
     const ui_rect_t rect = ui_rect((app->width - box_width) / 2, app->height - 58,
                                    box_width, 44);
     ui_fill_round(ui, rect, 22);
-    ui_set_font(ui, UI_FONT_16, UI_BOLD);
-    const int baseline = rect.y + (rect.h - (u8g2_GetAscent(ui->g) -
-                                               u8g2_GetDescent(ui->g))) / 2 +
-        u8g2_GetAscent(ui->g);
-    const int text_width = (int)u8g2_GetUTF8Width(ui->g, fit);
-    u8g2_SetDrawColor(ui->g, 0);
-    u8g2_DrawUTF8(ui->g, rect.x + (rect.w - text_width) / 2, baseline, fit);
-    u8g2_SetDrawColor(ui->g, 1);
+    ui_inverted_text_centered(ui, rect, fit, UI_FONT_16, UI_BOLD);
 }
