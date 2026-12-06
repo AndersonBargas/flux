@@ -65,7 +65,7 @@ static void nav_row(flux_app_t *app,int index,int width,const char *title,const 
         CLAY(CLAY_IDI("NavigationText",index),{.layout={.sizing={.width=GROW,.height=FIT},.childGap=4,
             .layoutDirection=CLAY_TOP_TO_BOTTOM}}) {
             label(ui,title,width-34,compact?UI_FONT_20:UI_FONT_28,UI_BOLD,false);
-            if(!compact) label(ui,hint,width-34,UI_FONT_16,UI_REGULAR,false);
+            label(ui,hint,width-34,compact?UI_FONT_12:UI_FONT_16,UI_REGULAR,false);
         }
         CLAY(CLAY_IDI("HomeChevron",index),{.layout={.sizing={.width=FIX(24),.height=FIX(24)}}}) {}
     }
@@ -84,7 +84,11 @@ static void render(ui_t *ui,Clay_RenderCommandArray commands)
         switch(c->commandType){
         case CLAY_RENDER_COMMAND_TYPE_RECTANGLE:
             if(c->renderData.rectangle.backgroundColor.r<128)
-                ui_fill_round(ui,r,(int)c->renderData.rectangle.cornerRadius.topLeft);
+                { int radius=(int)c->renderData.rectangle.cornerRadius.topLeft;
+                    if(radius>0) ui_fill_round(ui,r,radius);
+                    else if(r.w<=2) ui_line(ui,r.x,r.y,r.x,r.y+r.h-1,1);
+                    else if(r.h<=2) ui_divider(ui,r.x,r.y,r.w);
+                    else ui_fill(ui,r); }
             break;
         case CLAY_RENDER_COMMAND_TYPE_BORDER:
             if(c->renderData.border.width.bottom)
@@ -125,10 +129,14 @@ bool flux_clay_home(flux_app_t *app)
     int w=app->width,h=app->height;
     if(w<360||h<240) return false;
     bool portrait=h>w,compact=(w<600&&!portrait)||ui->scale>1;
-    int margin=compact?12:20,gap=compact?8:16;
+    int margin=20,gap=16;
     int available=w-2*margin;
-    int column=portrait?available:(available-2*gap-1)/2;
-    int header_h=compact?36:48;
+    int column=portrait?available:(available-2*gap-2)*48/100;
+    int menu_width=portrait?available:available-column-2*gap-2;
+    int header_h=44;
+    int balance_h=portrait?142:128;
+    int reminder_h=portrait?80:76;
+    int action_h=portrait?112:140;
     layout_error=false;
     if(!context){
         Clay_SetMaxElementCount(128);
@@ -153,44 +161,51 @@ bool flux_clay_home(flux_app_t *app)
     if(ui_text_width(ui,total,UI_FONT_12,UI_BOLD)>column) return false;
     Clay_BeginLayout();
     CLAY(CLAY_ID("HomeRoot"),{.layout={.sizing={.width=FIX(w),.height=FIX(h)},
-        .padding={margin,margin,margin,margin},.childGap=gap,.layoutDirection=CLAY_TOP_TO_BOTTOM}}){
+        .padding={margin,margin,12,margin},.childGap=8,.layoutDirection=CLAY_TOP_TO_BOTTOM}}){
         CLAY(CLAY_ID("HomeHeader"),{.layout={.sizing={.width=GROW,.height=FIX(header_h)},
             .layoutDirection=CLAY_LEFT_TO_RIGHT,.childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}){
-            label(ui,"flux.",available/3,compact?UI_FONT_24:UI_FONT_40,UI_BOLD,false);
+            label(ui,"flux.",available/3,UI_FONT_40,UI_BOLD,false);
             CLAY(CLAY_ID("HomeHeaderSpacer"),{.layout={.sizing={.width=GROW,.height=FIX(1)}}}){}
-            label(ui,date,available*2/3,compact?UI_FONT_16:UI_FONT_20,UI_REGULAR,false);
+            CLAY(CLAY_ID("HomeDate"),{.layout={.sizing={.width=FIT,.height=FIT},.layoutDirection=CLAY_LEFT_TO_RIGHT,.childGap=8,.childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}){
+                label(ui,flux_i18n_weekday_short(lang,flux_date_weekday(app->today)),80,UI_FONT_16,UI_REGULAR,false);
+                label(ui,date,available/2,UI_FONT_16,UI_REGULAR,false);
+            }
         }
         rule(false, 0);
         CLAY(CLAY_ID("HomeBody"),{.layout={.sizing={.width=GROW,.height=GROW},.childGap=gap,
             .layoutDirection=portrait?CLAY_TOP_TO_BOTTOM:CLAY_LEFT_TO_RIGHT}}){
-            CLAY(CLAY_ID("HomeSummary"),{.layout={.sizing={.width=portrait?GROW:FIX(column),.height=GROW},
-                .childGap=gap,.layoutDirection=CLAY_TOP_TO_BOTTOM}}){
-                CLAY(CLAY_ID("HomeBalance"),{.layout={.sizing={.width=GROW,.height=GROW},
-                    .childGap=compact?2:8,.layoutDirection=CLAY_TOP_TO_BOTTOM,
+            CLAY(CLAY_ID("HomeSummary"),{.layout={.sizing={.width=portrait?GROW:FIX(column),.height=portrait?FIT:GROW},
+                .childGap=8,.layoutDirection=CLAY_TOP_TO_BOTTOM}}){
+                CLAY(CLAY_ID("HomeBalance"),{.layout={.sizing={.width=GROW,.height=FIX(balance_h)},
+                    .childGap=8,.layoutDirection=CLAY_TOP_TO_BOTTOM,
                     .childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}){
                     label(ui,s_tr(app,STR_TOTAL_BALANCE),column,compact?UI_FONT_16:UI_FONT_20,UI_REGULAR,false);
-                    label(ui,total,column,compact?UI_FONT_24:UI_FONT_40,UI_BOLD,false);
-                    if(!compact) label(ui,s_tr(app,STR_BALANCE),column,UI_FONT_20,UI_REGULAR,false);
+                    label(ui,total,column,UI_FONT_40,UI_BOLD,false);
+                    CLAY(CLAY_ID("HomeAccountLink"),{.layout={.sizing={.width=GROW,.height=FIT},.layoutDirection=CLAY_LEFT_TO_RIGHT,.childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}){
+                        label(ui,lang==FLUX_LANG_PT?"Ver contas":"View accounts",column-32,UI_FONT_16,UI_REGULAR,false);
+                        CLAY(CLAY_ID("HomeAccountSpacer"),{.layout={.sizing={.width=GROW,.height=FIX(1)}}}){}
+                        CLAY(CLAY_ID("HomeAccountArrow"),{.layout={.sizing={.width=FIX(24),.height=FIX(24)}}}){}
+                    }
                 }
                 rule(false, 1);
-                CLAY(CLAY_ID("HomeReminderSummary"),{.layout={.sizing={.width=GROW,.height=GROW},
+                CLAY(CLAY_ID("HomeReminderSummary"),{.layout={.sizing={.width=GROW,.height=FIX(reminder_h)},
                     .childGap=4,.layoutDirection=CLAY_TOP_TO_BOTTOM,.childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}){
                     label(ui,s_tr(app,STR_REMINDERS),column,UI_FONT_16,UI_REGULAR,false);
-                    label(ui,status,column,compact?UI_FONT_20:UI_FONT_28,UI_BOLD,false);
+                    label(ui,status,column,UI_FONT_28,UI_BOLD,false);
                 }
-                CLAY(CLAY_ID("HomeNew"),{.layout={.sizing={.width=GROW,.height=GROW},
-                    .padding={12,12,8,8},.childGap=6,.layoutDirection=CLAY_TOP_TO_BOTTOM,
+                CLAY(CLAY_ID("HomeNew"),{.layout={.sizing={.width=GROW,.height=portrait?FIX(action_h):GROW},
+                    .padding={18,18,12,12},.childGap=6,.layoutDirection=CLAY_TOP_TO_BOTTOM,
                     .childAlignment={.y=CLAY_ALIGN_Y_CENTER}},.backgroundColor=ink,.cornerRadius=CLAY_CORNER_RADIUS(4)}){
-                    if(!compact) CLAY(CLAY_ID("HomePlus"),{.layout={.sizing={.width=FIX(28),.height=FIX(28)}}}){}
-                    label(ui,s_tr(app,STR_NEW_ENTRY),column-24,compact?UI_FONT_20:UI_FONT_28,UI_BOLD,true);
-                    if(!compact) label(ui,s_tr(app,STR_HOME_NEW_HINT),column-24,UI_FONT_16,UI_REGULAR,true);
+                    CLAY(CLAY_ID("HomePlus"),{.layout={.sizing={.width=FIX(28),.height=FIX(28)}}}){}
+                    label(ui,s_tr(app,STR_NEW_ENTRY),column-36,UI_FONT_28,UI_BOLD,true);
+                    label(ui,s_tr(app,STR_HOME_NEW_HINT),column-36,UI_FONT_16,UI_REGULAR,true);
                 }
             }
             if(!portrait) rule(true, 2);
             CLAY(CLAY_ID("HomeMenu"),{.layout={.sizing={.width=GROW,.height=GROW},.layoutDirection=CLAY_TOP_TO_BOTTOM}}){
                 const flux_str_t titles[]={STR_TIMELINE,STR_REMINDERS,STR_REGISTRATIONS,STR_SETTINGS};
                 const flux_str_t hints[]={STR_HOME_TIMELINE_HINT,STR_HOME_REMINDERS_HINT,STR_HOME_REG_HINT,STR_HOME_SETTINGS_HINT};
-                for(int i=0;i<4;i++) nav_row(app,i,column,s_tr(app,titles[i]),s_tr(app,hints[i]),compact);
+                for(int i=0;i<4;i++) nav_row(app,i,menu_width,s_tr(app,titles[i]),s_tr(app,hints[i]),compact);
             }
         }
     }
@@ -204,7 +219,8 @@ bool flux_clay_home(flux_app_t *app)
     for(int i=0;i<4&&ok;i++) ok=hit(app,CLAY_IDI("HomeNavigation",i),actions[i]);
     if(!ok){app->hit_count=previous_hits;return false;}
     render(ui,commands);
-    if(!compact) icon(ui,CLAY_ID("HomePlus"),UI_ICON_PLUS,true);
+    icon(ui,CLAY_ID("HomePlus"),UI_ICON_PLUS,true);
+    icon(ui,CLAY_ID("HomeAccountArrow"),UI_ICON_RIGHT,false);
     for(int i=0;i<4;i++) icon(ui,CLAY_IDI("HomeChevron",i),UI_ICON_RIGHT,false);
     return true;
 }
