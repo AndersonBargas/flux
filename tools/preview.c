@@ -1,0 +1,206 @@
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "app.h"
+#include "book.h"
+#include "canvas.h"
+#include "dates.h"
+#include "i18n.h"
+#include "money.h"
+
+static uint8_t frame[800 * 480 / 8];
+static u8g2_t g;
+static flux_app_t app;
+static char out_dir[256];
+
+static flux_io_result_t demo_read(void *context, const char *path, char *buffer,
+                                  size_t capacity, size_t *length)
+{
+    (void)context;
+    FILE *file = fopen(path, "rb");
+    if (file == NULL) {
+        return FLUX_IO_MISSING;
+    }
+    const size_t read = fread(buffer, 1, capacity, file);
+    const bool failed = ferror(file) != 0;
+    fclose(file);
+    if (failed) {
+        return FLUX_IO_ERROR;
+    }
+    *length = read;
+    return FLUX_IO_OK;
+}
+
+static bool demo_write(void *context, const char *path, const char *data, size_t length)
+{
+    (void)context;
+    FILE *file = fopen(path, "wb");
+    if (file == NULL) {
+        return false;
+    }
+    const size_t written = fwrite(data, 1, length, file);
+    const bool ok = written == length && fclose(file) == 0;
+    return ok;
+}
+
+static void write_pbm(const char *name)
+{
+    char path[512];
+    snprintf(path, sizeof(path), "%s/%s.pbm", out_dir, name);
+    FILE *file = fopen(path, "wb");
+    if (file == NULL) {
+        fprintf(stderr, "cannot write %s\n", path);
+        return;
+    }
+    fprintf(file, "P4\n800 480\n");
+    const int stride = flux_canvas_stride(800);
+    for (int y = 0; y < 480; y++) {
+        for (int xb = 0; xb < stride; xb++) {
+            const uint8_t value = frame[y * stride + xb];
+            uint8_t reversed = 0;
+            for (int bit = 0; bit < 8; bit++) {
+                if ((value & (1U << bit)) != 0U) {
+                    reversed |= (uint8_t)(0x80U >> bit);
+                }
+            }
+            fwrite(&reversed, 1, 1, file);
+        }
+    }
+    fclose(file);
+}
+
+static void render(const char *name)
+{
+    flux_app_render(&app, &g);
+    write_pbm(name);
+}
+
+static void seed_demo(void)
+{
+    flux_book_t *book = &app.book;
+    const uint16_t picpay = flux_book_add_account(book, "PicPay", "PicPay", "Anderson",
+                                                  20000);
+    const uint16_t mercadopago = flux_book_add_account(book, "MercadoPago",
+                                                       "Mercado Pago", "Andrea", 352140);
+    const uint16_t nubank = flux_book_add_account(book, "Nubank", "Nubank", "Anderson",
+                                                  125075);
+    const uint16_t academia = flux_book_add_entry(book, "Academia", FLUX_FLOW_OUT, true,
+                                                  12000);
+    (void)flux_book_add_entry(book, "Mercado", FLUX_FLOW_OUT, false, 0);
+    const uint16_t internet = flux_book_add_entry(book, "Internet", FLUX_FLOW_OUT, true,
+                                                  9990);
+    const uint16_t cpfl = flux_book_add_entry(book, "CPFL", FLUX_FLOW_OUT, true, 18050);
+    const uint16_t salario = flux_book_add_entry(book, "Salário", FLUX_FLOW_IN, true,
+                                                 520000);
+    const uint16_t adiantamento = flux_book_add_entry(book, "Adiantamento", FLUX_FLOW_IN,
+                                                      true, 80000);
+    (void)flux_book_add_entry(book, "Freela", FLUX_FLOW_IN, false, 0);
+    flux_book_add_rule(book, academia, 1UL << 19, false, mercadopago);
+    flux_book_add_rule(book, internet, 1UL << 19, false, 0);
+    flux_book_add_rule(book, cpfl, 1UL << 19, true, 0);
+    flux_book_add_rule(book, salario, 1UL << 30, true, mercadopago);
+    flux_book_add_rule(book, adiantamento, 1UL << 14, true, picpay);
+
+    flux_book_add_txn(book, "Mercado", FLUX_FLOW_OUT, 18745,
+                      flux_date_make(2026, 12, 19), picpay, true, 0, flux_date_zero());
+    flux_book_add_txn(book, "Salário", FLUX_FLOW_IN, 520000,
+                      flux_date_make(2026, 12, 18), mercadopago, true, 0,
+                      flux_date_zero());
+    flux_book_add_txn(book, "Freela", FLUX_FLOW_IN, 120000,
+                      flux_date_make(2026, 12, 17), picpay, false, 0, flux_date_zero());
+    flux_book_add_txn(book, "Academia", FLUX_FLOW_OUT, 12000,
+                      flux_date_make(2026, 12, 16), mercadopago, true, 0,
+                      flux_date_zero());
+    flux_book_add_txn(book, "Adiantamento", FLUX_FLOW_IN, 80000,
+                      flux_date_make(2026, 12, 15), picpay, true, 0, flux_date_zero());
+    flux_book_add_txn(book, "Internet", FLUX_FLOW_OUT, 9990,
+                      flux_date_make(2026, 12, 12), nubank, true, 0, flux_date_zero());
+    flux_book_add_txn(book, "Mercado", FLUX_FLOW_OUT, 5420,
+                      flux_date_make(2026, 12, 6), mercadopago, false, 0,
+                      flux_date_zero());
+    flux_book_add_txn(book, "CPFL", FLUX_FLOW_OUT, 18050,
+                      flux_date_make(2026, 11, 30), nubank, true, 0, flux_date_zero());
+    flux_book_add_txn(book, "Salário", FLUX_FLOW_IN, 520000,
+                      flux_date_make(2026, 11, 28), mercadopago, true, 0,
+                      flux_date_zero());
+    flux_app_data_changed(&app);
+}
+
+int main(int argc, char **argv)
+{
+    snprintf(out_dir, sizeof(out_dir), "%s", argc > 1 ? argv[1] : "/tmp/flux-preview");
+    char command[256];
+    snprintf(command, sizeof(command), "mkdir -p %s", out_dir);
+    if (system(command) != 0) {
+        return 1;
+    }
+    char data_path[300];
+    snprintf(data_path, sizeof(data_path), "%s/flux-demo.tsv", out_dir);
+    remove(data_path);
+    const flux_io_t io = {demo_read, demo_write, NULL};
+    flux_app_init(&app, &io, data_path, flux_date_make(2026, 12, 20), 800, 480, 0);
+    seed_demo();
+    flux_canvas_setup(&g, frame, 800, 480);
+
+    render("01-home");
+    flux_app_go_registrations(&app);
+    render("02-registrations");
+    flux_app_go_accounts(&app);
+    render("03-accounts");
+    flux_app_open_account_form(&app, 0);
+    render("04-account-form");
+    flux_app_go_entries(&app);
+    render("05-entries");
+    flux_app_open_entry_form(&app, 0, FLUX_FLOW_OUT);
+    render("06-entry-form");
+    flux_app_go_rules(&app, FLUX_FLOW_OUT);
+    render("07-rules");
+    flux_app_open_rule_form(&app, 0, FLUX_FLOW_OUT);
+    render("08-rule-form");
+    flux_app_go_timeline(&app);
+    render("09-timeline");
+    flux_app_go_balance(&app);
+    render("10-balance");
+    flux_app_go_reminders(&app);
+    render("11-reminders");
+    if (app.reminder_count > 0) {
+        flux_app_open_settle(&app, app.reminders[0].rule_id);
+        render("12-settle");
+    }
+    flux_app_go_settings(&app);
+    render("13-settings");
+    flux_app_open_new_txn(&app);
+    render("14-new-entry");
+    flux_app_text_edit(&app, FLUX_FIELD_TXN_NAME);
+    render("15-keyboard");
+    flux_app_amount_edit(&app, FLUX_FIELD_TXN_AMOUNT);
+    render("16-keypad");
+    flux_app_date_edit(&app, FLUX_FIELD_TXN_DATE);
+    render("17-date");
+    flux_app_open_txn_detail(&app, app.book.txns[0].id);
+    render("18-txn-detail");
+
+    app.settings.lang = FLUX_LANG_PT;
+    app.settings.currency = FLUX_CURRENCY_REAL;
+    flux_app_go_home(&app);
+    render("pt-01-home");
+    flux_app_go_registrations(&app);
+    render("pt-02-registrations");
+    flux_app_open_rule_form(&app, 0, FLUX_FLOW_IN);
+    render("pt-03-rule-form");
+    flux_app_open_new_txn(&app);
+    render("pt-04-new-entry");
+    flux_app_go_reminders(&app);
+    render("pt-05-reminders");
+    flux_app_go_timeline(&app);
+    render("pt-06-timeline");
+    flux_app_go_balance(&app);
+    render("pt-07-balance");
+    flux_app_go_settings(&app);
+    render("pt-08-settings");
+    printf("preview written to %s\n", out_dir);
+    return 0;
+}

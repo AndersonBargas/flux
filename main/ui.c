@@ -1,0 +1,664 @@
+#include "ui.h"
+
+#include <stddef.h>
+#include <stdint.h>
+
+#include "dates.h"
+#include "money.h"
+
+extern const uint8_t u8g2_font_solar_os_default_r_12_tf[];
+extern const uint8_t u8g2_font_solar_os_default_b_12_tf[];
+extern const uint8_t u8g2_font_solar_os_default_r_16_tf[];
+extern const uint8_t u8g2_font_solar_os_default_b_16_tf[];
+extern const uint8_t u8g2_font_solar_os_default_r_20_tf[];
+extern const uint8_t u8g2_font_solar_os_default_b_20_tf[];
+extern const uint8_t u8g2_font_solar_os_default_r_24_tf[];
+extern const uint8_t u8g2_font_solar_os_default_b_24_tf[];
+extern const uint8_t u8g2_font_solar_os_default_r_28_tf[];
+extern const uint8_t u8g2_font_solar_os_default_b_28_tf[];
+extern const uint8_t u8g2_font_solar_os_default_r_40_tf[];
+extern const uint8_t u8g2_font_solar_os_default_b_40_tf[];
+
+static const uint8_t *font_data(ui_font_t font, ui_weight_t weight)
+{
+    static const uint8_t *const regular[] = {
+        u8g2_font_solar_os_default_r_12_tf,
+        u8g2_font_solar_os_default_r_16_tf,
+        u8g2_font_solar_os_default_r_20_tf,
+        u8g2_font_solar_os_default_r_24_tf,
+        u8g2_font_solar_os_default_r_28_tf,
+        u8g2_font_solar_os_default_r_40_tf,
+    };
+    static const uint8_t *const bold[] = {
+        u8g2_font_solar_os_default_b_12_tf,
+        u8g2_font_solar_os_default_b_16_tf,
+        u8g2_font_solar_os_default_b_20_tf,
+        u8g2_font_solar_os_default_b_24_tf,
+        u8g2_font_solar_os_default_b_28_tf,
+        u8g2_font_solar_os_default_b_40_tf,
+    };
+    const int index = (int)font;
+    return weight == UI_BOLD ? bold[index] : regular[index];
+}
+
+bool ui_rect_contains(ui_rect_t rect, int x, int y)
+{
+    return x >= rect.x && y >= rect.y && x < rect.x + rect.w && y < rect.y + rect.h;
+}
+
+ui_rect_t ui_rect(int x, int y, int w, int h)
+{
+    const ui_rect_t rect = {(int16_t)x, (int16_t)y, (int16_t)w, (int16_t)h};
+    return rect;
+}
+
+ui_rect_t ui_content_rect(const ui_t *ui)
+{
+    return ui_rect(UI_MARGIN, UI_HEADER_H + 12, ui->width - UI_MARGIN * 2,
+                   ui->height - UI_HEADER_H - 52);
+}
+
+ui_rect_t ui_back_rect(void)
+{
+    return ui_rect(12, 8, 52, UI_HEADER_H - 16);
+}
+
+ui_rect_t ui_header_action_rect(const ui_t *ui)
+{
+    return ui_rect(ui->width - 64, 8, 52, UI_HEADER_H - 16);
+}
+
+ui_rect_t ui_sheet_rect(const ui_t *ui, int height)
+{
+    return ui_rect(0, ui->height - height, ui->width, height);
+}
+
+ui_rect_t ui_dialog_rect(const ui_t *ui, int width, int height)
+{
+    return ui_rect((ui->width - width) / 2, (ui->height - height) / 2, width, height);
+}
+
+void ui_init(ui_t *ui, u8g2_t *g, int width, int height, flux_lang_t lang,
+             flux_currency_t currency)
+{
+    ui->g = g;
+    ui->width = width;
+    ui->height = height;
+    ui->lang = lang;
+    ui->currency = currency;
+    u8g2_SetFontMode(g, 1);
+    u8g2_SetFontPosBaseline(g);
+    u8g2_SetDrawColor(g, 1);
+}
+
+void ui_set_language(ui_t *ui, flux_lang_t lang, flux_currency_t currency)
+{
+    ui->lang = lang;
+    ui->currency = currency;
+}
+
+void ui_clear(ui_t *ui)
+{
+    u8g2_ClearBuffer(ui->g);
+    u8g2_SetDrawColor(ui->g, 1);
+    u8g2_SetFontMode(ui->g, 1);
+}
+
+void ui_set_font(ui_t *ui, ui_font_t font, ui_weight_t weight)
+{
+    u8g2_SetFont(ui->g, font_data(font, weight));
+}
+
+int ui_font_ascent(ui_t *ui, ui_font_t font, ui_weight_t weight)
+{
+    ui_set_font(ui, font, weight);
+    return u8g2_GetAscent(ui->g);
+}
+
+int ui_font_height(ui_t *ui, ui_font_t font, ui_weight_t weight)
+{
+    ui_set_font(ui, font, weight);
+    return u8g2_GetAscent(ui->g) - u8g2_GetDescent(ui->g);
+}
+
+int ui_text_width(ui_t *ui, const char *text, ui_font_t font, ui_weight_t weight)
+{
+    ui_set_font(ui, font, weight);
+    return (int)u8g2_GetUTF8Width(ui->g, text != NULL ? text : "");
+}
+
+static int baseline_for(const ui_t *ui, ui_rect_t rect, ui_font_t font, ui_weight_t weight)
+{
+    ui_set_font((ui_t *)ui, font, weight);
+    const int ascent = u8g2_GetAscent(ui->g);
+    const int descent = u8g2_GetDescent(ui->g);
+    const int text_height = ascent - descent;
+    return rect.y + (rect.h - text_height) / 2 + ascent;
+}
+
+void ui_text(ui_t *ui, int x, int baseline, const char *text, ui_font_t font,
+             ui_weight_t weight)
+{
+    ui_set_font(ui, font, weight);
+    u8g2_SetDrawColor(ui->g, 1);
+    u8g2_DrawUTF8(ui->g, x, baseline, text != NULL ? text : "");
+}
+
+void ui_text_centered(ui_t *ui, ui_rect_t rect, const char *text, ui_font_t font,
+                      ui_weight_t weight)
+{
+    ui_set_font(ui, font, weight);
+    const int width = (int)u8g2_GetUTF8Width(ui->g, text != NULL ? text : "");
+    const int baseline = baseline_for(ui, rect, font, weight);
+    u8g2_DrawUTF8(ui->g, rect.x + (rect.w - width) / 2, baseline,
+                  text != NULL ? text : "");
+}
+
+void ui_text_right(ui_t *ui, ui_rect_t rect, const char *text, ui_font_t font,
+                   ui_weight_t weight)
+{
+    ui_set_font(ui, font, weight);
+    const int width = (int)u8g2_GetUTF8Width(ui->g, text != NULL ? text : "");
+    const int baseline = baseline_for(ui, rect, font, weight);
+    u8g2_DrawUTF8(ui->g, rect.x + rect.w - width, baseline, text != NULL ? text : "");
+}
+
+static size_t utf8_step_back(const char *text, size_t length)
+{
+    if (length == 0U) {
+        return 0U;
+    }
+    size_t index = length - 1U;
+    while (index > 0U && ((unsigned char)text[index] & 0xC0U) == 0x80U) {
+        index--;
+    }
+    return index;
+}
+
+void ui_text_fit(ui_t *ui, int x, int baseline, int max_width, const char *text,
+                 ui_font_t font, ui_weight_t weight)
+{
+    ui_set_font(ui, font, weight);
+    if (text == NULL || max_width <= 0) {
+        return;
+    }
+    if ((int)u8g2_GetUTF8Width(ui->g, text) <= max_width) {
+        u8g2_DrawUTF8(ui->g, x, baseline, text);
+        return;
+    }
+    size_t length = flux_str_len(text);
+    while (length > 0U) {
+        length = utf8_step_back(text, length);
+        char buffer[192];
+        if (length + 3U >= sizeof(buffer)) {
+            return;
+        }
+        for (size_t i = 0U; i < length; i++) {
+            buffer[i] = text[i];
+        }
+        buffer[length] = '.';
+        buffer[length + 1U] = '.';
+        buffer[length + 2U] = '.';
+        buffer[length + 3U] = '\0';
+        if ((int)u8g2_GetUTF8Width(ui->g, buffer) <= max_width) {
+            u8g2_DrawUTF8(ui->g, x, baseline, buffer);
+            return;
+        }
+    }
+    u8g2_DrawUTF8(ui->g, x, baseline, "...");
+}
+
+void ui_text_fit_centered(ui_t *ui, ui_rect_t rect, const char *text, ui_font_t font,
+                          ui_weight_t weight)
+{
+    const int width = ui_text_width(ui, text, font, weight);
+    const int draw_width = width > rect.w ? rect.w : width;
+    const int x = rect.x + (rect.w - draw_width) / 2;
+    ui_text_fit(ui, x, baseline_for(ui, rect, font, weight), rect.w, text, font, weight);
+}
+
+void ui_fill(ui_t *ui, ui_rect_t rect)
+{
+    u8g2_SetDrawColor(ui->g, 1);
+    u8g2_DrawBox(ui->g, rect.x, rect.y, rect.w, rect.h);
+}
+
+void ui_frame(ui_t *ui, ui_rect_t rect, int thickness)
+{
+    u8g2_SetDrawColor(ui->g, 1);
+    for (int i = 0; i < thickness; i++) {
+        u8g2_DrawFrame(ui->g, rect.x + i, rect.y + i, rect.w - i * 2, rect.h - i * 2);
+    }
+}
+
+void ui_fill_round(ui_t *ui, ui_rect_t rect, int radius)
+{
+    u8g2_SetDrawColor(ui->g, 1);
+    u8g2_DrawRBox(ui->g, rect.x, rect.y, rect.w, rect.h, radius);
+}
+
+void ui_frame_round(ui_t *ui, ui_rect_t rect, int radius, int thickness)
+{
+    u8g2_SetDrawColor(ui->g, 1);
+    for (int i = 0; i < thickness; i++) {
+        const int inset = i;
+        u8g2_DrawRFrame(ui->g, rect.x + inset, rect.y + inset,
+                        rect.w - inset * 2, rect.h - inset * 2,
+                        radius > inset ? radius - inset : 0);
+    }
+}
+
+void ui_line(ui_t *ui, int x0, int y0, int x1, int y1, int thickness)
+{
+    if (thickness <= 1) {
+        u8g2_DrawLine(ui->g, x0, y0, x1, y1);
+        return;
+    }
+    if (y0 == y1) {
+        const int top = y0 - thickness / 2;
+        u8g2_DrawBox(ui->g, x0 < x1 ? x0 : x1, top,
+                     (x0 < x1 ? x1 - x0 : x0 - x1) + 1, thickness);
+    } else if (x0 == x1) {
+        const int left = x0 - thickness / 2;
+        u8g2_DrawBox(ui->g, left, y0 < y1 ? y0 : y1, thickness,
+                     (y0 < y1 ? y1 - y0 : y0 - y1) + 1);
+    } else {
+        for (int offset = -thickness / 2; offset <= thickness / 2; offset++) {
+            u8g2_DrawLine(ui->g, x0 + offset, y0, x1 + offset, y1);
+        }
+    }
+}
+
+void ui_divider(ui_t *ui, int x, int y, int width)
+{
+    u8g2_SetDrawColor(ui->g, 1);
+    u8g2_DrawHLine(ui->g, x, y, width);
+}
+
+void ui_inverted_text(ui_t *ui, int x, int baseline, const char *text,
+                      ui_font_t font, ui_weight_t weight)
+{
+    ui_set_font(ui, font, weight);
+    u8g2_SetDrawColor(ui->g, 0);
+    u8g2_DrawUTF8(ui->g, x, baseline, text != NULL ? text : "");
+    u8g2_SetDrawColor(ui->g, 1);
+}
+
+void ui_inverted_text_centered(ui_t *ui, ui_rect_t rect, const char *text,
+                               ui_font_t font, ui_weight_t weight)
+{
+    ui_set_font(ui, font, weight);
+    const int width = (int)u8g2_GetUTF8Width(ui->g, text != NULL ? text : "");
+    const int y = rect.y + (rect.h - (u8g2_GetAscent(ui->g) -
+                                      u8g2_GetDescent(ui->g))) / 2 +
+        u8g2_GetAscent(ui->g);
+    ui_inverted_text(ui, rect.x + (rect.w - width) / 2, y, text, font, weight);
+}
+
+/* Icons ------------------------------------------------------------------ */
+
+static void icon_circle(ui_t *ui, int cx, int cy, int radius, int thickness)
+{
+    for (int i = 0; i < thickness; i++) {
+        u8g2_DrawCircle(ui->g, cx, cy, radius - i, U8G2_DRAW_ALL);
+    }
+}
+
+static void icon_arrow_head(ui_t *ui, int x, int y, int dir_x, int dir_y, int size,
+                            int thickness)
+{
+    if (dir_x != 0) {
+        ui_line(ui, x, y, x - dir_x * size, y - size, thickness);
+        ui_line(ui, x, y, x - dir_x * size, y + size, thickness);
+    } else {
+        ui_line(ui, x, y, x - size, y - dir_y * size, thickness);
+        ui_line(ui, x, y, x + size, y - dir_y * size, thickness);
+    }
+}
+
+void ui_icon(ui_t *ui, ui_icon_t icon, ui_rect_t rect, bool inverted)
+{
+    const int color = inverted ? 0 : 1;
+    u8g2_SetDrawColor(ui->g, (uint8_t)color);
+    const int size = rect.w < rect.h ? rect.w : rect.h;
+    const int thickness = size >= 40 ? 3 : 2;
+    const int cx = rect.x + rect.w / 2;
+    const int cy = rect.y + rect.h / 2;
+    const int r = size / 2 - 2;
+    switch (icon) {
+    case UI_ICON_PLUS:
+        ui_line(ui, cx - r, cy, cx + r, cy, thickness);
+        ui_line(ui, cx, cy - r, cx, cy + r, thickness);
+        break;
+    case UI_ICON_CLOCK:
+        icon_circle(ui, cx, cy, r, thickness);
+        ui_line(ui, cx, cy, cx, cy - r * 2 / 3, thickness);
+        ui_line(ui, cx, cy, cx + r * 2 / 3, cy, thickness);
+        break;
+    case UI_ICON_WALLET:
+        u8g2_DrawRFrame(ui->g, cx - r, cy - r * 2 / 3, r * 2, r * 4 / 3, 4);
+        ui_line(ui, cx - r, cy - r / 4, cx + r, cy - r / 4, thickness - 1);
+        u8g2_DrawDisc(ui->g, cx + r * 2 / 3, cy + r / 3, thickness + 1, U8G2_DRAW_ALL);
+        break;
+    case UI_ICON_BELL: {
+        u8g2_DrawDisc(ui->g, cx, cy - r * 2 / 5, r * 2 / 5, U8G2_DRAW_ALL);
+        u8g2_DrawTriangle(ui->g, cx - r * 3 / 4, cy + r / 2, cx + r * 3 / 4,
+                          cy + r / 2, cx, cy - r / 2);
+        ui_line(ui, cx - r * 4 / 5, cy + r / 2, cx + r * 4 / 5, cy + r / 2,
+                thickness + 1);
+        u8g2_DrawDisc(ui->g, cx, cy + r * 3 / 4, thickness, U8G2_DRAW_ALL);
+        u8g2_DrawDisc(ui->g, cx, cy - r * 3 / 4, thickness - 1, U8G2_DRAW_ALL);
+        break;
+    }
+    case UI_ICON_BOOK:
+        u8g2_DrawRFrame(ui->g, cx - r, cy - r, r * 2, r * 2, 4);
+        ui_line(ui, cx - r / 2, cy - r + 3, cx - r / 2, cy + r - 3, thickness - 1);
+        ui_line(ui, cx - r / 4, cy - r / 2, cx + r / 2, cy - r / 2, thickness - 1);
+        ui_line(ui, cx - r / 4, cy, cx + r / 2, cy, thickness - 1);
+        ui_line(ui, cx - r / 4, cy + r / 2, cx + r / 2, cy + r / 2, thickness - 1);
+        break;
+    case UI_ICON_SLIDERS:
+        for (int i = -1; i <= 1; i++) {
+            const int y = cy + i * r / 2;
+            ui_line(ui, cx - r, y, cx + r, y, thickness - 1);
+            u8g2_DrawDisc(ui->g, cx + i * r / 2, y, thickness + 1, U8G2_DRAW_ALL);
+        }
+        break;
+    case UI_ICON_BACK:
+        ui_line(ui, cx + r / 2, cy - r, cx - r / 2, cy, thickness);
+        ui_line(ui, cx - r / 2, cy, cx + r / 2, cy + r, thickness);
+        break;
+    case UI_ICON_RIGHT:
+        ui_line(ui, cx - r / 2, cy - r, cx + r / 2, cy, thickness);
+        ui_line(ui, cx + r / 2, cy, cx - r / 2, cy + r, thickness);
+        break;
+    case UI_ICON_LEFT:
+        ui_line(ui, cx + r / 2, cy - r, cx - r / 2, cy, thickness);
+        ui_line(ui, cx - r / 2, cy, cx + r / 2, cy + r, thickness);
+        break;
+    case UI_ICON_UP:
+        ui_line(ui, cx - r, cy + r / 2, cx, cy - r / 2, thickness);
+        ui_line(ui, cx, cy - r / 2, cx + r, cy + r / 2, thickness);
+        break;
+    case UI_ICON_DOWN:
+        ui_line(ui, cx - r, cy - r / 2, cx, cy + r / 2, thickness);
+        ui_line(ui, cx, cy + r / 2, cx + r, cy - r / 2, thickness);
+        break;
+    case UI_ICON_CHECK:
+        ui_line(ui, cx - r, cy, cx - r / 3, cy + r / 2, thickness);
+        ui_line(ui, cx - r / 3, cy + r / 2, cx + r, cy - r / 2, thickness);
+        break;
+    case UI_ICON_TRASH:
+        ui_line(ui, cx - r, cy - r * 2 / 3, cx + r, cy - r * 2 / 3, thickness);
+        ui_line(ui, cx - r / 2, cy - r * 2 / 3, cx - r / 2, cy - r, thickness - 1);
+        ui_line(ui, cx + r / 2, cy - r * 2 / 3, cx + r / 2, cy - r, thickness - 1);
+        u8g2_DrawRFrame(ui->g, cx - r * 3 / 4, cy - r / 2, r * 3 / 2, r * 3 / 2, 3);
+        ui_line(ui, cx, cy - r / 4, cx, cy + r * 3 / 4, thickness - 1);
+        break;
+    case UI_ICON_CALENDAR:
+        u8g2_DrawRFrame(ui->g, cx - r, cy - r * 2 / 3, r * 2, r * 3 / 2, 3);
+        ui_line(ui, cx - r / 2, cy - r * 2 / 3, cx - r / 2, cy - r, thickness - 1);
+        ui_line(ui, cx + r / 2, cy - r * 2 / 3, cx + r / 2, cy - r, thickness - 1);
+        ui_line(ui, cx - r, cy - r / 6, cx + r, cy - r / 6, thickness - 1);
+        u8g2_DrawDisc(ui->g, cx - r / 3, cy + r / 4, 1, U8G2_DRAW_ALL);
+        u8g2_DrawDisc(ui->g, cx + r / 3, cy + r / 4, 1, U8G2_DRAW_ALL);
+        break;
+    case UI_ICON_REPEAT:
+        ui_line(ui, cx - r, cy - r / 2, cx + r - 4, cy - r / 2, thickness);
+        icon_arrow_head(ui, cx + r - 4, cy - r / 2, 1, 0, r / 3, thickness);
+        ui_line(ui, cx + r, cy + r / 2, cx - r + 4, cy + r / 2, thickness);
+        icon_arrow_head(ui, cx - r + 4, cy + r / 2, -1, 0, r / 3, thickness);
+        break;
+    case UI_ICON_ALERT:
+        u8g2_DrawDisc(ui->g, cx, cy, r, U8G2_DRAW_ALL);
+        u8g2_SetDrawColor(ui->g, 0);
+        ui_line(ui, cx, cy - r / 2, cx, cy + r / 5, thickness);
+        u8g2_DrawDisc(ui->g, cx, cy + r / 2, thickness, U8G2_DRAW_ALL);
+        break;
+    case UI_ICON_DOT:
+        u8g2_DrawDisc(ui->g, cx, cy, r / 2, U8G2_DRAW_ALL);
+        break;
+    case UI_ICON_IN:
+    case UI_ICON_OUT: {
+        const int direction = icon == UI_ICON_IN ? 1 : -1;
+        ui_line(ui, cx, cy - r, cx, cy + r, thickness);
+        icon_arrow_head(ui, cx, cy + direction * r, 0, direction, r / 2, thickness);
+        break;
+    }
+    default:
+        break;
+    }
+    u8g2_SetDrawColor(ui->g, 1);
+}
+
+void ui_icon_tile(ui_t *ui, ui_rect_t rect, ui_icon_t icon, bool badge)
+{
+    ui_frame_round(ui, rect, 14, 2);
+    const int inset = rect.w / 6;
+    const ui_rect_t inner = ui_rect(rect.x + inset, rect.y + inset,
+                                    rect.w - inset * 2, rect.h - inset * 2);
+    ui_icon(ui, icon, inner, false);
+    if (badge) {
+        const int badge_size = 22;
+        const int bx = rect.x + rect.w - badge_size + 4;
+        const int by = rect.y - 4;
+        u8g2_SetDrawColor(ui->g, 1);
+        u8g2_DrawDisc(ui->g, bx + badge_size / 2, by + badge_size / 2,
+                      badge_size / 2, U8G2_DRAW_ALL);
+        u8g2_SetDrawColor(ui->g, 0);
+        ui_line(ui, bx + badge_size / 2, by + 5, bx + badge_size / 2,
+                by + badge_size - 8, 3);
+        u8g2_DrawDisc(ui->g, bx + badge_size / 2, by + badge_size - 4, 1, U8G2_DRAW_ALL);
+        u8g2_SetDrawColor(ui->g, 1);
+    }
+}
+
+void ui_button(ui_t *ui, ui_rect_t rect, const char *label, ui_button_style_t style)
+{
+    const ui_font_t font = rect.h >= 56 ? UI_FONT_20 : UI_FONT_16;
+    if (style == UI_BTN_PRIMARY) {
+        ui_fill_round(ui, rect, 12);
+        ui_set_font(ui, font, UI_BOLD);
+        const int baseline = baseline_for(ui, rect, font, UI_BOLD);
+        const int width = (int)u8g2_GetUTF8Width(ui->g, label);
+        ui_inverted_text(ui, rect.x + (rect.w - width) / 2, baseline, label, font,
+                         UI_BOLD);
+    } else if (style == UI_BTN_SECONDARY) {
+        ui_frame_round(ui, rect, 12, 2);
+        ui_text_fit_centered(ui, rect, label, font, UI_BOLD);
+    } else {
+        ui_text_fit_centered(ui, rect, label, font, UI_REGULAR);
+    }
+}
+
+void ui_icon_button(ui_t *ui, ui_rect_t rect, ui_icon_t icon, bool filled)
+{
+    if (filled) {
+        ui_fill_round(ui, rect, 12);
+    } else {
+        ui_frame_round(ui, rect, 12, 2);
+    }
+    const int inset = rect.w >= 48 ? 12 : 9;
+    ui_icon(ui, icon, ui_rect(rect.x + inset, rect.y + inset,
+                              rect.w - inset * 2, rect.h - inset * 2), filled);
+}
+
+void ui_header(ui_t *ui, const char *title, bool back)
+{
+    if (back) {
+        ui_icon_button(ui, ui_back_rect(), UI_ICON_BACK, false);
+    }
+    ui_set_font(ui, UI_FONT_24, UI_BOLD);
+    const int ascent = u8g2_GetAscent(ui->g);
+    const int descent = u8g2_GetDescent(ui->g);
+    const int baseline = (UI_HEADER_H - (ascent - descent)) / 2 + ascent - 4;
+    const int x = back ? 80 : UI_MARGIN;
+    ui_text_fit(ui, x, baseline, ui->width - x - 84, title, UI_FONT_24, UI_BOLD);
+    ui_divider(ui, UI_MARGIN, UI_HEADER_H - 4, ui->width - UI_MARGIN * 2);
+}
+
+void ui_field(ui_t *ui, ui_rect_t rect, const char *label, const char *value,
+              bool placeholder, bool focused, bool invalid)
+{
+    ui_frame_round(ui, rect, 10, (focused || invalid) ? 3 : 2);
+    if (label != NULL && label[0] != '\0') {
+        ui_text_fit(ui, rect.x + 14, rect.y + 21, rect.w - 28, label, UI_FONT_12,
+                    UI_REGULAR);
+    }
+    const ui_font_t font = placeholder ? UI_FONT_16 : UI_FONT_20;
+    ui_set_font(ui, font, placeholder ? UI_REGULAR : UI_BOLD);
+    const int baseline = rect.y + rect.h - 12;
+    ui_text_fit(ui, rect.x + 14, baseline, rect.w - 28, value, font,
+                placeholder ? UI_REGULAR : UI_BOLD);
+}
+
+void ui_checkbox(ui_t *ui, ui_rect_t rect, const char *label, bool checked)
+{
+    const int box = 30;
+    const int bx = rect.x;
+    const int by = rect.y + (rect.h - box) / 2;
+    ui_frame_round(ui, ui_rect(bx, by, box, box), 6, 2);
+    if (checked) {
+        ui_fill_round(ui, ui_rect(bx, by, box, box), 6);
+        ui_icon(ui, UI_ICON_CHECK, ui_rect(bx + 4, by + 4, box - 8, box - 8), true);
+    }
+    const ui_font_t font = UI_FONT_16;
+    const int baseline = baseline_for(ui, rect, font, UI_REGULAR);
+    ui_text_fit(ui, bx + box + 12, baseline, rect.w - box - 12, label, font,
+                UI_REGULAR);
+}
+
+void ui_segment(ui_t *ui, ui_rect_t rect, const char *left, const char *right,
+                int selected)
+{
+    ui_frame_round(ui, rect, 12, 2);
+    const int half = rect.w / 2;
+    if (selected == 0) {
+        ui_fill_round(ui, ui_rect(rect.x + 2, rect.y + 2, half - 3, rect.h - 4), 10);
+    } else {
+        ui_fill_round(ui, ui_rect(rect.x + half + 1, rect.y + 2, half - 3, rect.h - 4),
+                      10);
+    }
+    u8g2_SetDrawColor(ui->g, 1);
+    ui_line(ui, rect.x + half, rect.y + 8, rect.x + half, rect.y + rect.h - 8, 2);
+    const ui_font_t font = rect.h >= 52 ? UI_FONT_20 : UI_FONT_16;
+    const ui_rect_t left_rect = ui_rect(rect.x + 2, rect.y + 2, half - 3, rect.h - 4);
+    const ui_rect_t right_rect = ui_rect(rect.x + half + 1, rect.y + 2, half - 3,
+                                         rect.h - 4);
+    if (selected == 0) {
+        ui_inverted_text(ui, left_rect.x + (left_rect.w - ui_text_width(ui, left, font, UI_BOLD)) / 2,
+                         baseline_for(ui, left_rect, font, UI_BOLD), left, font, UI_BOLD);
+        ui_text_fit_centered(ui, right_rect, right, font, UI_REGULAR);
+    } else {
+        ui_text_fit_centered(ui, left_rect, left, font, UI_REGULAR);
+        ui_inverted_text(ui, right_rect.x + (right_rect.w - ui_text_width(ui, right, font, UI_BOLD)) / 2,
+                         baseline_for(ui, right_rect, font, UI_BOLD), right, font, UI_BOLD);
+    }
+}
+
+void ui_chip(ui_t *ui, int x, int y, const char *text, bool filled)
+{
+    const ui_font_t font = UI_FONT_12;
+    const int width = ui_text_width(ui, text, font, UI_BOLD) + 18;
+    const ui_rect_t rect = ui_rect(x, y, width, 24);
+    if (filled) {
+        ui_fill_round(ui, rect, 12);
+        ui_inverted_text(ui, x + 9, y + 16, text, font, UI_BOLD);
+    } else {
+        ui_frame_round(ui, rect, 12, 1);
+        ui_text(ui, x + 9, y + 16, text, font, UI_BOLD);
+    }
+}
+
+void ui_pill(ui_t *ui, ui_rect_t rect, const char *text, bool filled, ui_font_t font)
+{
+    if (filled) {
+        ui_fill_round(ui, rect, rect.h / 2);
+        ui_inverted_text(ui, rect.x + 12, baseline_for(ui, rect, font, UI_BOLD), text,
+                         font, UI_BOLD);
+    } else {
+        ui_frame_round(ui, rect, rect.h / 2, 1);
+        ui_text_fit(ui, rect.x + 12, baseline_for(ui, rect, font, UI_BOLD),
+                    rect.w - 24, text, font, UI_BOLD);
+    }
+}
+
+static void build_money(int64_t cents, flux_lang_t lang, flux_currency_t currency,
+                        bool signed_amount, char *out, size_t capacity)
+{
+    char buffer[40];
+    flux_money_format(cents, lang, currency, buffer, sizeof(buffer));
+    if (signed_amount && cents > 0) {
+        out[0] = '+';
+        out[1] = ' ';
+        flux_str_copy(out + 2, capacity > 2U ? capacity - 2U : 0U, buffer);
+        return;
+    }
+    flux_str_copy(out, capacity, buffer);
+}
+
+void ui_money(ui_t *ui, ui_rect_t rect, int64_t cents, ui_font_t font,
+              ui_weight_t weight, bool signed_amount)
+{
+    char buffer[48];
+    build_money(cents, ui->lang, ui->currency, signed_amount, buffer, sizeof(buffer));
+    ui_set_font(ui, font, weight);
+    const int width = (int)u8g2_GetUTF8Width(ui->g, buffer);
+    ui_text(ui, rect.x + rect.w - width, baseline_for(ui, rect, font, weight),
+            buffer, font, weight);
+}
+
+void ui_money_left(ui_t *ui, int x, int baseline, int64_t cents, ui_font_t font,
+                   ui_weight_t weight, bool signed_amount)
+{
+    char buffer[48];
+    build_money(cents, ui->lang, ui->currency, signed_amount, buffer, sizeof(buffer));
+    ui_text(ui, x, baseline, buffer, font, weight);
+}
+
+void ui_page_footer(ui_t *ui, int page, int page_count)
+{
+    if (page_count <= 1) {
+        return;
+    }
+    const int y = ui->height - 46;
+    const ui_rect_t prev = ui_rect(UI_MARGIN, y, 52, 36);
+    const ui_rect_t next = ui_rect(ui->width - UI_MARGIN - 52, y, 52, 36);
+    if (page > 0) {
+        ui_icon_button(ui, prev, UI_ICON_LEFT, false);
+    } else {
+        ui_frame_round(ui, prev, 10, 1);
+        ui_icon(ui, UI_ICON_LEFT, ui_rect(prev.x + 12, prev.y + 9, prev.w - 24,
+                                         prev.h - 18), false);
+    }
+    if (page + 1 < page_count) {
+        ui_icon_button(ui, next, UI_ICON_RIGHT, false);
+    } else {
+        ui_frame_round(ui, next, 10, 1);
+        ui_icon(ui, UI_ICON_RIGHT, ui_rect(next.x + 12, next.y + 9, next.w - 24,
+                                          next.h - 18), false);
+    }
+    char text[24];
+    text[0] = (char)('0' + (page + 1) % 10);
+    if (page + 1 >= 10) {
+        text[0] = (char)('0' + (page + 1) / 10);
+        text[1] = (char)('0' + (page + 1) % 10);
+        text[2] = '\0';
+    } else {
+        text[1] = '\0';
+    }
+    char full[32];
+    size_t used = 0U;
+    for (size_t i = 0U; text[i] != '\0'; i++) {
+        full[used++] = text[i];
+    }
+    full[used++] = '/';
+    full[used++] = ' ';
+    if (page_count >= 10) {
+        full[used++] = (char)('0' + (page_count / 10) % 10);
+    }
+    full[used++] = (char)('0' + page_count % 10);
+    full[used] = '\0';
+    ui_text_centered(ui, ui_rect(ui->width / 2 - 60, y, 120, 36), full, UI_FONT_12,
+                     UI_BOLD);
+}

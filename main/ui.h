@@ -1,0 +1,127 @@
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "common.h"
+#include "u8g2.h"
+
+#define UI_MARGIN 24
+#define UI_HEADER_H 64
+#define UI_GAP 12
+#define UI_RADIUS 10
+
+typedef enum {
+    UI_FONT_12 = 0,
+    UI_FONT_16,
+    UI_FONT_20,
+    UI_FONT_24,
+    UI_FONT_28,
+    UI_FONT_40,
+} ui_font_t;
+
+typedef enum {
+    UI_REGULAR = 0,
+    UI_BOLD = 1,
+} ui_weight_t;
+
+typedef enum {
+    UI_BTN_PRIMARY = 0,
+    UI_BTN_SECONDARY,
+    UI_BTN_GHOST,
+} ui_button_style_t;
+
+typedef enum {
+    UI_ICON_PLUS = 0,
+    UI_ICON_CLOCK,
+    UI_ICON_WALLET,
+    UI_ICON_BELL,
+    UI_ICON_BOOK,
+    UI_ICON_SLIDERS,
+    UI_ICON_BACK,
+    UI_ICON_RIGHT,
+    UI_ICON_LEFT,
+    UI_ICON_UP,
+    UI_ICON_DOWN,
+    UI_ICON_CHECK,
+    UI_ICON_TRASH,
+    UI_ICON_CALENDAR,
+    UI_ICON_REPEAT,
+    UI_ICON_ALERT,
+    UI_ICON_DOT,
+    UI_ICON_IN,
+    UI_ICON_OUT,
+} ui_icon_t;
+
+typedef struct {
+    int16_t x;
+    int16_t y;
+    int16_t w;
+    int16_t h;
+} ui_rect_t;
+
+typedef struct {
+    u8g2_t *g;
+    int width;
+    int height;
+    flux_lang_t lang;
+    flux_currency_t currency;
+} ui_t;
+
+void ui_init(ui_t *ui, u8g2_t *g, int width, int height, flux_lang_t lang,
+             flux_currency_t currency);
+void ui_set_language(ui_t *ui, flux_lang_t lang, flux_currency_t currency);
+
+bool ui_rect_contains(ui_rect_t rect, int x, int y);
+ui_rect_t ui_rect(int x, int y, int w, int h);
+ui_rect_t ui_content_rect(const ui_t *ui);
+ui_rect_t ui_back_rect(void);
+ui_rect_t ui_header_action_rect(const ui_t *ui);
+ui_rect_t ui_sheet_rect(const ui_t *ui, int height);
+ui_rect_t ui_dialog_rect(const ui_t *ui, int width, int height);
+
+void ui_clear(ui_t *ui);
+void ui_set_font(ui_t *ui, ui_font_t font, ui_weight_t weight);
+int ui_font_ascent(ui_t *ui, ui_font_t font, ui_weight_t weight);
+int ui_font_height(ui_t *ui, ui_font_t font, ui_weight_t weight);
+int ui_text_width(ui_t *ui, const char *text, ui_font_t font, ui_weight_t weight);
+void ui_text(ui_t *ui, int x, int baseline, const char *text, ui_font_t font,
+             ui_weight_t weight);
+void ui_text_centered(ui_t *ui, ui_rect_t rect, const char *text, ui_font_t font,
+                      ui_weight_t weight);
+void ui_text_right(ui_t *ui, ui_rect_t rect, const char *text, ui_font_t font,
+                   ui_weight_t weight);
+/* Draws a UTF-8 prefix that fits max_width, appending "..." when truncated. */
+void ui_text_fit(ui_t *ui, int x, int baseline, int max_width, const char *text,
+                 ui_font_t font, ui_weight_t weight);
+void ui_text_fit_centered(ui_t *ui, ui_rect_t rect, const char *text, ui_font_t font,
+                          ui_weight_t weight);
+
+void ui_fill(ui_t *ui, ui_rect_t rect);
+void ui_frame(ui_t *ui, ui_rect_t rect, int thickness);
+void ui_fill_round(ui_t *ui, ui_rect_t rect, int radius);
+void ui_frame_round(ui_t *ui, ui_rect_t rect, int radius, int thickness);
+void ui_line(ui_t *ui, int x0, int y0, int x1, int y1, int thickness);
+void ui_divider(ui_t *ui, int x, int y, int width);
+void ui_inverted_text(ui_t *ui, int x, int baseline, const char *text,
+                      ui_font_t font, ui_weight_t weight);
+void ui_inverted_text_centered(ui_t *ui, ui_rect_t rect, const char *text,
+                               ui_font_t font, ui_weight_t weight);
+
+void ui_icon(ui_t *ui, ui_icon_t icon, ui_rect_t rect, bool inverted);
+void ui_icon_tile(ui_t *ui, ui_rect_t rect, ui_icon_t icon, bool badge);
+void ui_button(ui_t *ui, ui_rect_t rect, const char *label, ui_button_style_t style);
+void ui_icon_button(ui_t *ui, ui_rect_t rect, ui_icon_t icon, bool filled);
+void ui_header(ui_t *ui, const char *title, bool back);
+void ui_field(ui_t *ui, ui_rect_t rect, const char *label, const char *value,
+              bool placeholder, bool focused, bool invalid);
+void ui_checkbox(ui_t *ui, ui_rect_t rect, const char *label, bool checked);
+void ui_segment(ui_t *ui, ui_rect_t rect, const char *left, const char *right,
+                int selected);
+void ui_chip(ui_t *ui, int x, int y, const char *text, bool filled);
+void ui_money(ui_t *ui, ui_rect_t rect, int64_t cents, ui_font_t font,
+              ui_weight_t weight, bool signed_amount);
+void ui_money_left(ui_t *ui, int x, int baseline, int64_t cents, ui_font_t font,
+                   ui_weight_t weight, bool signed_amount);
+void ui_pill(ui_t *ui, ui_rect_t rect, const char *text, bool filled, ui_font_t font);
+void ui_page_footer(ui_t *ui, int page, int page_count);
