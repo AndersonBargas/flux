@@ -256,56 +256,55 @@ bool flux_clay_home(flux_app_t *app)
     return true;
 }
 
-/* Layout-only adapter for the transaction editor. The native screen keeps
- * its field rendering and event semantics, including validation and modals. */
-bool flux_clay_txn_layout(flux_app_t *app, ui_rect_t *rects)
+/* The transaction editor uses the same tree contract as other screens.
+ * In portrait the reading order is explicit; landscape keeps the amount
+ * and flow together, with source/date/account in a second column. */
+bool flux_clay_txn_layout(flux_app_t *app,ui_rect_t *rects)
 {
-    int w=app->width,h=app->height;
-    bool portrait=h>w;
-    if(w<460 || h<(portrait?740:440)) return false;
-    layout_error=false;
-    if(!context){
-        Clay_SetMaxElementCount(128);
-        if(Clay_MinMemorySize()>sizeof(arena_memory)) return false;
-        context=Clay_Initialize(Clay_CreateArenaWithCapacityAndMemory(sizeof(arena_memory),arena_memory),
-            (Clay_Dimensions){w,h},(Clay_ErrorHandler){.errorHandlerFunction=clay_error});
-        if(!context||layout_error) return false;
-    }
-    Clay_SetCurrentContext(context);
-    Clay_SetLayoutDimensions((Clay_Dimensions){w,h});
-    Clay_SetMeasureTextFunction(measure,&app->ui);
-    Clay_ResetMeasureTextCache();
-    Clay_BeginLayout();
-    CLAY(CLAY_ID("TxnRoot"),{.layout={.sizing={.width=FIX(w),.height=FIX(h)},
-        .padding={UI_MARGIN,UI_MARGIN,UI_HEADER_H+10,UI_SPACE_32},.childGap=UI_SPACE_12,.layoutDirection=CLAY_TOP_TO_BOTTOM}}){
-        CLAY(CLAY_ID("TxnBody"),{.layout={.sizing={.width=GROW,.height=GROW},
-            .childGap=UI_SPACE_20,.layoutDirection=portrait?CLAY_TOP_TO_BOTTOM:CLAY_LEFT_TO_RIGHT}}){
-            CLAY(CLAY_ID("TxnAmountColumn"),{.layout={.sizing={.width=GROW,.height=portrait?FIT:GROW},
-                .childGap=UI_SPACE_12,.layoutDirection=CLAY_TOP_TO_BOTTOM}}){
-                CLAY(CLAY_IDI("TxnField",0),{.layout={.sizing={.width=GROW,.height=FIX(56)}}}){}
-                CLAY(CLAY_IDI("TxnField",4),{.layout={.sizing={.width=GROW,.height=portrait?FIX(112):GROW}}}){}
-                CLAY(CLAY_IDI("TxnField",6),{.layout={.sizing={.width=GROW,.height=FIX(56)}}}){}
-            }
-            if(!portrait) CLAY(CLAY_ID("TxnSeparator"),{.layout={.sizing={.width=FIX(1),.height=GROW}}}){}
-            CLAY(CLAY_ID("TxnDetailColumn"),{.layout={.sizing={.width=GROW,.height=GROW},
-                .childGap=UI_SPACE_8,.layoutDirection=CLAY_TOP_TO_BOTTOM}}){
-                CLAY(CLAY_IDI("TxnField",1),{.layout={.sizing={.width=GROW,.height=FIX(56)}}}){}
-                CLAY(CLAY_IDI("TxnField",2),{.layout={.sizing={.width=GROW,.height=GROW}}}){}
-                CLAY(CLAY_IDI("TxnField",5),{.layout={.sizing={.width=GROW,.height=GROW}}}){}
-                CLAY(CLAY_IDI("TxnField",3),{.layout={.sizing={.width=GROW,.height=GROW}}}){}
-            }
+    ui_t *ui=&app->ui;
+    const bool portrait=ui->height>ui->width;
+    const bool warning=app->book.account_count==0U;
+    ui_layout_node_t n[16]={
+        {.parent=-1,.vertical=true,.gap=UI_GAP},
+        {.parent=0,.vertical=portrait,.gap=portrait?UI_SPACE_8:UI_SPACE_20}
+    };
+    int k=2,ids[9]={0};
+    if(portrait){
+        const int order[]={0,1,2,4,5,3,6};
+        for(int i=0;i<7;++i){
+            const int id=order[i];
+            ids[id]=k;
+            n[k++]=(ui_layout_node_t){.parent=1,
+                .height=id==0||id==1||id==6?UI_CONTROL_H:id==4?112:0};
         }
-        CLAY(CLAY_IDI("TxnField",7),{.layout={.sizing={.width=GROW,.height=FIX(64)}}}){}
+        if(warning){
+            ids[8]=k;
+            n[k++]=(ui_layout_node_t){.parent=1,.height=2*ui_font_metrics(ui,UI_TYPE_CAPTION,UI_BOLD).line_height};
+        }
+    }else{
+        const int left=k++;
+        n[left]=(ui_layout_node_t){.parent=1,.vertical=true,.gap=UI_SPACE_8};
+        const int right=k++;
+        n[right]=(ui_layout_node_t){.parent=1,.vertical=true,.gap=UI_SPACE_8};
+        const int order[]={0,4,6,1,2,5,3};
+        for(int i=0;i<7;++i){
+            const int id=order[i];
+            ids[id]=k;
+            n[k++]=(ui_layout_node_t){.parent=i<3?left:right,
+                .height=id==0||id==1||id==6?UI_CONTROL_H:0};
+        }
+        if(warning){
+            ids[8]=k;
+            n[k++]=(ui_layout_node_t){.parent=left,.height=2*ui_font_metrics(ui,UI_TYPE_CAPTION,UI_BOLD).line_height};
+        }
     }
-    Clay_EndLayout(0);
-    if(layout_error) return false;
-    for(int i=0;i<8;i++){
-        Clay_ElementData e=Clay_GetElementData(CLAY_IDI("TxnField",i));
-        if(!e.found) return false;
-        rects[i]=bounds(e.boundingBox);
-        ui_rect_t r=rects[i];
-        if(r.w<=0||r.h<48||r.x<0||r.y<0||r.x+r.w>w||r.y+r.h>h) return false;
-    }
+    ids[7]=k;n[k++]=(ui_layout_node_t){.parent=0,.height=UI_CONTROL_H};
+    ui_rect_t b[16];
+    const ui_rect_t area=ui_rect(UI_MARGIN,UI_HEADER_H+UI_SPACE_8,
+                  ui->width-2*UI_MARGIN,ui->height-UI_HEADER_H-UI_SPACE_8-UI_MARGIN);
+    if(!ui_component_layout(ui,area,n,k,b))return false;
+    for(int i=0;i<8;++i)rects[i]=b[ids[i]];
+    rects[8]=warning?b[ids[8]]:ui_rect(0,0,0,0);
     return true;
 }
 
