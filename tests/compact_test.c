@@ -53,8 +53,58 @@ static void tap_home_action(flux_app_t *app, flux_action_t action)
     assert(!"Missing home action");
 }
 
+/* Inspect actual pixels, not only the presence of Clay boxes. */
+static void ink_y_bounds(const uint8_t *pixels,int width,int scale,ui_rect_t rect,
+                          int *lo,int *hi)
+{
+    *lo=10000;*hi=-1;
+    const int stride=flux_canvas_stride(width);
+    for(int y=rect.y/scale;y<(rect.y+rect.h)/scale;++y)
+        for(int x=rect.x/scale;x<(rect.x+rect.w)/scale;++x)
+            if(pixels[y*stride+x/8] & (1U<<(x%8))){
+                if(y<*lo)*lo=y;
+                if(y>*hi)*hi=y;
+            }
+    assert(*hi>=*lo);
+}
+
+static void test_header_geometry(void)
+{
+    static uint8_t pixels[800*480/8];
+    const int sizes[][3]={{800,480,1},{400,240,2},{480,800,1},{240,400,2}};
+    u8g2_t g;
+    for(unsigned i=0;i<sizeof(sizes)/sizeof(sizes[0]);++i){
+        const int w=sizes[i][0],h=sizes[i][1],scale=sizes[i][2];
+        flux_canvas_setup(&g,pixels,w,h);
+        ui_t ui;
+        ui_init(&ui,&g,w*scale,h*scale,FLUX_LANG_EN,FLUX_CURRENCY_DOLLAR);
+        ui_set_scale(&ui,scale);
+        for(int action=0;action<2;++action){
+            ui_clear(&ui);
+            ui_header(&ui,"Accounts",true,action!=0);
+            assert(ui.clay_fallbacks==0);
+            const ui_rect_t back=ui.header_back,title=ui.header_title,rule=ui.header_divider;
+            assert(back.y*2+back.h==title.y*2+title.h);
+            assert(title.x-back.x-back.w==UI_GAP);
+            assert(rule.y==title.y+title.h);
+            if(action){
+                assert(ui.header_action.y*2+ui.header_action.h==title.y*2+title.h);
+                assert(ui.header_action.x-title.x-title.w==UI_GAP);
+            }
+            int a,b,c,d;
+            ink_y_bounds(pixels,w,scale,back,&a,&b);
+            ink_y_bounds(pixels,w,scale,title,&c,&d);
+            const int delta=(a+b)-(c+d);
+            /* A maximum 1.5 physical pixel center deviation. */
+            assert(delta>=-3 && delta<=3);
+            assert(rule.y/scale-b>=3 && rule.y/scale-d>=3);
+        }
+    }
+}
+
 int main(void)
 {
+    test_header_geometry();
     flux_app_t app;
     u8g2_t canvas;
     const flux_io_t io = {missing_read, ignored_write, NULL};
