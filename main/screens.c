@@ -388,22 +388,50 @@ static void form_field(flux_app_t *app, ui_rect_t rect, const char *label,
     s_hit(app, rect, FLUX_ACT_FIELD, (uint16_t)field);
 }
 
-static void form_save(flux_app_t *app, const char *label, flux_action_t action)
+/* A single outer form tree owns the body and pinned primary action. */
+static bool form_layout(ui_t *ui,const int *heights,int count,int gap,
+                        ui_rect_t *fields,ui_rect_t *save)
 {
-    const ui_rect_t rect=ui_rect(UI_MARGIN,app->height-UI_MARGIN-UI_CONTROL_H,
-                                 app->width-2*UI_MARGIN,UI_CONTROL_H);
-    ui_button(&app->ui, rect, label, UI_BTN_PRIMARY);
-    s_hit(app, rect, action, 0U);
+    if(count<1||count>8)return false;
+    ui_layout_node_t nodes[12]={
+        {.parent=-1,.vertical=true,.gap=UI_SPACE_12},
+        {.parent=0,.vertical=true,.gap=gap},
+        {.parent=0,.height=UI_CONTROL_H}
+    };
+    for(int i=0;i<count;++i)nodes[3+i]=(ui_layout_node_t){.parent=1,.height=heights[i]};
+    ui_rect_t b[12];
+    if(!ui_component_layout(ui,ui_rect(UI_MARGIN,UI_HEADER_H+UI_SPACE_8,
+             ui->width-2*UI_MARGIN,ui->height-UI_HEADER_H-UI_SPACE_8-UI_MARGIN),
+             nodes,count+3,b))return false;
+    for(int i=0;i<count;++i)fields[i]=b[i+3];
+    *save=b[2];return true;
 }
 
-static void clear_button(flux_app_t *app, ui_rect_t field)
+static void form_save(flux_app_t *app,ui_rect_t rect,const char *label,flux_action_t action)
 {
-    const ui_rect_t rect = ui_rect(field.x + field.w - 50, field.y + (field.h - 40) / 2,
-                                   40, 40);
-    ui_frame_round(&app->ui, rect, UI_RADIUS, UI_RULE);
-    ui_line(&app->ui, rect.x + 13, rect.y + 13, rect.x + 27, rect.y + 27, 2);
-    ui_line(&app->ui, rect.x + 27, rect.y + 13, rect.x + 13, rect.y + 27, 2);
-    s_hit(app, rect, FLUX_ACT_CLEAR_AMOUNT, 0U);
+    ui_button(&app->ui,rect,label,UI_BTN_PRIMARY);
+    s_hit(app,rect,action,0U);
+}
+
+/* A clear affordance gets its own Clay leaf, so the formatted amount and
+ * its hit target cannot extend underneath it. */
+static void amount_field(flux_app_t *app,ui_rect_t rect,const char *label,
+                         const char *value,bool placeholder,flux_field_t field,
+                         bool clearable)
+{
+    if(!clearable){form_field(app,rect,label,value,placeholder,field);return;}
+    ui_t *ui=&app->ui;
+    const int side=UI_HEADER_ACTION_SIZE;
+    const ui_layout_node_t nodes[]={
+        {.parent=-1,.gap=UI_SPACE_8,.center_y=true},
+        {.parent=0},
+        {.parent=0,.width=side,.height=side}
+    };
+    ui_rect_t b[3];
+    if(!ui_component_layout(ui,rect,nodes,3,b))return;
+    form_field(app,b[1],label,value,placeholder,field);
+    ui_button(ui,b[2],"×",UI_BTN_SECONDARY);
+    s_hit(app,b[2],FLUX_ACT_CLEAR_AMOUNT,0U);
 }
 
 static void draw_account_form(flux_app_t *app)
@@ -415,14 +443,10 @@ static void draw_account_form(flux_app_t *app)
     } else {
         s_header(app, flux_i18n(app->settings.lang, STR_ACCOUNT_NEW), true);
     }
-    ui_rect_t fields[4];
+    ui_rect_t fields[4],save;
     const bool portrait=ui->height>ui->width;
-    const int height=portrait?88:76;
-    const int heights[]={height,height,height,height};
-    const int gap=portrait?UI_SPACE_24:UI_SPACE_4;
-    s_layout(ui,ui_rect(UI_MARGIN,UI_HEADER_H+UI_SPACE_8,ui->width-2*UI_MARGIN,
-                         4*height+3*gap),
-             4,1,heights,gap,fields);
+    const int heights[]={0,0,0,0};
+    if(!form_layout(ui,heights,4,portrait?UI_SPACE_16:UI_SPACE_4,fields,&save))return;
     char initial[48];
     s_money_text(app, app->account_form.initial_cents, false, initial, sizeof(initial));
     form_field(app, fields[0],
@@ -443,7 +467,7 @@ static void draw_account_form(flux_app_t *app)
     form_field(app, fields[3],
                flux_i18n(app->settings.lang, STR_OPENING_BALANCE), initial, false,
                FLUX_FIELD_ACCOUNT_INITIAL);
-    form_save(app, s_tr(app, STR_SAVE), FLUX_ACT_SAVE_ACCOUNT);
+    form_save(app,save,s_tr(app,STR_SAVE),FLUX_ACT_SAVE_ACCOUNT);
 }
 
 static void draw_entry_form(flux_app_t *app)
@@ -455,11 +479,11 @@ static void draw_entry_form(flux_app_t *app)
     } else {
         s_header(app, flux_i18n(app->settings.lang, STR_ENTRY_NEW), true);
     }
-    ui_rect_t fields[4];
+    ui_rect_t fields[5],save;
     const bool portrait=ui->height>ui->width;
-    const int heights[]={portrait?76:64,portrait?88:76,portrait?88:76,0};
-    s_layout(ui,ui_rect(UI_MARGIN,80,ui->width-2*UI_MARGIN,ui->height-168),
-             4,1,heights,portrait?UI_SPACE_20:UI_SPACE_8,fields);
+    const int hint_h=ui_font_metrics(ui,UI_TYPE_CAPTION,UI_REGULAR).line_height*(portrait?3:2);
+    const int heights[]={UI_CONTROL_H,0,0,hint_h,hint_h};
+    if(!form_layout(ui,heights,editing?5:4,portrait?UI_SPACE_12:UI_SPACE_4,fields,&save))return;
     if (editing) {
         const ui_rect_t type = fields[0];
         ui_field(ui, type, flux_i18n(app->settings.lang, STR_FLOW),
@@ -484,20 +508,11 @@ static void draw_entry_form(flux_app_t *app)
                       flux_i18n(app->settings.lang, STR_NO_AMOUNT));
     }
     const ui_rect_t amount_rect = fields[2];
-    form_field(app, amount_rect, flux_i18n(app->settings.lang, STR_ENTRY_AMOUNT_OPT),
-               amount, !app->entry_form.has_amount, FLUX_FIELD_ENTRY_AMOUNT);
-    if (app->entry_form.has_amount) {
-        clear_button(app, amount_rect);
-    }
-    ui_rect_t hint=fields[3];
-    if(editing){
-        const int locked_h=portrait?60:30;
-        ui_text_wrap(ui,ui_rect(hint.x,hint.y,hint.w,locked_h),
-                     s_tr(app,STR_TYPE_LOCKED),UI_FONT_12,UI_BOLD,false);
-        hint.y+=locked_h;hint.h-=locked_h;
-    }
-    ui_text_wrap(ui,hint,s_tr(app,STR_ENTRY_AMOUNT_HINT),UI_FONT_12,UI_REGULAR,false);
-    form_save(app, flux_i18n(app->settings.lang, STR_SAVE), FLUX_ACT_SAVE_ENTRY);
+    amount_field(app,amount_rect,s_tr(app,STR_ENTRY_AMOUNT_OPT),amount,
+                 !app->entry_form.has_amount,FLUX_FIELD_ENTRY_AMOUNT,app->entry_form.has_amount);
+    if(editing)ui_text_wrap(ui,fields[3],s_tr(app,STR_TYPE_LOCKED),UI_TYPE_CAPTION,UI_BOLD,false);
+    ui_text_wrap(ui,fields[editing?4:3],s_tr(app,STR_ENTRY_AMOUNT_HINT),UI_TYPE_CAPTION,UI_REGULAR,false);
+    form_save(app,save,s_tr(app,STR_SAVE),FLUX_ACT_SAVE_ENTRY);
 }
 
 static int rule_day(const flux_rule_form_t *form)
@@ -615,33 +630,9 @@ static void draw_new_txn(flux_app_t *app)
         amount[0] = '\0';
     }
     const ui_rect_t amount_rect = editorial ? slots[4] : ui_rect(396, 248, ui->width - 396 - UI_MARGIN, 60);
-    if (editorial) {
-        const bool entered = amount[0] != 0;
-        if (!entered) s_money_text(app, 0, false, amount, sizeof(amount));
-        const int reserve = entered ? 54 : 0;
-        ui_font_t font = UI_FONT_40;
-        while (font > UI_FONT_12 &&
-               ui_text_width(ui, amount, font, UI_BOLD) > amount_rect.w - reserve)
-            font = (ui_font_t)(font - 1);
-        ui_text(ui, amount_rect.x, amount_rect.y + 28,
-                s_tr(app, STR_AMOUNT), UI_FONT_16, UI_REGULAR);
-        ui_text(ui, amount_rect.x, amount_rect.y + 78, amount, font, UI_BOLD);
-        if (amount_rect.h >= 136)
-            ui_text_fit(ui, amount_rect.x, amount_rect.y + 110, amount_rect.w - reserve,
-                        s_tr(app, STR_TAP_TO_TYPE), UI_FONT_12, UI_REGULAR);
-        ui_line(ui, amount_rect.x, amount_rect.y + amount_rect.h - 2,
-                amount_rect.x + amount_rect.w - 1, amount_rect.y + amount_rect.h - 2,
-                app->error_field == FLUX_FIELD_TXN_AMOUNT ? 4 : 1);
-        s_hit(app, ui_rect(amount_rect.x, amount_rect.y, amount_rect.w - reserve,
-                           amount_rect.h), FLUX_ACT_FIELD, FLUX_FIELD_TXN_AMOUNT);
-    } else {
-        form_field(app, amount_rect, s_tr(app, STR_AMOUNT),
-                   amount[0] != 0 ? amount : s_tr(app, STR_TAP_TO_TYPE),
-                   amount[0] == 0, FLUX_FIELD_TXN_AMOUNT);
-    }
-    if (app->txn_form.amount_text[0] != '\0') {
-        clear_button(app, amount_rect);
-    }
+    amount_field(app,amount_rect,s_tr(app,STR_AMOUNT),
+                 amount[0]?amount:s_tr(app,STR_TAP_TO_TYPE),!amount[0],
+                 FLUX_FIELD_TXN_AMOUNT,amount[0]!=0);
     const flux_account_t *account = flux_book_account_const(&app->book,
                                                             app->txn_form.account_id);
     const ui_rect_t account_rect = editorial ? slots[5] : ui_rect(UI_MARGIN, 316, 496, 56);
@@ -660,7 +651,7 @@ static void draw_new_txn(flux_app_t *app)
     if (editorial) {
         ui_button(ui, slots[7], s_tr(app, STR_SAVE_TXN), UI_BTN_PRIMARY);
         s_hit(app, slots[7], FLUX_ACT_SAVE_TXN, 0U);
-    } else form_save(app, s_tr(app, STR_SAVE_TXN), FLUX_ACT_SAVE_TXN);
+    } else form_save(app,ui_rect(UI_MARGIN,ui->height-80,ui->width-2*UI_MARGIN,UI_CONTROL_H),s_tr(app,STR_SAVE_TXN),FLUX_ACT_SAVE_TXN);
     if (app->book.account_count == 0U) {
         ui_text_centered(ui, ui_rect(0, ui->height - 26, ui->width, 22),
                          flux_i18n(app->settings.lang, STR_NEED_ACCOUNT), UI_FONT_12,
@@ -992,13 +983,10 @@ static void draw_settle(flux_app_t *app)
         amount[0] = '\0';
     }
     const ui_rect_t amount_rect = fields[1];
-    form_field(app, amount_rect, flux_i18n(app->settings.lang, STR_AMOUNT),
-               amount[0] != '\0' ? amount :
-               flux_i18n(app->settings.lang, STR_TAP_TO_TYPE),
-               amount[0] == '\0', FLUX_FIELD_SETTLE_AMOUNT);
-    if (app->settle_form.amount_text[0] != '\0') {
-        clear_button(app, amount_rect);
-    }
+    amount_field(app,amount_rect,s_tr(app,STR_AMOUNT),
+                 amount[0]?amount:s_tr(app,STR_TAP_TO_TYPE),!amount[0],
+                 FLUX_FIELD_SETTLE_AMOUNT,amount[0]!=0);
+
     const flux_account_t *account = flux_book_account_const(&app->book,
                                                             app->settle_form.account_id);
     const ui_rect_t account_rect = fields[2];
