@@ -102,8 +102,82 @@ static void test_header_geometry(void)
     }
 }
 
+/* Foundation contract: geometry and typography use identical units for
+ * measurement and drawing, regardless of the canvas orientation. */
+static void test_graphic_foundation(void)
+{
+    static uint8_t pixels[800*480/8];
+    const int modes[][3]={{800,480,1},{400,240,2},{480,800,1},{240,400,2}};
+    u8g2_t g;
+    for(unsigned i=0;i<sizeof(modes)/sizeof(modes[0]);++i){
+        const int w=modes[i][0],h=modes[i][1],scale=modes[i][2];
+        flux_canvas_setup(&g,pixels,w,h);
+        ui_t ui;
+        ui_init(&ui,&g,w*scale,h*scale,FLUX_LANG_PT,FLUX_CURRENCY_REAL);
+        ui_set_scale(&ui,scale);
+        for(int x=-3;x<17;++x){
+            for(int width=1;width<13;++width){
+                const ui_rect_t a=ui_raster_rect(&ui,ui_rect(x,13,width,17));
+                const ui_rect_t b=ui_raster_rect(&ui,ui_rect(x+width,13,11,17));
+                const ui_rect_t c=ui_raster_rect(&ui,ui_rect(x,13,width+11,17));
+                assert(a.x+a.w==b.x);
+                assert(a.w+b.w==c.w);
+                assert(a.h==b.h && a.y==b.y);
+            }
+        }
+        for(int f=0;f<UI_FONT_COUNT;++f){
+            for(int weight=UI_REGULAR;weight<=UI_BOLD;++weight){
+                const ui_font_t font=(ui_font_t)f;
+                const ui_weight_t wt=(ui_weight_t)weight;
+                const ui_font_metrics_t m=ui_font_metrics(&ui,font,wt);
+                assert(m.ascent>0 && m.descent>=0 && m.cap_height>0);
+                assert(m.height==m.ascent+m.descent && m.line_height==m.height+UI_LINE_GAP);
+                assert(m.height==ui_font_height(&ui,font,wt));
+                assert(m.ascent==ui_font_ascent(&ui,font,wt));
+                const ui_rect_t slot=ui_rect(20,20,200,100);
+                const int baseline=ui_baseline(&ui,slot,font,wt,UI_ALIGN_FONT_BOX);
+                const int cap=ui_baseline(&ui,slot,font,wt,UI_ALIGN_CAP_AXIS);
+                assert(baseline>=slot.y && baseline<=slot.y+slot.h);
+                assert(cap>=slot.y && cap<=slot.y+slot.h);
+                assert(2*baseline-2*m.ascent+m.height>=2*slot.y+slot.h-1);
+                assert(2*baseline-2*m.ascent+m.height<=2*slot.y+slot.h);
+                assert(2*cap-m.cap_height>=2*slot.y+slot.h-1);
+                assert(2*cap-m.cap_height<=2*slot.y+slot.h);
+                assert(ui_text_width(&ui,"Ação 1.234,56",font,wt)>0);
+                ui_clear(&ui);
+                ui_text_centered(&ui,slot,"Ação",font,wt);
+                int lo,hi;
+                ink_y_bounds(pixels,w,scale,slot,&lo,&hi);
+            }
+        }
+        /* A rule is precisely two logical pixels, not an accidental
+         * extra raster row. Adjacent odd-width fills leave no seam. */
+        ui_clear(&ui);
+        ui_divider(&ui,24,80,160);
+        int lo,hi;
+        ink_y_bounds(pixels,w,scale,ui_rect(24,70,160,30),&lo,&hi);
+        assert(lo==80/scale && hi-lo+1==UI_RULE/scale);
+        ui_clear(&ui);
+        ui_fill(&ui,ui_rect(21,20,17,20));
+        ui_fill(&ui,ui_rect(38,20,19,20));
+        const ui_rect_t joined=ui_raster_rect(&ui,ui_rect(21,20,36,20));
+        const int stride=flux_canvas_stride(w);
+        for(int y=joined.y;y<joined.y+joined.h;++y)
+            for(int x=joined.x;x<joined.x+joined.w;++x)
+                assert(pixels[y*stride+x/8] & (1U<<(x%8)));
+        /* Degenerate geometry is a no-op, not an unsigned underflow. */
+        ui_clear(&ui);
+        ui_fill(&ui,ui_rect(20,20,0,20));
+        ui_frame(&ui,ui_rect(20,20,-2,20),UI_RULE);
+        ui_frame_round(&ui,ui_rect(20,20,20,0),UI_RADIUS,UI_RULE);
+        ui_line(&ui,20,20,60,60,0);
+        for(int j=0;j<stride*h;++j)assert(pixels[j]==0);
+    }
+}
+
 int main(void)
 {
+    test_graphic_foundation();
     test_header_geometry();
     flux_app_t app;
     u8g2_t canvas;
