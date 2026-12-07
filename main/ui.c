@@ -581,7 +581,7 @@ void ui_icon_button(ui_t *ui, ui_rect_t rect, ui_icon_t icon, bool filled)
                            glyph,glyph),filled);
 }
 
-void ui_header(ui_t *ui, const char *title, bool back)
+void ui_header(ui_t *ui, const char *title, bool back, bool action)
 {
     if (back) {
         ui_icon(ui, UI_ICON_BACK, ui_rect(24, 16, 30, 30), false);
@@ -590,11 +590,12 @@ void ui_header(ui_t *ui, const char *title, bool back)
     const int height = ui_font_height(ui, UI_FONT_24, UI_BOLD);
     (void)ascent; (void)height;
     const int x = back ? 64 : UI_MARGIN;
+    const int available=ui->width-x-(action?72:UI_MARGIN);
     ui_font_t font=UI_FONT_24;
-    while (font>UI_FONT_12 && ui_text_width(ui,title,font,UI_BOLD)>ui->width-x-72)
+    while (font>UI_FONT_12 && ui_text_width(ui,title,font,UI_BOLD)>available)
         font=(ui_font_t)(font-1);
-    ui_text_fit(ui,x,baseline_for(ui,ui_rect(x,0,ui->width-x-72,UI_HEADER_H-8),
-                                  font,UI_BOLD),ui->width-x-72,title,font,UI_BOLD);
+    ui_text_fit(ui,x,baseline_for(ui,ui_rect(x,0,available,UI_HEADER_H-8),
+                                  font,UI_BOLD),available,title,font,UI_BOLD);
     ui_divider(ui, UI_MARGIN, UI_HEADER_H - 4, ui->width - UI_MARGIN * 2);
 }
 
