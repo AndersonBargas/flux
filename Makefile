@@ -8,7 +8,7 @@ APP_SRCS := main/app.c main/book.c main/canvas.c main/dates.c main/i18n.c main/m
 U8G2_SRCS := $(wildcard main/vendor/u8g2/*.c)
 FONT_SRCS := $(wildcard main/fonts/*.c)
 
-.PHONY: all test ui-test compact-test device-test preview loader-check elf-check clean
+.PHONY: all test ui-test compact-test device-test preview tokens-check loader-check elf-check clean
 
 all: test ui-test compact-test device-test preview
 
@@ -23,7 +23,10 @@ ui-test: | $(BUILD)
 	$(CC) $(CFLAGS) tests/ui_flow_test.c $(APP_SRCS) $(U8G2_SRCS) $(FONT_SRCS) -o $(BUILD)/ui-flow-test
 	$(BUILD)/ui-flow-test
 
-compact-test: | $(BUILD)
+tokens-check:
+	python3 scripts/gen_ui_tokens.py --check
+
+compact-test: tokens-check | $(BUILD)
 	$(CC) $(CFLAGS) tests/compact_test.c $(APP_SRCS) $(U8G2_SRCS) $(FONT_SRCS) -o $(BUILD)/compact-test
 	$(BUILD)/compact-test
 
