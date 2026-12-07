@@ -1566,9 +1566,16 @@ static void app_activate(flux_app_t *app, flux_action_t action, uint16_t id)
     case FLUX_ACT_KP_DIGIT:
         app_keypad_insert(app, (char)id);
         break;
-    case FLUX_ACT_KP_DECIMAL:
-        /* Separator is automatic in cents-first entry. */
+    case FLUX_ACT_KP_DECIMAL: {
+        /* Reuse the former separator action for an atomic double-zero key. */
+        int64_t cents = 0;
+        (void)flux_money_parse(app->edit_text,
+                              flux_money_decimal_separator(app->settings.lang), &cents);
+        if (cents <= FLUX_MONEY_CENTS_MAX / 100 &&
+            cents >= -FLUX_MONEY_CENTS_MAX / 100)
+            app_keypad_set_cents(app, cents * 100, app->edit_text[0] == '-');
         break;
+    }
     case FLUX_ACT_KP_BACKSPACE:
         app_keypad_backspace(app);
         break;
