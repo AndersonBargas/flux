@@ -101,13 +101,12 @@ static void type_string(const char *text)
 
 static void type_amount(const char *text)
 {
+    /* Whole-unit fixtures now use the cents-first keypad. */
     for (size_t i = 0U; text[i] != '\0'; i++) {
-        if (text[i] == '.' || text[i] == ',') {
-            tap(FLUX_ACT_KP_DECIMAL, 0U);
-        } else {
-            tap(FLUX_ACT_KP_DIGIT, (uint16_t)(unsigned char)text[i]);
-        }
+        assert(text[i] >= '0' && text[i] <= '9');
+        tap(FLUX_ACT_KP_DIGIT, (uint16_t)(unsigned char)text[i]);
     }
+    tap(FLUX_ACT_KP_DECIMAL, 0U); /* 00 */
     tap(FLUX_ACT_KP_DONE, 0U);
 }
 
@@ -146,6 +145,18 @@ int main(void)
     tap(FLUX_ACT_FIELD, FLUX_FIELD_ACCOUNT_OWNER);
     type_string("Dono");
     tap(FLUX_ACT_FIELD, FLUX_FIELD_ACCOUNT_INITIAL);
+    tap(FLUX_ACT_KP_CLEAR, 0U);
+    tap(FLUX_ACT_KP_DIGIT, '1');
+    assert(strcmp(app.edit_text, "0.01") == 0);
+    tap(FLUX_ACT_KP_DIGIT, '2');
+    assert(strcmp(app.edit_text, "0.12") == 0);
+    tap(FLUX_ACT_KP_DIGIT, '3');
+    assert(strcmp(app.edit_text, "1.23") == 0);
+    tap(FLUX_ACT_KP_BACKSPACE, 0U);
+    assert(strcmp(app.edit_text, "0.12") == 0);
+    tap(FLUX_ACT_KP_SIGN, 0U);
+    assert(strcmp(app.edit_text, "-0.12") == 0);
+    tap(FLUX_ACT_KP_SIGN, 0U);
     tap(FLUX_ACT_KP_CLEAR, 0U);
     type_amount("200");
     tap(FLUX_ACT_SAVE_ACCOUNT, 0U);
