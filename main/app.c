@@ -1267,10 +1267,10 @@ static void app_change_page(flux_app_t *app, int delta)
         count = app->book.entry_count;
     } else if (app->screen == FLUX_SCREEN_RULES_OUT) {
         count = flux_app_rule_count_for_flow(app, FLUX_FLOW_OUT);
-        per_page = ui_page_capacity(app->height, 82, app->height>app->width?128:80);
+        per_page = ui_page_capacity(app->height, 82, app->height>app->width?152:80);
     } else if (app->screen == FLUX_SCREEN_RULES_IN) {
         count = flux_app_rule_count_for_flow(app, FLUX_FLOW_IN);
-        per_page = ui_page_capacity(app->height, 82, app->height>app->width?128:80);
+        per_page = ui_page_capacity(app->height, 82, app->height>app->width?152:80);
     } else {
         return;
     }
