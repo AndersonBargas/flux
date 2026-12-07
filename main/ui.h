@@ -101,6 +101,9 @@ void ui_text_fit(ui_t *ui, int x, int baseline, int max_width, const char *text,
                  ui_font_t font, ui_weight_t weight);
 void ui_text_fit_centered(ui_t *ui, ui_rect_t rect, const char *text, ui_font_t font,
                           ui_weight_t weight);
+/* Word-wrap within a bounded rectangle; never split a UTF-8 sequence. */
+void ui_text_wrap(ui_t *ui, ui_rect_t rect, const char *text, ui_font_t font,
+                  ui_weight_t weight, bool centered);
 
 void ui_fill(ui_t *ui, ui_rect_t rect);
 void ui_fill_white(ui_t *ui, ui_rect_t rect);
