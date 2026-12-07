@@ -17,6 +17,36 @@ ui_font_t ui_fit_font(ui_t *ui,ui_rect_t rect,const char *text,
     return font;
 }
 
+/* Try complete single-line or two-line labels at each face. Never split a
+ * word or UTF-8 character; the fallback is explicitly marked incomplete. */
+ui_control_text_t ui_measure_control_text(ui_t *ui,ui_rect_t area,const char *text,
+                                         ui_font_t preferred,ui_weight_t weight)
+{
+    if(!text)text="";
+    ui_control_text_t result={UI_TYPE_CAPTION,0,0,0,false};
+    for(int f=preferred;f>=UI_TYPE_CAPTION;--f){
+        const ui_font_t font=(ui_font_t)f;
+        const int h=ui_font_height(ui,font,weight),w=ui_text_width(ui,text,font,weight);
+        if(h>area.h)continue;
+        result=(ui_control_text_t){font,minimum(w,area.w),h,0,w<=area.w};
+        if(result.complete)return result;
+        if(2*h+UI_LINE_GAP>area.h)continue;
+        const int len=(int)flux_str_len(text);
+        char line[192];int best=0,best_width=0,best_balance=100000;
+        for(int i=1;i<len&&i<(int)sizeof(line);++i){
+            if(text[i]!=' '||text[i+1]==0)continue;
+            for(int j=0;j<i;++j)line[j]=text[j];line[i]=0;
+            const int left=ui_text_width(ui,line,font,weight);
+            const int right=ui_text_width(ui,text+i+1,font,weight);
+            if(left>area.w||right>area.w)continue;
+            const int balance=left>right?left-right:right-left;
+            if(balance<best_balance){best=i;best_balance=balance;best_width=left>right?left:right;}
+        }
+        if(best)return (ui_control_text_t){font,best_width,2*h+UI_LINE_GAP,best,true};
+    }
+    return result;
+}
+
 bool ui_layout_button(ui_t *ui,ui_rect_t rect,const char *label,
                       ui_font_t font,ui_weight_t weight,bool icon,
                       ui_button_geometry_t *out)
@@ -27,9 +57,9 @@ bool ui_layout_button(ui_t *ui,ui_rect_t rect,const char *label,
     const int glyph=side-2*(side/5);
     const int py=minimum(UI_SPACE_2,pad);
     const ui_rect_t available=ui_rect(0,0,rect.w-2*pad,rect.h-2*py);
-    const ui_font_t fitted=ui_fit_font(ui,available,label,font,weight);
-    const int text_w=minimum(available.w,ui_text_width(ui,label,fitted,weight));
-    const int text_h=minimum(available.h,ui_font_height(ui,fitted,weight));
+    const ui_control_text_t measured=ui_measure_control_text(ui,available,label,font,weight);
+    const int text_w=measured.width;
+    const int text_h=measured.height;
     const ui_layout_node_t nodes[]={
         {.parent=-1,.pad_x=icon?0:pad,.pad_y=icon?0:py,
          .center_x=true,.center_y=true},
@@ -256,8 +286,10 @@ bool ui_layout_editor(ui_t *ui,ui_rect_t area,bool action,ui_editor_geometry_t *
 bool ui_layout_confirmation(ui_t *ui,ui_rect_t card,const char *title,ui_dialog_geometry_t *out)
 {
     *out=(ui_dialog_geometry_t){0};
-    const ui_font_t font=ui_fit_font(ui,ui_rect(0,0,card.w-2*UI_MARGIN,72),title,UI_TYPE_TITLE,UI_BOLD);
-    const int title_h=ui_font_height(ui,font,UI_BOLD);
+    const ui_control_text_t measured=ui_measure_control_text(ui,ui_rect(0,0,card.w-2*UI_MARGIN,72),
+                                                            title,UI_TYPE_TITLE,UI_BOLD);
+    const ui_font_t font=measured.font;
+    const int title_h=measured.height;
     const ui_layout_node_t nodes[]={
         {.parent=-1,.vertical=true,.pad_x=UI_MARGIN,.pad_y=UI_SPACE_16,.gap=UI_GAP},
         {.parent=0,.height=title_h},
