@@ -160,6 +160,17 @@ int ui_text_baseline(ui_t *ui, ui_rect_t rect, ui_font_t font, ui_weight_t weigh
     return baseline_for(ui, rect, font, weight);
 }
 
+/* Align the cap-height axis rather than the full ascent/descent envelope.
+ * This keeps uppercase/lowercase headlines and icons on the same optical
+ * center, allowing descenders to extend naturally below that axis. */
+int ui_text_cap_baseline(ui_t *ui,ui_rect_t rect,ui_font_t font,ui_weight_t weight)
+{
+    ui_set_font(ui,font,weight);
+    const int scale=ui->scale>1?ui->scale:1;
+    const int cap=ui->g->font_info.ascent_A*scale;
+    return rect.y+(rect.h+cap)/2;
+}
+
 void ui_text(ui_t *ui, int x, int baseline, const char *text, ui_font_t font,
              ui_weight_t weight)
 {
@@ -603,7 +614,7 @@ void ui_header(ui_t *ui, const char *title, bool back, bool action)
            ui_font_height(ui,font,UI_BOLD)>title_box.h))
         font=(ui_font_t)(font-1);
     /* Text and glyph use the same center of the Clay content row. */
-    ui_text_fit(ui,title_box.x,baseline_for(ui,title_box,font,UI_BOLD),
+    ui_text_fit(ui,title_box.x,ui_text_cap_baseline(ui,title_box,font,UI_BOLD),
                 title_box.w,title,font,UI_BOLD);
     if(back){
         const ui_rect_t r=ui->header_back;
