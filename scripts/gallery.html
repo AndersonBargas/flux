@@ -36,11 +36,12 @@ dialog{border:1px solid var(--line);border-radius:8px;max-width:95vw;max-height:
 <label>Modo<select id="mode"><option value="">Quatro modos</option><option value="landscape-s1">Horizontal · S1</option><option value="landscape-s2">Horizontal · S2</option><option value="portrait-s1">Vertical · S1</option><option value="portrait-s2">Vertical · S2</option></select></label>
 <label>Pesquisar<input id="search" type="search" placeholder="Campo, editor, header…"></label>
 <label>Revisão<select id="reviewFilter"><option value="">Todas</option><option value="pending">Pendentes</option><option value="approved">Aprovadas</option><option value="changes">Ajustar</option></select></label>
+<label>Visualização<select id="crop"><option value="crop">Recorte do componente</option><option value="full">Tela inteira</option></select></label>
 <label class="toggle"><input type="checkbox" id="boxes"> Exibir geometria Clay</label>
 <label class="toggle"><input type="checkbox" id="touch"> Apenas alvos abaixo da meta</label>
-<button id="export">Exportar avaliações</button><button id="reset">Limpar filtros</button>
+<button id="export">Exportar avaliações</button><button id="import">Importar avaliações</button><input type="file" id="reviewFile" accept="application/json,.json" hidden><button id="reset">Limpar filtros</button>
 </section>
-<div class="notice"><strong>O que foi validado:</strong> presença de pixels, dimensões, cobertura da matriz e ausência de falhas de layout. A meta de toque é 80 px lógicos (40 px no Scale 2); valores menores são sinalizados, não ocultados. As notas de aparência, usabilidade, legibilidade e intuitividade são avaliações humanas, não geradas automaticamente. Os retângulos registrados incluem áreas externas e folhas internas, portanto podem se conter.</div>
+<div class="notice"><strong>O que foi validado:</strong> presença de pixels, dimensões, cobertura da matriz e ausência de falhas de layout. A meta de toque é 80 px lógicos (40 px no Scale 2); valores menores são sinalizados, não ocultados. As notas de aparência, usabilidade, legibilidade e intuitividade são avaliações humanas, não geradas automaticamente. Os retângulos registrados incluem áreas externas e folhas internas, portanto podem se conter. Os alvos são ocorrências nas capturas, não controles únicos. Os recortes mantêm os pixels originais; selecione Tela inteira para ver o contexto. As imagens são estáticas, não uma simulação do toque.</div>
 <div id="count" class="count" role="status"></div><div id="stories"></div>
 </main>
 <dialog id="zoom"><header><b id="zoomTitle"></b><button id="close">Fechar</button></header><div id="zoomImage"></div><p>Ampliação em pixels inteiros (2×), sem interpolação. Pressione Esc para fechar.</p></dialog>
@@ -60,10 +61,12 @@ function change(f,patch){reviews[key(f)]={...review(f),...patch};save();updateCo
 function updateCount(){const shown=filtered();const approved=data.frames.filter(f=>review(f).status==="approved").length;$("count").textContent=shown.length+" capturas exibidas · "+approved+"/"+data.frames.length+" aprovadas manualmente"+(persistent?"":" · armazenamento local indisponível, exporte antes de fechar")}
 function filtered(){const q=$("search").value.toLowerCase().trim();return data.frames.filter(f=>(!$("family").value||f.family===$("family").value)&&(!$("lang").value||f.language===$("lang").value)&&(!$("mode").value||f.mode===$("mode").value)&&(!q||[f.id,f.title,f.family].join(" ").toLowerCase().includes(q))&&(!$("touch").checked||f.smallTargets)&&(!$("reviewFilter").value||review(f).status===$("reviewFilter").value))}
 function view(f,zoom=false){
- const host=el("div","device");const v=el("div","viewport");v.style.width=(zoom?f.width*2:f.width)+"px";if(zoom)v.style.maxWidth="none";
- const img=el("img");img.src=f.image;img.alt=f.title+" — "+modeNames[f.mode];img.width=f.width;img.height=f.height;img.loading=zoom?"eager":"lazy";img.decoding="async";if(!zoom){img.tabIndex=0;img.setAttribute("role","button");img.onclick=()=>openZoom(f);img.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openZoom(f)}}}
+ const cropped=$("crop").value==="crop"&&f.crop;
+ const [cx,cy,cw,ch]=cropped?f.crop:[0,0,f.width,f.height];
+ const host=el("div","device");const v=el("div","viewport");v.style.width=(zoom?cw*2:cw)+"px";if(zoom)v.style.maxWidth="none";
+ const img=el("img");img.src=cropped?f.cropImage:f.image;img.alt=f.title+" — "+modeNames[f.mode];img.width=cw;img.height=ch;img.loading=zoom?"eager":"lazy";img.decoding="async";if(!zoom){img.tabIndex=0;img.setAttribute("role","button");img.onclick=()=>openZoom(f);img.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openZoom(f)}}}
  v.append(img);
- const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 "+f.width*f.scale+" "+f.height*f.scale);svg.setAttribute("aria-hidden","true");
+ const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox",[cx*f.scale,cy*f.scale,cw*f.scale,ch*f.scale].join(" "));svg.setAttribute("aria-hidden","true");
  for(const b of f.boxes){const r=document.createElementNS(ns,"rect");for(const a of ["x","y","w","h"])r.setAttribute(a==="w"?"width":a==="h"?"height":a,b[a]);r.setAttribute("fill",b.target?"#c67a1714":"none");r.setAttribute("stroke",b.target?"#c67a17":"#287c8a");r.setAttribute("stroke-width",1);r.setAttribute("stroke-dasharray",b.target?"5 3":"2 2");svg.append(r)}
  v.append(svg);host.append(v);return host
 }
@@ -72,7 +75,8 @@ function frame(f){
  const c=el("article","frame"),h=el("div","frame-head");h.append(el("b",null,modeNames[f.mode]+" · "+f.language.toUpperCase()),el("span",null,f.width+"×"+f.height));c.append(h,view(f));
  const m=el("div","meta");m.append(el("span","ok","Clay: "+f.clayLayouts+" layouts · 0 falhas"),el("span",null,f.inkPercent+"% tinta"),el("span",null,f.boxes.length+" regiões"));
  if(f.minTarget)m.append(el("span",f.smallTargets?"warn":"ok","Menor alvo: "+Math.floor(f.minTarget/f.scale)+" px físicos"));
- if(f.smallTargets)m.append(el("span","warn",f.smallTargets+" abaixo da meta"));c.append(m);
+ if(f.smallTargets)m.append(el("span","warn",f.smallTargets+" abaixo da meta"));
+ if(f.incompleteControls)m.append(el("span","warn",f.incompleteControls+" rótulo(s) incompleto(s)"));c.append(m);
  const d=el("details","review");d.append(el("summary",null,"Avaliação manual · "+(review(f).status==="approved"?"aprovada":review(f).status==="changes"?"ajustar":"pendente")));
  const ratings=el("div","ratings");for(const name of criteria){const l=el("label",null,name),s=el("select");s.append(new Option("Sem nota",""));for(let i=0;i<=10;i++)s.append(new Option(i+"/10",String(i)));s.value=review(f).scores[name]??"";s.onchange=()=>change(f,{scores:{...review(f).scores,[name]:s.value}});l.append(s);ratings.append(l)}d.append(ratings);
  const notes=el("textarea");notes.placeholder="Observações e correções necessárias";notes.setAttribute("aria-label","Observações");notes.value=review(f).notes;notes.oninput=()=>change(f,{notes:notes.value});d.append(notes);
@@ -86,11 +90,27 @@ function render(){
  $("stories").replaceChildren(frag);updateCount();
 }
 for(const family of Object.keys(data.summary.familiesBreakdown))$("family").append(new Option(family,family));
-for(const [n,label] of [[data.summary.stories,"cenários"],[data.summary.frames,"capturas nativas"],[data.summary.families,"famílias"],[data.summary.fallbacks,"falhas Clay"],[data.summary.smallTargets+" / "+data.summary.targets,"alvos abaixo da meta"]]){const s=el("div","stat");s.append(el("b",null,String(n)),el("small",null,label));$("stats").append(s)}
-for(const id of ["family","lang","mode","reviewFilter","touch"])$(id).onchange=render;$("search").oninput=render;$("boxes").onchange=()=>document.body.classList.toggle("show-boxes",$("boxes").checked);
+for(const [n,label] of [[data.summary.stories,"cenários"],[data.summary.frames,"capturas nativas"],[data.summary.families,"famílias"],[data.summary.fallbacks,"falhas Clay"],[data.summary.smallTargets+" / "+data.summary.targets,"alvos abaixo da meta"],[data.summary.incompleteControls??0,"rótulos de ação incompletos"]]){const s=el("div","stat");s.append(el("b",null,String(n)),el("small",null,label));$("stats").append(s)}
+for(const id of ["family","lang","mode","reviewFilter","touch","crop"])$(id).onchange=render;$("search").oninput=render;$("boxes").onchange=()=>document.body.classList.toggle("show-boxes",$("boxes").checked);
 $("close").onclick=()=>$("zoom").close();
-$("reset").onclick=()=>{for(const id of ["family","mode","search","reviewFilter"])$(id).value="";$("lang").value="pt";$("touch").checked=false;$("boxes").checked=false;render()};
+$("reset").onclick=()=>{for(const id of ["family","mode","search","reviewFilter"])$(id).value="";$("lang").value="pt";$("crop").value="crop";$("touch").checked=false;$("boxes").checked=false;render()};
 $("export").onclick=()=>{const out=data.frames.map(f=>({id:f.id,language:f.language,mode:f.mode,sha256:f.sha256,...review(f)}));const url=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:"application/json"}));const a=el("a");a.href=url;a.download="flux-gallery-review.json";a.click();URL.revokeObjectURL(url)};
+$("import").onclick=()=>$("reviewFile").click();
+$("reviewFile").onchange=async()=>{
+ const file=$("reviewFile").files[0];if(!file)return;
+ try{
+  const incoming=JSON.parse(await file.text());if(!Array.isArray(incoming))throw Error("Formato inválido");
+  const valid=new Set(data.frames.map(key));let accepted=0,skipped=0;
+  for(const item of incoming){
+   const id=[item.id,item.language,item.mode,item.sha256].join(":");
+   if(!valid.has(id)){skipped++;continue}
+   const scores={};for(const name of criteria){const v=item.scores?.[name];if(v!==undefined&&v!==""&&Number.isInteger(Number(v))&&Number(v)>=0&&Number(v)<=10)scores[name]=String(v)}
+   reviews[id]={scores,notes:typeof item.notes==="string"?item.notes:"",status:["pending","approved","changes"].includes(item.status)?item.status:"pending"};accepted++;
+  }
+  save();render();$("count").textContent+=" · "+accepted+" avaliações importadas, "+skipped+" de outros bitmaps ignoradas";
+ }catch(e){$("count").textContent="Não foi possível importar: "+e.message}
+ $("reviewFile").value="";
+};
 render();
 </script>
 </body></html>
