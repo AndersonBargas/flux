@@ -105,8 +105,9 @@ bool flux_clay_home(flux_app_t *app);
 static void draw_home(flux_app_t *app)
 {
     if (!flux_clay_home(app)) {
+        ++app->ui.clay_fallbacks;
         draw_home_legacy(app);
-    }
+    } else ++app->ui.clay_layouts;
 }
 
 static void registration_card(flux_app_t *app, ui_rect_t rect, ui_icon_t icon,
@@ -595,6 +596,7 @@ static void draw_new_txn(flux_app_t *app)
     s_header(app, flux_i18n(app->settings.lang, STR_NEW_ENTRY), true);
     ui_rect_t slots[8];
     const bool editorial = flux_clay_txn_layout(app, slots);
+    if(editorial) ++ui->clay_layouts; else ++ui->clay_fallbacks;
     const ui_rect_t flow = editorial ? slots[0] : ui_rect(UI_MARGIN, 74, ui->width - UI_MARGIN * 2, 46);
     ui_segment(ui, flow, flux_i18n(app->settings.lang, STR_INCOME),
                flux_i18n(app->settings.lang, STR_EXPENSE),
