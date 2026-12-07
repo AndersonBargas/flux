@@ -157,9 +157,9 @@ static inline void s_empty_state(flux_app_t *app, ui_icon_t icon, const char *ti
 {
     ui_t *ui = &app->ui;
     const bool has_cta = cta && cta[0];
-    const int group_h = has_cta ? 248 : 172;
+    const int group_h = has_cta ? 284 : 208;
     const int top = UI_HEADER_H + (ui->height-UI_HEADER_H-group_h)/2;
-    const int heights[]={68,40,40,64};
+    const int heights[]={68,40,76,64};
     ui_rect_t slots[4];
     s_layout(ui,ui_rect(UI_MARGIN,top,ui->width-2*UI_MARGIN,group_h),
              has_cta?4:3,1,heights,12,slots);
@@ -170,7 +170,7 @@ static inline void s_empty_state(flux_app_t *app, ui_icon_t icon, const char *ti
     while(hint_font>UI_FONT_12 && ui_text_width(ui,hint,hint_font,UI_REGULAR)>slots[2].w)
         hint_font=(ui_font_t)(hint_font-1);
     ui_text_fit_centered(ui,slots[1],title,title_font,UI_BOLD);
-    ui_text_fit_centered(ui,slots[2],hint,hint_font,UI_REGULAR);
+    ui_text_wrap(ui,slots[2],hint,hint_font,UI_REGULAR,true);
     if (has_cta) {
         ui_rect_t button=slots[3];
         if(button.w>320){button.x+=(button.w-320)/2;button.w=320;}
