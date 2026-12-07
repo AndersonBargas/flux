@@ -104,7 +104,9 @@ static ui_rect_t scaled_rect(const ui_t *ui, ui_rect_t rect)
 static ui_font_t mapped_font(const ui_t *ui, ui_font_t font)
 {
     static const uint8_t readable[] = {0, 1, 2, 3, 4, 5};
-    static const uint8_t compact[] = {0, 0, 0, 1, 1, 3};
+    /* Preserve distinct body, heading and display tiers on 400px panels.
+     * Small metadata stays at the legible 11px face rather than shrinking. */
+    static const uint8_t compact[] = {0, 0, 1, 1, 2, 3};
     const int index = (int)font;
     return (ui_font_t)(ui->scale > 1 ? compact[index] : readable[index]);
 }
