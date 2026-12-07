@@ -606,36 +606,20 @@ void ui_icon_button(ui_t *ui,ui_rect_t rect,ui_icon_t icon,bool filled)
     ui_icon(ui,icon,g.glyph,filled);
 }
 
-bool flux_clay_header(ui_t *ui,const char *title,bool back,bool action,
-                      ui_rect_t *back_rect,ui_rect_t *action_rect,
-                      ui_rect_t *title_rect,ui_rect_t *divider_rect);
-
-void ui_header(ui_t *ui, const char *title, bool back, bool action)
+void ui_header(ui_t *ui,const char *title,bool back,bool action)
 {
-    if(!flux_clay_header(ui,title,back,action,&ui->header_back,&ui->header_action,
-                         &ui->header_title,&ui->header_divider)){
-        const int x=back?UI_MARGIN+40+UI_GAP:UI_MARGIN;
-        ui->header_back=back?ui_rect(UI_MARGIN,7,40,48):ui_rect(0,0,0,0);
-        ui->header_action=action?ui_rect(ui->width-UI_MARGIN-48,7,48,48):ui_rect(0,0,0,0);
-        ui->header_title=ui_rect(x,0,ui->width-UI_MARGIN-x-(action?48+UI_GAP:0),62);
-        ui->header_divider=ui_rect(UI_MARGIN,62,ui->width-2*UI_MARGIN,2);
+    ui_header_geometry_t g;
+    if(!ui_layout_header(ui,back,action,&g)){
+        ui->header_back=ui->header_action=ui->header_title=ui->header_divider=ui_rect(0,0,0,0);
+        return;
     }
-    const ui_rect_t title_box=ui->header_title;
-    ui_font_t font=UI_FONT_24;
-    while(font>UI_FONT_12 &&
-          (ui_text_width(ui,title,font,UI_BOLD)>title_box.w ||
-           ui_font_height(ui,font,UI_BOLD)>title_box.h))
-        font=(ui_font_t)(font-1);
-    /* Text and glyph use the same center of the Clay content row. */
-    ui_text_fit(ui,title_box.x,ui_baseline(ui,title_box,font,UI_BOLD,UI_ALIGN_CAP_AXIS),
-                title_box.w,title,font,UI_BOLD);
-    if(back){
-        const ui_rect_t r=ui->header_back;
-        const int glyph=UI_HEADER_GLYPH;
-        ui_icon(ui,UI_ICON_BACK,ui_rect(r.x+(r.w-glyph)/2,r.y+(r.h-glyph)/2,
-                                       glyph,glyph),false);
-    }
-    ui_fill(ui,ui->header_divider);
+    ui->header_back=g.back;ui->header_action=g.action;
+    ui->header_title=g.title;ui->header_divider=g.rule;
+    const ui_font_t font=ui_fit_font(ui,g.title,title,UI_TYPE_TITLE,UI_BOLD);
+    ui_text_fit(ui,g.title.x,ui_baseline(ui,g.title,font,UI_BOLD,UI_ALIGN_CAP_AXIS),
+                g.title.w,title,font,UI_BOLD);
+    if(back)ui_icon(ui,UI_ICON_BACK,g.glyph,false);
+    ui_fill(ui,g.rule);
 }
 
 void ui_text_wrap(ui_t *ui, ui_rect_t rect, const char *text, ui_font_t font,
