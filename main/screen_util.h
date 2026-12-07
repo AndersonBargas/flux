@@ -118,7 +118,7 @@ static inline void s_money_text(const flux_app_t *app, int64_t cents, bool sign,
 
 static inline void s_header(flux_app_t *app, const char *title, bool back)
 {
-    ui_header(&app->ui, title, back);
+    ui_header(&app->ui, title, back, false);
     if (back) {
         s_hit(app, ui_back_rect(), FLUX_ACT_BACK, 0U);
     }
@@ -126,7 +126,8 @@ static inline void s_header(flux_app_t *app, const char *title, bool back)
 
 static inline void s_header_add(flux_app_t *app, const char *title, flux_action_t action)
 {
-    s_header(app, title, true);
+    ui_header(&app->ui,title,true,true);
+    s_hit(app,ui_back_rect(),FLUX_ACT_BACK,0U);
     const ui_rect_t rect = ui_header_action_rect(&app->ui);
     ui_icon_button(&app->ui, rect, UI_ICON_PLUS, true);
     s_hit(app, rect, action, 0U);
@@ -134,7 +135,8 @@ static inline void s_header_add(flux_app_t *app, const char *title, flux_action_
 
 static inline void s_header_delete(flux_app_t *app, const char *title)
 {
-    s_header(app, title, true);
+    ui_header(&app->ui,title,true,true);
+    s_hit(app,ui_back_rect(),FLUX_ACT_BACK,0U);
     const ui_rect_t rect = ui_header_action_rect(&app->ui);
     ui_icon_button(&app->ui, rect, UI_ICON_TRASH, false);
     s_hit(app, rect, FLUX_ACT_DELETE, 0U);
