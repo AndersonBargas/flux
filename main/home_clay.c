@@ -279,3 +279,52 @@ bool flux_clay_txn_layout(flux_app_t *app, ui_rect_t *rects)
     }
     return true;
 }
+
+/* Layout-only grid: Clay distributes tracks in the supplied viewport.
+ * Native widgets consume the returned bounds for both drawing and hit testing.
+ * A zero row height means that row grows to fill remaining space. */
+bool flux_clay_grid(ui_t *ui, ui_rect_t area, int rows, int columns,
+                    const int *heights, int gap, ui_rect_t *out)
+{
+    if (rows < 1 || columns < 1 || rows * columns > 64 ||
+        area.w <= 0 || area.h <= 0) return false;
+    layout_error = false;
+    if (!context) {
+        Clay_SetMaxElementCount(128);
+        if (Clay_MinMemorySize() > sizeof(arena_memory)) return false;
+        context = Clay_Initialize(Clay_CreateArenaWithCapacityAndMemory(
+            sizeof(arena_memory), arena_memory),
+            (Clay_Dimensions){area.w, area.h},
+            (Clay_ErrorHandler){.errorHandlerFunction=clay_error});
+        if (!context || layout_error) return false;
+    }
+    Clay_SetCurrentContext(context);
+    Clay_SetLayoutDimensions((Clay_Dimensions){area.w, area.h});
+    Clay_SetMeasureTextFunction(measure, ui);
+    Clay_BeginLayout();
+    CLAY(CLAY_ID("GridRoot"), {.layout={
+        .sizing={.width=FIX(area.w),.height=FIX(area.h)},
+        .layoutDirection=CLAY_TOP_TO_BOTTOM,.childGap=gap}}) {
+        for (int i=0; i<rows; ++i) {
+            CLAY(CLAY_IDI("GridRow",i), {.layout={
+                .sizing={.width=GROW,.height=heights && heights[i]>0?FIX(heights[i]):GROW},
+                .layoutDirection=CLAY_LEFT_TO_RIGHT,.childGap=gap}}) {
+                for (int j=0; j<columns; ++j) {
+                    CLAY(CLAY_IDI("GridCell",i*columns+j), {.layout={
+                        .sizing={.width=GROW,.height=GROW}}}) {}
+                }
+            }
+        }
+    }
+    Clay_EndLayout(0);
+    if (layout_error) return false;
+    for (int i=0; i<rows*columns; ++i) {
+        Clay_ElementData e=Clay_GetElementData(CLAY_IDI("GridCell",i));
+        if (!e.found) return false;
+        ui_rect_t r=bounds(e.boundingBox);
+        if (r.w<=0 || r.h<=0 || r.x<0 || r.y<0 ||
+            r.x+r.w>area.w || r.y+r.h>area.h) return false;
+        out[i]=ui_rect(area.x+r.x,area.y+r.y,r.w,r.h);
+    }
+    return true;
+}
