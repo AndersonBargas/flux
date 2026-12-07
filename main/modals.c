@@ -37,9 +37,12 @@ static void draw_edit_value(flux_app_t *app, ui_rect_t area)
     }
     const char *shown = text + start;
     const int width = ui_text_width(ui, shown, UI_FONT_20, UI_BOLD);
-    ui_text(ui, area.x, area.y, shown, UI_FONT_20, UI_BOLD);
+    const int baseline = ui_text_baseline(ui, area, UI_FONT_20, UI_BOLD);
+    ui_text(ui, area.x, baseline, shown, UI_FONT_20, UI_BOLD);
     const int cursor_x = area.x + width + 2;
-    ui_fill(ui, ui_rect(cursor_x, area.y - 18, 2, 22));
+    const int ascent = ui_font_ascent(ui, UI_FONT_20, UI_BOLD);
+    ui_fill(ui, ui_rect(cursor_x, baseline - ascent, 2,
+                       ui_font_height(ui, UI_FONT_20, UI_BOLD)));
 }
 
 static void draw_keyboard(flux_app_t *app)
@@ -50,9 +53,12 @@ static void draw_keyboard(flux_app_t *app)
     const ui_rect_t sheet = ui_sheet_rect(ui, sheet_h);
     s_fill_white(ui, sheet);
     ui_line(ui, 0, sheet.y, ui->width, sheet.y, 3);
-    ui_text_fit(ui, 24, sheet.y + 24, ui->width - 48, app->edit_label, UI_FONT_12,
-                UI_BOLD);
-    draw_edit_value(app, ui_rect(24, sheet.y + 56, ui->width - 48, 24));
+    const int action_w = 140;
+    ui_text_fit(ui, 24, sheet.y + 24, ui->width - action_w - 64,
+                app->edit_label, UI_FONT_12, UI_BOLD);
+    draw_edit_value(app, ui_rect(24, sheet.y + 28, ui->width - action_w - 64, 40));
+    key_button(app, ui_rect(ui->width - action_w - 24, sheet.y + 14, action_w, 48),
+               s_tr(app, STR_DONE), FLUX_ACT_KB_DONE, 0U, true, false);
     ui_divider(ui, 24, sheet.y + 72, ui->width - 48);
 
     const int key_h = 44;
@@ -95,15 +101,12 @@ static void draw_keyboard(flux_app_t *app)
                    FLUX_KEYBOARD_DIGITS, false, false);
         key_button(app, ui_rect(159, row_y[3], 70, key_h), "Á", FLUX_ACT_KB_LAYOUT,
                    FLUX_KEYBOARD_ACCENTS, false, false);
-        key_button(app, ui_rect(235, row_y[3], 230, key_h),
+        key_button(app, ui_rect(235, row_y[3], 386, key_h),
                    flux_i18n(app->settings.lang, STR_SPACE), FLUX_ACT_KB_SPACE, 0U,
                    false, false);
-        key_button(app, ui_rect(471, row_y[3], 150, key_h),
+        key_button(app, ui_rect(627, row_y[3], 150, key_h),
                    flux_i18n(app->settings.lang, STR_CANCEL), FLUX_ACT_KB_CANCEL, 0U,
                    false, false);
-        key_button(app, ui_rect(627, row_y[3], 150, key_h),
-                   flux_i18n(app->settings.lang, STR_DONE), FLUX_ACT_KB_DONE, 0U, true,
-                   false);
     } else if (app->keyboard_page == FLUX_KEYBOARD_DIGITS) {
         const char *row0 = "1234567890";
         const char *row1 = "-/@#&()*.";
@@ -112,12 +115,16 @@ static void draw_keyboard(flux_app_t *app)
             char text[2] = {row0[i], '\0'};
             key_button(app, ui_rect(10 + i * 78, row_y[0], 72, key_h), text,
                        FLUX_ACT_KB_CHAR, (uint16_t)(unsigned char)text[0], false, false);
-            char text1[2] = {row1[i], '\0'};
-            key_button(app, ui_rect(10 + i * 78, row_y[1], 72, key_h), text1,
-                       FLUX_ACT_KB_CHAR, (uint16_t)(unsigned char)text1[0], false, false);
-            char text2[2] = {row2[i], '\0'};
-            key_button(app, ui_rect(10 + i * 78, row_y[2], 72, key_h), text2,
-                       FLUX_ACT_KB_CHAR, (uint16_t)(unsigned char)text2[0], false, false);
+            if (i < (int)flux_str_len(row1)) {
+                char text1[2] = {row1[i], '\0'};
+                key_button(app, ui_rect(10 + i * 78, row_y[1], 72, key_h), text1,
+                           FLUX_ACT_KB_CHAR, (uint16_t)(unsigned char)text1[0], false, false);
+            }
+            if (i < (int)flux_str_len(row2)) {
+                char text2[2] = {row2[i], '\0'};
+                key_button(app, ui_rect(10 + i * 78, row_y[2], 72, key_h), text2,
+                           FLUX_ACT_KB_CHAR, (uint16_t)(unsigned char)text2[0], false, false);
+            }
         }
         key_button(app, ui_rect(83, row_y[3], 80, key_h), "ABC", FLUX_ACT_KB_LAYOUT,
                    FLUX_KEYBOARD_LETTERS, false, false);
@@ -130,8 +137,8 @@ static void draw_keyboard(flux_app_t *app)
                    flux_i18n(app->settings.lang, STR_CANCEL), FLUX_ACT_KB_CANCEL, 0U,
                    false, false);
         key_button(app, ui_rect(627, row_y[3], 150, key_h),
-                   flux_i18n(app->settings.lang, STR_DONE), FLUX_ACT_KB_DONE, 0U, true,
-                   false);
+                   flux_i18n(app->settings.lang, STR_BACKSPACE), FLUX_ACT_KB_BACKSPACE,
+                   0U, false, false);
     } else {
         static const uint16_t lower[] = {0xE1, 0xE0, 0xE2, 0xE3, 0xE9, 0xEA, 0xED,
                                          0xF3, 0xF4, 0xF5, 0xFA, 0xFC, 0xE7, 0xE8};
@@ -167,8 +174,8 @@ static void draw_keyboard(flux_app_t *app)
                    flux_i18n(app->settings.lang, STR_CANCEL), FLUX_ACT_KB_CANCEL, 0U,
                    false, false);
         key_button(app, ui_rect(582, row_y[3], 150, key_h),
-                   flux_i18n(app->settings.lang, STR_DONE), FLUX_ACT_KB_DONE, 0U, true,
-                   false);
+                   flux_i18n(app->settings.lang, STR_BACKSPACE), FLUX_ACT_KB_BACKSPACE,
+                   0U, false, false);
     }
 }
 
