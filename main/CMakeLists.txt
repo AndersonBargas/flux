@@ -16,6 +16,7 @@ idf_component_register(
         "home_clay.c"
         "store.c"
         "ui.c"
+        "ui_components.c"
         ${U8G2_SOURCES}
         ${FONT_SOURCES}
     INCLUDE_DIRS
