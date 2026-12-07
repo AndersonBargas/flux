@@ -126,23 +126,24 @@ static void registration_card(flux_app_t *app, ui_rect_t rect, ui_icon_t icon,
 static void draw_registrations(flux_app_t *app)
 {
     s_header(app, flux_i18n(app->settings.lang, STR_REGISTRATIONS), true);
-    const int w = (app->width - UI_MARGIN * 2 - 16) / 2;
-    const int h = 168;
-    const int x1 = UI_MARGIN;
-    const int x2 = UI_MARGIN + w + 16;
-    registration_card(app, ui_rect(x1, 80, w, h), UI_ICON_WALLET,
+    ui_rect_t cards[4];
+    const bool portrait = app->height > app->width;
+    s_layout(&app->ui, ui_rect(UI_MARGIN,80,app->width-2*UI_MARGIN,
+                               app->height-104), portrait?4:2,portrait?1:2,
+             NULL,16,cards);
+    registration_card(app, cards[0], UI_ICON_WALLET,
                       flux_i18n(app->settings.lang, STR_ACCOUNTS),
                       flux_i18n(app->settings.lang, STR_REG_ACCOUNTS_HINT),
                       FLUX_ACT_OPEN_ACCOUNTS);
-    registration_card(app, ui_rect(x2, 80, w, h), UI_ICON_BOOK,
+    registration_card(app, cards[1], UI_ICON_BOOK,
                       flux_i18n(app->settings.lang, STR_ENTRIES),
                       flux_i18n(app->settings.lang, STR_REG_ENTRIES_HINT),
                       FLUX_ACT_OPEN_ENTRIES);
-    registration_card(app, ui_rect(x1, 264, w, h), UI_ICON_OUT,
+    registration_card(app, cards[2], UI_ICON_OUT,
                       flux_i18n(app->settings.lang, STR_RECUR_OUT),
                       flux_i18n(app->settings.lang, STR_REG_RECUR_OUT_HINT),
                       FLUX_ACT_OPEN_RULES_OUT);
-    registration_card(app, ui_rect(x2, 264, w, h), UI_ICON_IN,
+    registration_card(app, cards[3], UI_ICON_IN,
                       flux_i18n(app->settings.lang, STR_RECUR_IN),
                       flux_i18n(app->settings.lang, STR_REG_RECUR_IN_HINT),
                       FLUX_ACT_OPEN_RULES_IN);
@@ -169,7 +170,11 @@ static void draw_settings(flux_app_t *app)
 {
     ui_t *ui = &app->ui;
     s_header(app, flux_i18n(app->settings.lang, STR_SETTINGS), true);
-    const ui_rect_t language = settings_section(ui, 74,
+    ui_rect_t sections[4];
+    const int heights[]={120,120,120,24};
+    s_layout(ui,ui_rect(UI_MARGIN,74,ui->width-2*UI_MARGIN,ui->height-84),
+             4,1,heights,6,sections);
+    const ui_rect_t language = settings_section(ui, sections[0].y,
         s_tr(app, STR_LANGUAGE), s_tr(app, STR_LANG_HINT),
         "EN-US", "PT-BR", app->settings.lang == FLUX_LANG_PT ? 1 : 0);
     s_hit(app, ui_rect(language.x, language.y, language.w / 2, language.h),
@@ -177,7 +182,7 @@ static void draw_settings(flux_app_t *app)
     s_hit(app, ui_rect(language.x + language.w / 2, language.y, language.w / 2,
                        language.h), FLUX_ACT_LANG_PT, 0U);
 
-    const ui_rect_t currency = settings_section(ui, 200,
+    const ui_rect_t currency = settings_section(ui, sections[1].y,
         s_tr(app, STR_CURRENCY), s_tr(app, STR_CURRENCY_HINT),
         "$", "R$", app->settings.currency == FLUX_CURRENCY_REAL ? 1 : 0);
     s_hit(app, ui_rect(currency.x, currency.y, currency.w / 2, currency.h),
@@ -185,7 +190,7 @@ static void draw_settings(flux_app_t *app)
     s_hit(app, ui_rect(currency.x + currency.w / 2, currency.y, currency.w / 2,
                        currency.h), FLUX_ACT_CUR_REAL, 0U);
 
-    const ui_rect_t keyboard = settings_section(ui, 326,
+    const ui_rect_t keyboard = settings_section(ui, sections[2].y,
         s_tr(app, STR_FLUX_KEYBOARD), s_tr(app, STR_FLUX_KEYBOARD_HINT),
         s_tr(app, STR_OFF), s_tr(app, STR_ON), app->settings.flux_keyboard ? 1 : 0);
     s_hit(app, ui_rect(keyboard.x, keyboard.y, keyboard.w / 2, keyboard.h),
@@ -195,7 +200,7 @@ static void draw_settings(flux_app_t *app)
 
     char version[64];
     s_join3(version, sizeof(version), s_tr(app, STR_VERSION), " ", FLUX_VERSION);
-    ui_text_fit(ui, UI_MARGIN, 470, ui->width - 2 * UI_MARGIN,
+    ui_text_fit(ui, UI_MARGIN, sections[3].y + 16, ui->width - 2 * UI_MARGIN,
                 version, UI_FONT_12, UI_REGULAR);
 }
 
@@ -222,13 +227,15 @@ static void draw_accounts(flux_app_t *app)
     if (app->list_page >= pages) {
         app->list_page = (uint8_t)(pages - 1);
     }
+    ui_rect_t rows[32];
+    s_list_layout(ui, 82, 78, per_page, rows);
     for (int i = 0; i < per_page; i++) {
         const int index = (int)app->list_page * per_page + i;
         if (index >= (int)app->book.account_count) {
             break;
         }
         const flux_account_t *account = &app->book.accounts[index];
-        const ui_rect_t row = ui_rect(UI_MARGIN, 82 + i * 78, ui->width - UI_MARGIN * 2, 72);
+        const ui_rect_t row = rows[i];
         ui_divider(ui, row.x, row.y + row.h - 1, row.w);
         char balance[48];
         s_money_text(app, flux_book_account_balance(&app->book, account->id), false,
@@ -271,13 +278,15 @@ static void draw_entries(flux_app_t *app)
     if (app->list_page >= pages) {
         app->list_page = (uint8_t)(pages - 1);
     }
+    ui_rect_t rows[32];
+    s_list_layout(ui, 82, 78, per_page, rows);
     for (int i = 0; i < per_page; i++) {
         const int index = (int)app->list_page * per_page + i;
         if (index >= (int)app->book.entry_count) {
             break;
         }
         const flux_entry_t *entry = &app->book.entries[index];
-        const ui_rect_t row = ui_rect(UI_MARGIN, 82 + i * 78, ui->width - UI_MARGIN * 2, 72);
+        const ui_rect_t row = rows[i];
         ui_divider(ui, row.x, row.y + row.h - 1, row.w);
         ui_text_fit(ui, row.x + 16, row.y + 30, row.w - 170, entry->name, UI_FONT_20,
                     UI_BOLD);
@@ -326,6 +335,8 @@ static void draw_rules(flux_app_t *app, flux_flow_t flow)
     if (app->list_page >= pages) {
         app->list_page = (uint8_t)(pages - 1);
     }
+    ui_rect_t rows[32];
+    s_list_layout(ui, 82, 80, per_page, rows);
     for (int i = 0; i < per_page; i++) {
         const int index = (int)app->list_page * per_page + i;
         if (index >= count) {
@@ -336,7 +347,7 @@ static void draw_rules(flux_app_t *app, flux_flow_t flow)
         if (entry == NULL) {
             continue;
         }
-        const ui_rect_t row = ui_rect(UI_MARGIN, 82 + i * 80, ui->width - UI_MARGIN * 2, 74);
+        const ui_rect_t row = rows[i];
         ui_divider(ui, row.x, row.y + row.h - 1, row.w);
         if (rule->shift_business_day) {
             ui_icon(ui, UI_ICON_REPEAT, ui_rect(row.x + 12, row.y + 12, 16, 16), false);
@@ -414,28 +425,31 @@ static void draw_account_form(flux_app_t *app)
     } else {
         s_header(app, flux_i18n(app->settings.lang, STR_ACCOUNT_NEW), true);
     }
+    ui_rect_t fields[4];
+    s_layout(ui, ui_rect(UI_MARGIN,80,ui->width-2*UI_MARGIN,ui->height-200),
+             4,1,NULL,12,fields);
     char initial[48];
     s_money_text(app, app->account_form.initial_cents, false, initial, sizeof(initial));
-    form_field(app, ui_rect(UI_MARGIN, 80, ui->width - UI_MARGIN * 2, 60),
+    form_field(app, fields[0],
                flux_i18n(app->settings.lang, STR_NICKNAME),
                app->account_form.name[0] != '\0' ? app->account_form.name :
                flux_i18n(app->settings.lang, STR_TAP_TO_TYPE),
                app->account_form.name[0] == '\0', FLUX_FIELD_ACCOUNT_NAME);
-    form_field(app, ui_rect(UI_MARGIN, 152, ui->width - UI_MARGIN * 2, 60),
+    form_field(app, fields[1],
                flux_i18n(app->settings.lang, STR_BANK),
                app->account_form.bank[0] != '\0' ? app->account_form.bank :
                flux_i18n(app->settings.lang, STR_TAP_TO_TYPE),
                app->account_form.bank[0] == '\0', FLUX_FIELD_ACCOUNT_BANK);
-    form_field(app, ui_rect(UI_MARGIN, 224, ui->width - UI_MARGIN * 2, 60),
+    form_field(app, fields[2],
                flux_i18n(app->settings.lang, STR_OWNER),
                app->account_form.owner[0] != '\0' ? app->account_form.owner :
                flux_i18n(app->settings.lang, STR_TAP_TO_TYPE),
                app->account_form.owner[0] == '\0', FLUX_FIELD_ACCOUNT_OWNER);
-    form_field(app, ui_rect(UI_MARGIN, 296, ui->width - UI_MARGIN * 2, 60),
+    form_field(app, fields[3],
                flux_i18n(app->settings.lang, STR_OPENING_BALANCE), initial, false,
                FLUX_FIELD_ACCOUNT_INITIAL);
     form_save(app, flux_i18n(app->settings.lang, STR_SAVE), FLUX_ACT_SAVE_ACCOUNT);
-    ui_text_centered(ui, ui_rect(0, 452, ui->width, 22),
+    ui_text_centered(ui, ui_rect(0, ui->height-28, ui->width, 22),
                      flux_i18n(app->settings.lang, STR_ACCOUNT_REQUIRED_HINT),
                      UI_FONT_12, UI_REGULAR);
 }
@@ -449,13 +463,17 @@ static void draw_entry_form(flux_app_t *app)
     } else {
         s_header(app, flux_i18n(app->settings.lang, STR_ENTRY_NEW), true);
     }
+    ui_rect_t fields[4];
+    const int heights[]={52,60,60,0};
+    s_layout(ui,ui_rect(UI_MARGIN,80,ui->width-2*UI_MARGIN,ui->height-188),
+             4,1,heights,12,fields);
     if (editing) {
-        const ui_rect_t type = ui_rect(UI_MARGIN, 80, ui->width - UI_MARGIN * 2, 52);
+        const ui_rect_t type = fields[0];
         ui_field(ui, type, flux_i18n(app->settings.lang, STR_FLOW),
                  flux_i18n_flow(app->settings.lang, (flux_flow_t)app->entry_form.flow),
                  false, false, false);
     } else {
-        const ui_rect_t type = ui_rect(UI_MARGIN, 80, ui->width - UI_MARGIN * 2, 52);
+        const ui_rect_t type = fields[0];
         ui_segment(ui, type, flux_i18n(app->settings.lang, STR_INCOME),
                    flux_i18n(app->settings.lang, STR_EXPENSE),
                    app->entry_form.flow == (uint8_t)FLUX_FLOW_IN ? 0 : 1);
@@ -463,7 +481,7 @@ static void draw_entry_form(flux_app_t *app)
         s_hit(app, ui_rect(type.x + type.w / 2, type.y, type.w / 2, type.h),
               FLUX_ACT_SEG_OUT, 0U);
     }
-    form_field(app, ui_rect(UI_MARGIN, 144, ui->width - UI_MARGIN * 2, 60),
+    form_field(app, fields[1],
                flux_i18n(app->settings.lang, STR_ENTRY_NAME),
                app->entry_form.name[0] != '\0' ? app->entry_form.name :
                flux_i18n(app->settings.lang, STR_TAP_TO_TYPE),
@@ -475,21 +493,21 @@ static void draw_entry_form(flux_app_t *app)
         flux_str_copy(amount, sizeof(amount),
                       flux_i18n(app->settings.lang, STR_NO_AMOUNT));
     }
-    const ui_rect_t amount_rect = ui_rect(UI_MARGIN, 216, ui->width - UI_MARGIN * 2, 60);
+    const ui_rect_t amount_rect = fields[2];
     form_field(app, amount_rect, flux_i18n(app->settings.lang, STR_ENTRY_AMOUNT_OPT),
                amount, !app->entry_form.has_amount, FLUX_FIELD_ENTRY_AMOUNT);
     if (app->entry_form.has_amount) {
         clear_button(app, amount_rect);
     }
     if (editing) {
-        ui_text_fit(ui, UI_MARGIN, 306, ui->width - UI_MARGIN * 2,
+        ui_text_fit(ui, UI_MARGIN, fields[3].y + 18, ui->width - UI_MARGIN * 2,
                     flux_i18n(app->settings.lang, STR_TYPE_LOCKED), UI_FONT_12,
                     UI_BOLD);
-        ui_text_fit(ui, UI_MARGIN, 328, ui->width - UI_MARGIN * 2,
+        ui_text_fit(ui, UI_MARGIN, fields[3].y + 40, ui->width - UI_MARGIN * 2,
                     flux_i18n(app->settings.lang, STR_ENTRY_AMOUNT_HINT), UI_FONT_12,
                     UI_REGULAR);
     } else {
-        ui_text_fit(ui, UI_MARGIN, 306, ui->width - UI_MARGIN * 2,
+        ui_text_fit(ui, UI_MARGIN, fields[3].y + 18, ui->width - UI_MARGIN * 2,
                     flux_i18n(app->settings.lang, STR_ENTRY_AMOUNT_HINT), UI_FONT_12,
                     UI_REGULAR);
     }
@@ -535,20 +553,24 @@ static void draw_rule_form(flux_app_t *app)
         s_header(app, flux_i18n(app->settings.lang,
                                 is_in ? STR_RULE_NEW_IN : STR_RULE_NEW_OUT), true);
     }
+    ui_rect_t fields[6];
+    const int heights[]={56,84,28,36,56,0};
+    s_layout(ui,ui_rect(UI_MARGIN,76,ui->width-2*UI_MARGIN,ui->height-96),
+             6,1,heights,8,fields);
     const flux_entry_t *entry = flux_book_entry_const(&app->book,
                                                       app->rule_form.entry_id);
-    const ui_rect_t entry_rect = ui_rect(UI_MARGIN, 76, ui->width - UI_MARGIN * 2, 56);
+    const ui_rect_t entry_rect = fields[0];
     ui_field(ui, entry_rect, flux_i18n(app->settings.lang, STR_RULE_ENTRY),
              entry != NULL ? entry->name : flux_i18n(app->settings.lang, STR_CHOOSE_ENTRY),
              entry == NULL, false, app->error_field == FLUX_FIELD_ENTRY_NAME);
     s_hit(app, entry_rect, FLUX_ACT_PICK_ENTRY_RULE, 0U);
-    ui_text(ui, UI_MARGIN, 152, flux_i18n(app->settings.lang, STR_RULE_DAYS), UI_FONT_12,
+    ui_text(ui, UI_MARGIN, fields[1].y + 16, flux_i18n(app->settings.lang, STR_RULE_DAYS), UI_FONT_12,
             UI_REGULAR);
-    draw_day_stepper(app, 160);
-    ui_text_fit(ui, UI_MARGIN, 232, ui->width - UI_MARGIN * 2,
+    draw_day_stepper(app, fields[1].y + 24);
+    ui_text_fit(ui, UI_MARGIN, fields[2].y + 20, ui->width - UI_MARGIN * 2,
                 flux_i18n(app->settings.lang, STR_BUSINESS_DAY_HINT), UI_FONT_12,
                 UI_REGULAR);
-    const ui_rect_t check = ui_rect(UI_MARGIN, 252, ui->width - UI_MARGIN * 2, 36);
+    const ui_rect_t check = fields[3];
     ui_checkbox(ui, check,
                 flux_i18n(app->settings.lang,
                           is_in ? STR_RULE_SHIFT_IN : STR_RULE_SHIFT_OUT),
@@ -556,13 +578,13 @@ static void draw_rule_form(flux_app_t *app)
     s_hit(app, check, FLUX_ACT_CHK_SHIFT, 0U);
     const flux_account_t *account = flux_book_account_const(&app->book,
                                                             app->rule_form.account_id);
-    const ui_rect_t account_rect = ui_rect(UI_MARGIN, 300, ui->width - UI_MARGIN * 2, 56);
+    const ui_rect_t account_rect = fields[4];
     ui_field(ui, account_rect, flux_i18n(app->settings.lang, STR_RULE_ACCOUNT),
              account != NULL ? account->name :
              flux_i18n(app->settings.lang, STR_RULE_ACCOUNT_NONE),
              account == NULL, false, false);
     s_hit(app, account_rect, FLUX_ACT_PICK_ACCOUNT_RULE, 0U);
-    const ui_rect_t save = ui_rect(UI_MARGIN, 404, ui->width - UI_MARGIN * 2, 56);
+    const ui_rect_t save = ui_rect(fields[5].x, fields[5].y+fields[5].h-56, fields[5].w, 56);
     ui_button(ui, save, flux_i18n(app->settings.lang, STR_SAVE), UI_BTN_PRIMARY);
     s_hit(app, save, FLUX_ACT_SAVE_RULE, 0U);
 }
@@ -695,14 +717,15 @@ static void draw_timeline(flux_app_t *app)
     if (app->timeline_page >= pages) {
         app->timeline_page = (uint8_t)(pages - 1);
     }
+    ui_rect_t rows[32];
+    s_list_layout(ui, 82, 84, per_page, rows);
     for (int i = 0; i < per_page; i++) {
         const int index = (int)app->timeline_page * per_page + i;
         if (index >= (int)app->book.txn_count) {
             break;
         }
         const flux_txn_t *txn = &app->book.txns[index];
-        const ui_rect_t row = ui_rect(UI_MARGIN, 82 + i * 84, ui->width - UI_MARGIN * 2,
-                                      78);
+        const ui_rect_t row = rows[i];
         ui_divider(ui, row.x, row.y + row.h - 1, row.w);
         const int date_x = row.x + 10;
         const int date_w = 76;
@@ -782,14 +805,15 @@ static void draw_balance(flux_app_t *app)
     if (app->balance_page >= pages) {
         app->balance_page = (uint8_t)(pages - 1);
     }
+    ui_rect_t rows[32];
+    s_list_layout(ui, 198, 58, per_page, rows);
     for (int i = 0; i < per_page; i++) {
         const int index = (int)app->balance_page * per_page + i;
         if (index >= (int)app->book.account_count) {
             break;
         }
         const flux_account_t *account = &app->book.accounts[index];
-        const ui_rect_t row = ui_rect(UI_MARGIN, 198 + i * 58, ui->width - UI_MARGIN * 2,
-                                      54);
+        const ui_rect_t row = rows[i];
         ui_divider(ui, row.x, row.y + row.h - 1, row.w);
         ui_text_fit(ui, row.x, row.y + 24, row.w - 250, account->name, UI_FONT_16,
                     UI_BOLD);
@@ -841,14 +865,15 @@ static void draw_reminders(flux_app_t *app)
     if (app->reminder_page >= pages) {
         app->reminder_page = (uint8_t)(pages - 1);
     }
+    ui_rect_t rows[32];
+    s_list_layout(ui, 96, 108, per_page, rows);
     for (int i = 0; i < per_page; i++) {
         const int index = (int)app->reminder_page * per_page + i;
         if (index >= app->reminder_count) {
             break;
         }
         const flux_reminder_t *reminder = &app->reminders[index];
-        const ui_rect_t row = ui_rect(UI_MARGIN, 96 + i * 108,
-                                      ui->width - UI_MARGIN * 2, 100);
+        const ui_rect_t row = rows[i];
         ui_divider(ui, row.x, row.y + row.h - 1, row.w);
         char amount[48] = {0};
         if (reminder->has_amount)
@@ -928,21 +953,25 @@ static void draw_txn_detail(flux_app_t *app)
         rows[row_count++] = (struct Row){flux_i18n(app->settings.lang,
                                                   STR_TXN_OCCURRENCE), due};
     }
+    ui_rect_t detail[7];
+    const int heights[]={34,34,34,34,34,0,46};
+    s_layout(ui,ui_rect(UI_MARGIN,188,ui->width-2*UI_MARGIN,ui->height-198),
+             7,1,heights,4,detail);
     for (int i = 0; i < row_count; i++) {
-        const int y = 198 + i * 34;
+        const int y = detail[i].y;
         ui_text(ui, UI_MARGIN, y + 18, rows[i].label, UI_FONT_12, UI_REGULAR);
         ui_text_right(ui, ui_rect(200, y, ui->width - 224, 28), rows[i].value,
                       UI_FONT_16, UI_BOLD);
     }
     if (txn->settled == 0U) {
-        const ui_rect_t mark = ui_rect(UI_MARGIN, 358, ui->width - UI_MARGIN * 2, 56);
+        const ui_rect_t mark = detail[5];
         ui_button(ui, mark,
                   flux_i18n(app->settings.lang,
                             txn->flow == (uint8_t)FLUX_FLOW_IN ? STR_MARK_RECEIVED :
                             STR_MARK_PAID), UI_BTN_PRIMARY);
         s_hit(app, mark, FLUX_ACT_SETTLE_MARK, 0U);
     }
-    const ui_rect_t remove = ui_rect(UI_MARGIN, 424, ui->width - UI_MARGIN * 2, 46);
+    const ui_rect_t remove = detail[6];
     ui_button(ui, remove, flux_i18n(app->settings.lang, STR_DELETE_TXN),
               UI_BTN_SECONDARY);
     s_hit(app, remove, FLUX_ACT_SETTLE_DELETE, 0U);
@@ -952,26 +981,30 @@ static void draw_settle(flux_app_t *app)
 {
     ui_t *ui = &app->ui;
     s_header(app, flux_i18n(app->settings.lang, STR_SETTLE_TITLE), true);
+    ui_rect_t fields[5];
+    const int heights[]={82,64,56,32,0};
+    s_layout(ui,ui_rect(UI_MARGIN,80,ui->width-2*UI_MARGIN,ui->height-100),
+             5,1,heights,12,fields);
     const char *flow = flux_i18n_flow(app->settings.lang,
                                       (flux_flow_t)app->settle_form.flow);
     const int chip_w = ui_text_width(ui, flow, UI_FONT_12, UI_BOLD) + 18;
-    ui_text_fit(ui, UI_MARGIN, 116, ui->width - UI_MARGIN * 2 - chip_w - 16,
+    ui_text_fit(ui, UI_MARGIN, fields[0].y+36, ui->width - UI_MARGIN * 2 - chip_w - 16,
                 app->settle_form.name, UI_FONT_28, UI_BOLD);
-    ui_chip(ui, ui->width - UI_MARGIN - chip_w, 88, flow,
+    ui_chip(ui, ui->width - UI_MARGIN - chip_w, fields[0].y+8, flow,
             app->settle_form.flow == (uint8_t)FLUX_FLOW_IN);
     char due_date[40];
     flux_i18n_date_full(app->settings.lang, app->settle_form.due, due_date,
                         sizeof(due_date));
     char due[64];
     s_join3(due, sizeof(due), flux_i18n(app->settings.lang, STR_DUE), " ", due_date);
-    ui_text(ui, UI_MARGIN, 146, due, UI_FONT_16, UI_REGULAR);
+    ui_text(ui, UI_MARGIN, fields[0].y+66, due, UI_FONT_16, UI_REGULAR);
     char amount[48];
     if (app->settle_form.amount_text[0] != '\0') {
         s_money_text(app, app->settle_form.amount_cents, false, amount, sizeof(amount));
     } else {
         amount[0] = '\0';
     }
-    const ui_rect_t amount_rect = ui_rect(UI_MARGIN, 172, ui->width - UI_MARGIN * 2, 64);
+    const ui_rect_t amount_rect = fields[1];
     form_field(app, amount_rect, flux_i18n(app->settings.lang, STR_AMOUNT),
                amount[0] != '\0' ? amount :
                flux_i18n(app->settings.lang, STR_TAP_TO_TYPE),
@@ -981,16 +1014,16 @@ static void draw_settle(flux_app_t *app)
     }
     const flux_account_t *account = flux_book_account_const(&app->book,
                                                             app->settle_form.account_id);
-    const ui_rect_t account_rect = ui_rect(UI_MARGIN, 250, ui->width - UI_MARGIN * 2, 56);
+    const ui_rect_t account_rect = fields[2];
     ui_field(ui, account_rect, flux_i18n(app->settings.lang, STR_ACCOUNT),
              account != NULL ? account->name :
              flux_i18n(app->settings.lang, STR_SETTLE_ACCOUNT), account == NULL, false,
              app->error_field == FLUX_FIELD_SETTLE_ACCOUNT);
     s_hit(app, account_rect, FLUX_ACT_PICK_ACCOUNT_SETTLE, 0U);
-    ui_text_fit(ui, UI_MARGIN, 332, ui->width - UI_MARGIN * 2,
+    ui_text_fit(ui, UI_MARGIN, fields[3].y+20, ui->width - UI_MARGIN * 2,
                 flux_i18n(app->settings.lang, STR_SETTLE_HINT), UI_FONT_12,
                 UI_REGULAR);
-    const ui_rect_t confirm = ui_rect(UI_MARGIN, 360, ui->width - UI_MARGIN * 2, 60);
+    const ui_rect_t confirm = ui_rect(fields[4].x,fields[4].y+fields[4].h-60,fields[4].w,60);
     ui_button(ui, confirm, flux_i18n(app->settings.lang, STR_CONFIRM), UI_BTN_PRIMARY);
     s_hit(app, confirm, FLUX_ACT_SAVE_SETTLE, 0U);
 }
