@@ -54,13 +54,13 @@ static void draw_keyboard(flux_app_t *app)
     const ui_rect_t sheet = ui_sheet_rect(ui, sheet_h);
     s_fill_white(ui, sheet);
     ui_line(ui, 0, sheet.y, ui->width, sheet.y, 3);
-    const int action_w = 140;
-    ui_text_fit(ui, 24, sheet.y + 24, ui->width - action_w - 64,
-                app->edit_label, UI_FONT_12, UI_BOLD);
-    draw_edit_value(app, ui_rect(24, sheet.y + 28, ui->width - action_w - 64, 40));
-    key_button(app, ui_rect(ui->width - action_w - 24, sheet.y + 14, action_w, 48),
-               s_tr(app, STR_DONE), FLUX_ACT_KB_DONE, 0U, true, false);
-    ui_divider(ui, 24, sheet.y + 72, ui->width - 48);
+    ui_editor_geometry_t editor;
+    if(!ui_layout_editor(ui,ui_rect(UI_MARGIN,sheet.y+UI_RULE,
+                                   ui->width-2*UI_MARGIN,78),true,&editor))return;
+    ui_label_box(ui,editor.label,app->edit_label,UI_TYPE_CAPTION,UI_BOLD,false,false,false);
+    draw_edit_value(app,editor.value);
+    key_button(app,editor.action,s_tr(app,STR_DONE),FLUX_ACT_KB_DONE,0U,true,false);
+    ui_fill(ui,editor.rule);
 
     ui_rect_t rows[8], keys0[10], keys1[10], keys2[10], actions[5];
     s_layout(ui,ui_rect(10,sheet.y+82,ui->width-20,sheet.h-100),
@@ -466,17 +466,11 @@ static void draw_confirm(flux_app_t *app)
         hint = flux_i18n(app->settings.lang, STR_TXN_DELETE_HINT);
         break;
     }
-    ui_rect_t slots[3],buttons[2];
-    const int heights[]={72,0,52};
-    s_layout(ui,ui_rect(card.x+24,card.y+16,card.w-48,card.h-32),
-             3,1,heights,12,slots);
-    ui_font_t title_font=UI_FONT_24;
-    while(title_font>UI_FONT_12 && ui_text_width(ui,title,title_font,UI_BOLD)>slots[0].w)
-        title_font=(ui_font_t)(title_font-1);
-    ui_text_wrap(ui,slots[0],title,title_font,UI_BOLD,true);
-    ui_text_wrap(ui,slots[1],hint,UI_FONT_16,UI_REGULAR,true);
-    s_layout(ui,slots[2],1,2,NULL,12,buttons);
-    const ui_rect_t cancel=buttons[0],confirm=buttons[1];
+    ui_dialog_geometry_t dialog;
+    if(!ui_layout_confirmation(ui,card,title,&dialog))return;
+    ui_label_box(ui,dialog.title,title,dialog.title_font,UI_BOLD,false,true,false);
+    ui_text_wrap(ui,dialog.message,hint,UI_TYPE_BODY,UI_REGULAR,true);
+    const ui_rect_t cancel=dialog.cancel,confirm=dialog.confirm;
     ui_button(ui, cancel, flux_i18n(app->settings.lang, STR_CANCEL), UI_BTN_SECONDARY);
     ui_button(ui, confirm, flux_i18n(app->settings.lang, STR_DELETE), UI_BTN_PRIMARY);
     s_hit(app, cancel, FLUX_ACT_CONFIRM_NO, 0U);
@@ -491,9 +485,12 @@ void flux_screens_modals_render(flux_app_t *app)
         ui_t *ui = &app->ui;
         const ui_rect_t panel = ui_rect(0, 0, ui->width, 82);
         s_fill_white(ui, panel);
-        ui_text_fit(ui, 24, 24, ui->width - 48, app->edit_label, UI_FONT_12, UI_BOLD);
-        draw_edit_value(app, ui_rect(24, 28, ui->width - 48, 44));
-        ui_divider(ui, 24, 80, ui->width - 48);
+        ui_editor_geometry_t editor;
+        if(ui_layout_editor(ui,ui_rect(UI_MARGIN,0,ui->width-2*UI_MARGIN,panel.h),false,&editor)){
+            ui_label_box(ui,editor.label,app->edit_label,UI_TYPE_CAPTION,UI_BOLD,false,false,false);
+            draw_edit_value(app,editor.value);
+            ui_fill(ui,editor.rule);
+        }
     }
     switch (app->modal) {
     case FLUX_MODAL_TEXT:
