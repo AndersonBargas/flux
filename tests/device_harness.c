@@ -13,6 +13,7 @@ static uint8_t framebuffer_a[FRAME_BYTES];
 static uint8_t framebuffer_b[FRAME_BYTES];
 static uint8_t *current_frame;
 static int frame_count;
+static uint16_t test_width=800,test_height=480;
 static int loop_count;
 static int stop_after = 32;
 static bool suspend_once;
@@ -48,7 +49,7 @@ static const pointer_step_t pointer_steps[] = {
     {13, SOLAR_OS_NATIVE_POINTER_RELEASE, 36, 36},
 };
 static size_t pointer_index;
-static void home_reminders_pointer(int16_t *x, int16_t *y);
+static void action_pointer(int loop,int16_t *x,int16_t *y);
 
 static void write_pbm(const char *path, const uint8_t *buffer)
 {
@@ -56,9 +57,9 @@ static void write_pbm(const char *path, const uint8_t *buffer)
     if (file == NULL) {
         return;
     }
-    fprintf(file, "P4\n800 480\n");
-    const int stride = 100;
-    for (int y = 0; y < 480; y++) {
+    fprintf(file,"P4\n%u %u\n",test_width,test_height);
+    const int stride=(test_width+7)/8;
+    for (int y=0;y<test_height;y++) {
         for (int xb = 0; xb < stride; xb++) {
             const uint8_t value = buffer[y * stride + xb];
             uint8_t reversed = 0U;
@@ -107,15 +108,14 @@ static int fake_suspend(void)
 
 static int fake_video_dimensions(uint16_t *width, uint16_t *height)
 {
-    *width = 800;
-    *height = 480;
+    *width=test_width;
+    *height=test_height;
     return SOLAR_OS_NATIVE_OK;
 }
 
 static int fake_video_open_mono1(uint16_t width, uint16_t height, uint16_t fps)
 {
-    (void)width;
-    (void)height;
+    assert(width==test_width && height==test_height);
     (void)fps;
     return SOLAR_OS_NATIVE_OK;
 }
@@ -132,7 +132,8 @@ static int fake_video_exchange(uint8_t **pixels)
 {
     frame_count++;
     char path[64];
-    snprintf(path, sizeof(path), "/tmp/flux-device-%02d.pbm", frame_count);
+    snprintf(path,sizeof(path),"/tmp/flux-device-%ux%u-%02d.pbm",
+             test_width,test_height,frame_count);
     write_pbm(path, current_frame);
     current_frame = current_frame == framebuffer_a ? framebuffer_b : framebuffer_a;
     memset(current_frame, 0, FRAME_BYTES);
@@ -158,12 +159,10 @@ static int fake_read_pointer(solar_os_native_foreground_pointer_v1_t *pointer,
         }
         pointer->x = step->x;
         pointer->y = step->y;
-        if (step->loop == 4 || step->loop == 5) {
-            int16_t x = step->x, y = step->y;
-            home_reminders_pointer(&x, &y);
-            pointer->x = x;
-            pointer->y = y;
-        }
+        int16_t x=step->x,y=step->y;
+        action_pointer(step->loop,&x,&y);
+        pointer->x=x;
+        pointer->y=y;
         pointer->action = step->action;
         pointer->mode = SOLAR_OS_NATIVE_POINTER_ABSOLUTE;
         pointer->buttons = step->action == SOLAR_OS_NATIVE_POINTER_PRESS ? 1U : 0U;
@@ -276,33 +275,42 @@ const solar_os_native_host_api_v1_t *solar_os_native_host_v1(void)
 #undef main
 
 /* Resolve the action from the current layout, then exercise real pointer events. */
-static void home_reminders_pointer(int16_t *x, int16_t *y)
+static void action_pointer(int loop,int16_t *x,int16_t *y)
 {
-    for (int i = 0; i < app.hit_count; ++i) {
-        const flux_hit_t *hit = &app.hits[i];
-        if (hit->action == FLUX_ACT_HOME_REMINDERS) {
-            *x = hit->rect.x + hit->rect.w / 2;
-            *y = hit->rect.y + hit->rect.h / 2;
+    const flux_action_t action=loop<8?FLUX_ACT_HOME_REMINDERS:
+                               loop<12?FLUX_ACT_ROW_REMINDER:FLUX_ACT_BACK;
+    for(int i=app.hit_count-1;i>=0;--i){
+        const flux_hit_t *hit=&app.hits[i];
+        if(hit->action==action){
+            *x=(hit->rect.x+hit->rect.w/2)/app.ui_scale;
+            *y=(hit->rect.y+hit->rect.h/2)/app.ui_scale;
+            assert(*x>=0 && *x<test_width && *y>=0 && *y<test_height);
             return;
         }
     }
-    assert(!"Home reminders action missing");
+    assert(!"Expected action missing");
 }
 
 int main(void)
 {
-    snprintf(stored_path, sizeof(stored_path), "/sdcard/.flux.tsv");
-    memcpy(stored_data, initial_data, sizeof(initial_data) - 1U);
-    stored_length = sizeof(initial_data) - 1U;
-    suspend_once = true;
-    assert(flux_app_main(0, NULL) == 0);
-    assert(frame_count > 2);
-    assert(suspend_seen);
-    assert(app.reminder_count == 1);
-    assert(app.screen == FLUX_SCREEN_REMINDERS);
-    assert(device.width == 800);
-    assert(device.height == 480);
-    assert(strcmp(device.path, "/sdcard/.flux.tsv") == 0);
-    printf("device harness passed: %d frames, %d loops\n", frame_count, loop_count);
+    const uint16_t sizes[][2]={{800,480},{400,240},{480,800},{240,400}};
+    for(unsigned i=0;i<sizeof(sizes)/sizeof(sizes[0]);++i){
+        test_width=sizes[i][0]; test_height=sizes[i][1];
+        frame_count=loop_count=0;pointer_index=0;
+        suspend_once=true;suspend_seen=false;
+        memset(&device,0,sizeof(device));
+        snprintf(stored_path,sizeof(stored_path),"/sdcard/.flux.tsv");
+        memcpy(stored_data,initial_data,sizeof(initial_data)-1U);
+        stored_length=sizeof(initial_data)-1U;
+        assert(flux_app_main(0,NULL)==0);
+        assert(frame_count>2 && suspend_seen);
+        assert(app.reminder_count==1);
+        assert(app.screen==FLUX_SCREEN_REMINDERS);
+        assert(device.width==test_width && device.height==test_height);
+        assert(app.width==test_width*app.ui_scale && app.height==test_height*app.ui_scale);
+        assert(strcmp(device.path,"/sdcard/.flux.tsv")==0);
+        printf("device harness %ux%u passed: %d frames, %d loops\n",
+               test_width,test_height,frame_count,loop_count);
+    }
     return 0;
 }
