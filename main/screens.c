@@ -117,8 +117,10 @@ static void registration_card(flux_app_t *app, ui_rect_t rect, ui_icon_t icon,
     ui_t *ui = &app->ui;
     ui_divider(ui, rect.x, rect.y + rect.h - 1, rect.w);
     ui_icon(ui, icon, ui_rect(rect.x + 12, rect.y + 22, 38, 38), false);
-    ui_text_fit(ui, rect.x + 64, rect.y + 50, rect.w - 84, title, UI_FONT_20,
-                UI_BOLD);
+    ui_font_t title_font=UI_FONT_20;
+    while(title_font>UI_FONT_12 && ui_text_width(ui,title,title_font,UI_BOLD)>rect.w-84)
+        title_font=(ui_font_t)(title_font-1);
+    ui_text_fit(ui,rect.x+64,rect.y+50,rect.w-84,title,title_font,UI_BOLD);
     ui_text_wrap(ui,ui_rect(rect.x+12,rect.y+72,rect.w-24,rect.h-80),
                  hint,UI_FONT_12,UI_REGULAR,false);
     s_hit(app, rect, action, 0U);
@@ -157,13 +159,12 @@ static ui_rect_t settings_section(ui_t *ui, int y, const char *title,
     const int x = UI_MARGIN;
     const int w = ui->width - 2 * x;
     const int title_baseline = y + 28;
-    const int hint_top = y + 32;
-    ui_text_fit(ui, x, title_baseline, w, title, UI_FONT_20, UI_BOLD);
-    ui_text_fit(ui, x, hint_top + 20,
-                w, hint, UI_FONT_12, UI_REGULAR);
-    const ui_rect_t segment = ui_rect(x, y + 68, w, 44);
-    ui_segment(ui, segment, left, right, selected);
-    ui_divider(ui, x, y + 118, w);
+    const bool portrait=ui->height>ui->width;
+    ui_text_fit(ui,x,title_baseline,w,title,UI_FONT_20,UI_BOLD);
+    ui_text_wrap(ui,ui_rect(x,y+32,w,portrait?64:32),hint,UI_FONT_12,UI_REGULAR,false);
+    const ui_rect_t segment=ui_rect(x,y+(portrait?104:68),w,portrait?56:44);
+    ui_segment(ui,segment,left,right,selected);
+    ui_divider(ui,x,y+(portrait?170:118),w);
     return segment;
 }
 
@@ -172,9 +173,11 @@ static void draw_settings(flux_app_t *app)
     ui_t *ui = &app->ui;
     s_header(app, flux_i18n(app->settings.lang, STR_SETTINGS), true);
     ui_rect_t sections[4];
-    const int heights[]={118,118,118,24};
+    const bool portrait=ui->height>ui->width;
+    const int section_h=portrait?172:118;
+    const int heights[]={section_h,section_h,section_h,24};
     s_layout(ui,ui_rect(UI_MARGIN,74,ui->width-2*UI_MARGIN,ui->height-84),
-             4,1,heights,6,sections);
+             4,1,heights,portrait?16:6,sections);
     const ui_rect_t language = settings_section(ui, sections[0].y,
         s_tr(app, STR_LANGUAGE), s_tr(app, STR_LANG_HINT),
         "EN-US", "PT-BR", app->settings.lang == FLUX_LANG_PT ? 1 : 0);
@@ -454,10 +457,13 @@ static void draw_account_form(flux_app_t *app)
     form_field(app, fields[3],
                flux_i18n(app->settings.lang, STR_OPENING_BALANCE), initial, false,
                FLUX_FIELD_ACCOUNT_INITIAL);
-    form_save(app, flux_i18n(app->settings.lang, STR_SAVE), FLUX_ACT_SAVE_ACCOUNT);
-    ui_text_fit_centered(ui, ui_rect(UI_MARGIN, ui->height-28, ui->width-2*UI_MARGIN, 22),
-                     flux_i18n(app->settings.lang, STR_ACCOUNT_REQUIRED_HINT),
-                     UI_FONT_12, UI_REGULAR);
+    const ui_rect_t save=ui_rect(UI_MARGIN,ui->height-(portrait?136:96),ui->width-2*UI_MARGIN,56);
+    ui_button(ui,save,s_tr(app,STR_SAVE),UI_BTN_PRIMARY);
+    s_hit(app,save,FLUX_ACT_SAVE_ACCOUNT,0U);
+    const ui_rect_t hint=ui_rect(UI_MARGIN,ui->height-(portrait?64:28),
+                                 ui->width-2*UI_MARGIN,portrait?60:22);
+    if(portrait) ui_text_wrap(ui,hint,s_tr(app,STR_ACCOUNT_REQUIRED_HINT),UI_FONT_12,UI_REGULAR,true);
+    else ui_text_fit_centered(ui,hint,s_tr(app,STR_ACCOUNT_REQUIRED_HINT),UI_FONT_12,UI_REGULAR);
 }
 
 static void draw_entry_form(flux_app_t *app)
@@ -841,9 +847,9 @@ static void draw_balance(flux_app_t *app)
     s_page_controls(app, app->balance_page, (uint8_t)pages, app->book.account_count, per_page, FLUX_ACT_PAGE_PREV,
                     FLUX_ACT_PAGE_NEXT);
     if (pages <= 1) {
-        ui_text_fit_centered(ui, ui_rect(UI_MARGIN, ui->height-38, ui->width-2*UI_MARGIN, 30),
-                         flux_i18n(app->settings.lang, STR_BALANCE_HINT), UI_FONT_12,
-                         UI_REGULAR);
+        const bool portrait=ui->height>ui->width;
+        ui_text_wrap(ui,ui_rect(UI_MARGIN,ui->height-(portrait?76:38),ui->width-2*UI_MARGIN,
+                                portrait?72:30),s_tr(app,STR_BALANCE_HINT),UI_FONT_12,UI_REGULAR,true);
     }
 }
 
