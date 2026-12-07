@@ -115,14 +115,15 @@ static void registration_card(flux_app_t *app, ui_rect_t rect, ui_icon_t icon,
                               flux_action_t action)
 {
     ui_t *ui = &app->ui;
-    ui_divider(ui, rect.x, rect.y + rect.h - 1, rect.w);
-    ui_icon(ui, icon, ui_rect(rect.x + 12, rect.y + 22, 38, 38), false);
-    ui_font_t title_font=UI_FONT_20;
-    while(title_font>UI_FONT_12 && ui_text_width(ui,title,title_font,UI_BOLD)>rect.w-84)
-        title_font=(ui_font_t)(title_font-1);
-    ui_text_fit(ui,rect.x+64,rect.y+50,rect.w-84,title,title_font,UI_BOLD);
-    ui_text_wrap(ui,ui_rect(rect.x+12,rect.y+72,rect.w-24,rect.h-80),
-                 hint,UI_FONT_12,UI_REGULAR,false);
+    ui_rect_t slots[3],head[2];
+    const int sizes[]={56,0,2};
+    s_tracks(ui,rect,true,0,8,3,sizes,slots);
+    const int widths[]={40,0};
+    s_tracks(ui,slots[0],false,0,UI_GAP,2,widths,head);
+    ui_icon(ui,icon,ui_rect(head[0].x,head[0].y+(head[0].h-36)/2,36,36),false);
+    s_cell_text(ui,head[1],title,UI_FONT_20,UI_BOLD,false);
+    ui_text_wrap(ui,slots[1],hint,UI_FONT_12,UI_REGULAR,false);
+    ui_fill(ui,slots[2]);
     s_hit(app, rect, action, 0U);
 }
 
@@ -156,16 +157,17 @@ static ui_rect_t settings_section(ui_t *ui, int y, const char *title,
                                   const char *hint, const char *left,
                                   const char *right, int selected)
 {
-    const int x = UI_MARGIN;
-    const int w = ui->width - 2 * x;
-    const int title_baseline = y + 28;
     const bool portrait=ui->height>ui->width;
-    ui_text_fit(ui,x,title_baseline,w,title,UI_FONT_20,UI_BOLD);
-    ui_text_wrap(ui,ui_rect(x,y+32,w,portrait?64:32),hint,UI_FONT_12,UI_REGULAR,false);
-    const ui_rect_t segment=ui_rect(x,y+(portrait?104:68),w,portrait?56:44);
-    ui_segment(ui,segment,left,right,selected);
-    ui_divider(ui,x,y+(portrait?170:118),w);
-    return segment;
+    const int height=portrait?172:118;
+    const int sizes[]={ui_font_height(ui,UI_FONT_20,UI_BOLD),0,portrait?56:44,2};
+    ui_rect_t slots[4];
+    s_tracks(ui,ui_rect(UI_MARGIN,y,ui->width-2*UI_MARGIN,height),
+             true,0,6,4,sizes,slots);
+    s_cell_text(ui,slots[0],title,UI_FONT_20,UI_BOLD,false);
+    ui_text_wrap(ui,slots[1],hint,UI_FONT_12,UI_REGULAR,false);
+    ui_segment(ui,slots[2],left,right,selected);
+    ui_fill(ui,slots[3]);
+    return slots[2];
 }
 
 static void draw_settings(flux_app_t *app)
@@ -532,19 +534,19 @@ static int rule_day(const flux_rule_form_t *form)
 static void draw_day_stepper(flux_app_t *app, int y)
 {
     ui_t *ui = &app->ui;
-    const ui_rect_t minus = ui_rect(UI_MARGIN, y, 64, 56);
-    const ui_rect_t plus = ui_rect(ui->width - UI_MARGIN - 64, y, 64, 56);
-    ui_button(ui, minus, "-", UI_BTN_SECONDARY);
-    ui_button(ui, plus, "+", UI_BTN_SECONDARY);
-    s_hit(app, minus, FLUX_ACT_DAY_DEC, 0U);
-    s_hit(app, plus, FLUX_ACT_DAY_INC, 0U);
-
-    const ui_rect_t value = ui_rect(minus.x + 72, y,
-                                    plus.x - minus.x - 144, 56);
-    ui_divider(ui, value.x, value.y + value.h - 1, value.w);
+    ui_rect_t slots[3],center[2];
+    const int sizes[]={64,0,64};
+    s_tracks(ui,ui_rect(UI_MARGIN,y,ui->width-2*UI_MARGIN,56),false,0,UI_GAP,3,sizes,slots);
+    ui_button(ui,slots[0],"-",UI_BTN_SECONDARY);
+    ui_button(ui,slots[2],"+",UI_BTN_SECONDARY);
+    s_hit(app,slots[0],FLUX_ACT_DAY_DEC,0U);
+    s_hit(app,slots[2],FLUX_ACT_DAY_INC,0U);
+    const int center_sizes[]={0,2};
+    s_tracks(ui,slots[1],true,0,6,2,center_sizes,center);
     char text[4];
-    s_int_text(rule_day(&app->rule_form), text, sizeof(text));
-    ui_text_centered(ui, value, text, UI_FONT_28, UI_BOLD);
+    s_int_text(rule_day(&app->rule_form),text,sizeof(text));
+    ui_text_centered(ui,center[0],text,UI_FONT_28,UI_BOLD);
+    ui_fill(ui,center[1]);
 }
 
 static void draw_rule_form(flux_app_t *app)
@@ -888,38 +890,30 @@ static void draw_reminders(flux_app_t *app)
         }
         const flux_reminder_t *reminder = &app->reminders[index];
         const ui_rect_t row = rows[i];
-        ui_divider(ui, row.x, row.y + row.h - 1, row.w);
-        char amount[48] = {0};
-        if (reminder->has_amount)
-            s_money_text(app, reminder->flow == (uint8_t)FLUX_FLOW_IN ?
-                         reminder->amount_cents : -reminder->amount_cents, true,
-                         amount, sizeof(amount));
-        const ui_font_t amount_font = amount_font_for(ui, amount, row.w / 2, UI_FONT_20);
-        const int amount_width = reminder->has_amount ?
-            ui_text_width(ui, amount, amount_font, UI_BOLD) : 0;
-        ui_text_fit(ui, row.x, row.y + 32, row.w - amount_width - 16,
-                    reminder->name, UI_FONT_20, UI_BOLD);
-        const flux_account_t *account = flux_book_account_const(&app->book,
-                                                                reminder->account_id);
-        char detail[96];
-        s_join3(detail, sizeof(detail),
-                account != NULL ? account->name :
-                flux_i18n(app->settings.lang, STR_AT_CONFIRMATION), " · ",
-                reminder->shift_business_day ?
-                flux_i18n(app->settings.lang,
-                          reminder->flow == (uint8_t)FLUX_FLOW_IN ?
-                          STR_RULE_SHIFT_IN : STR_RULE_SHIFT_OUT) :
-                flux_i18n_flow(app->settings.lang, (flux_flow_t)reminder->flow));
-        ui_text_fit(ui, row.x, row.y + 66, row.w - (ui->width<600?184:204), detail, UI_FONT_12,
-                    UI_REGULAR);
-        if (reminder->has_amount)
-            ui_text(ui, row.x + row.w - amount_width, row.y + 32, amount,
-                    amount_font, UI_BOLD);
-        const ui_rect_t done = ui_rect(row.x + row.w - 184, row.y + row.h - 48, 184, 42);
-        ui_button(ui, done, flux_i18n(app->settings.lang, STR_MARK_DONE), UI_BTN_PRIMARY);
-        s_hit(app, done, FLUX_ACT_ROW_REMINDER, reminder->rule_id);
-        s_hit(app, ui_rect(row.x, row.y, row.w - 194, row.h), FLUX_ACT_ROW_REMINDER,
-              reminder->rule_id);
+        ui_rect_t slots[3],head[2],foot[2];
+        const int sizes[]={0,42,2};
+        s_tracks(ui,row,true,0,6,3,sizes,slots);
+        char amount[48]={0},detail[96];
+        if(reminder->has_amount)
+            s_money_text(app,reminder->flow==(uint8_t)FLUX_FLOW_IN?
+                         reminder->amount_cents:-reminder->amount_cents,true,amount,sizeof(amount));
+        const ui_font_t font=amount_font_for(ui,amount,row.w/2,UI_FONT_20);
+        if(reminder->has_amount){
+            const int widths[]={0,ui_text_width(ui,amount,font,UI_BOLD)};
+            s_tracks(ui,slots[0],false,0,UI_GAP,2,widths,head);
+            s_cell_text(ui,head[0],reminder->name,UI_FONT_20,UI_BOLD,false);
+            s_cell_text(ui,head[1],amount,font,UI_BOLD,true);
+        }else s_cell_text(ui,slots[0],reminder->name,UI_FONT_20,UI_BOLD,false);
+        const flux_account_t *account=flux_book_account_const(&app->book,reminder->account_id);
+        s_join3(detail,sizeof(detail),account?account->name:s_tr(app,STR_AT_CONFIRMATION),
+                " · ",reminder->shift_business_day?s_tr(app,reminder->flow==(uint8_t)FLUX_FLOW_IN?
+                STR_SHIFT_IN_SHORT:STR_SHIFT_OUT_SHORT):flux_i18n_flow(app->settings.lang,(flux_flow_t)reminder->flow));
+        const int widths[]={0,184};
+        s_tracks(ui,slots[1],false,0,UI_GAP,2,widths,foot);
+        s_cell_text(ui,foot[0],detail,UI_FONT_12,UI_REGULAR,false);
+        ui_button(ui,foot[1],s_tr(app,STR_MARK_DONE),UI_BTN_PRIMARY);
+        ui_fill(ui,slots[2]);
+        s_hit(app,row,FLUX_ACT_ROW_REMINDER,reminder->rule_id);
     }
     s_page_controls(app, app->reminder_page, (uint8_t)pages, app->reminder_count, per_page, FLUX_ACT_PAGE_PREV,
                     FLUX_ACT_PAGE_NEXT);
