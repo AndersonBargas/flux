@@ -294,9 +294,67 @@ static void test_component_contracts(void)
     }
 }
 
+/* Optical ascent is centered while descenders keep their own safe space.
+ * Measure actual ink, not just the outer button or its dark background. */
+static void test_optical_controls(void)
+{
+    static uint8_t pixels[800*480/8];
+    const int modes[][3]={{800,480,1},{400,240,2},{480,800,1},{240,400,2}};
+    u8g2_t g;
+    for(unsigned i=0;i<sizeof(modes)/sizeof(modes[0]);++i){
+        const int w=modes[i][0],h=modes[i][1],scale=modes[i][2];
+        flux_canvas_setup(&g,pixels,w,h);
+        ui_t ui;
+        ui_init(&ui,&g,w*scale,h*scale,FLUX_LANG_PT,FLUX_CURRENCY_REAL);
+        ui_set_scale(&ui,scale);
+        const ui_rect_t area=ui_rect(24,80,ui.width-48,80);
+        for(int f=0;f<UI_FONT_COUNT;++f){
+            for(int weight=UI_REGULAR;weight<=UI_BOLD;++weight){
+                const ui_font_t font=(ui_font_t)f;
+                const ui_weight_t wt=(ui_weight_t)weight;
+                const ui_font_metrics_t m=ui_font_metrics(&ui,font,wt);
+                const int optical=ui_baseline(&ui,area,font,wt,UI_ALIGN_ASCENT_AXIS);
+                const int full=ui_baseline(&ui,area,font,wt,UI_ALIGN_FONT_BOX);
+                assert(optical>=full);
+                assert(optical-m.ascent>=area.y);
+                assert(optical+m.descent<=area.y+area.h);
+                const ui_rect_t tight=ui_rect(area.x,area.y,area.w,m.height);
+                assert(ui_baseline(&ui,tight,font,wt,UI_ALIGN_ASCENT_AXIS)==tight.y+m.ascent);
+            }
+        }
+        const char *labels[]={"MENU","1234","Salvar","Ação","Pago","gjpqy"};
+        for(unsigned j=0;j<sizeof(labels)/sizeof(labels[0]);++j){
+            const char *label=labels[j];
+            const ui_font_t font=UI_TYPE_BODY_STRONG;
+            const ui_font_metrics_t m=ui_font_metrics(&ui,font,UI_REGULAR);
+            ui_clear(&ui);
+            ui_text_centered(&ui,area,label,font,UI_REGULAR);
+            int lo,hi;
+            ink_y_bounds(pixels,w,scale,area,&lo,&hi);
+            const int optical=ui_baseline(&ui,area,font,UI_REGULAR,UI_ALIGN_ASCENT_AXIS)/scale;
+            assert(lo>=optical-m.ascent/scale-1);
+            assert(hi<=optical+m.descent/scale);
+            /* Caps/digits may differ from ascent by the accented top margin.
+             * Require the center within two physical pixels of the axis,
+             * allowing the difference between cap and ascent. */
+            if(j<2){
+                const int delta=lo+hi-(2*area.y+area.h)/scale+1;
+                const int tolerance=4+(m.ascent-m.cap_height)/scale;
+                assert(delta>=-tolerance&&delta<=tolerance);
+            }
+            ui_clear(&ui);
+            ui_button(&ui,area,label,UI_BTN_GHOST);
+            ink_y_bounds(pixels,w,scale,area,&lo,&hi);
+            assert(lo>area.y/scale&&hi<(area.y+area.h)/scale-1);
+        }
+        assert(ui.clay_fallbacks==0);
+    }
+}
+
 int main(void)
 {
     test_graphic_foundation();
+    test_optical_controls();
     test_component_contracts();
     test_header_geometry();
     test_home_rule();
