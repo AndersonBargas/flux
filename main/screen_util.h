@@ -105,17 +105,13 @@ static inline void s_header_delete(flux_app_t *app, const char *title)
 }
 
 static inline void s_page_controls(flux_app_t *app, uint8_t page, uint8_t pages,
+                                   int count, int per_page,
                                    flux_action_t prev_action, flux_action_t next_action)
 {
-    ui_page_footer(&app->ui, page, pages);
-    if (pages <= 1U) {
-        return;
-    }
-    const int y = app->height - 46;
-    const ui_rect_t prev = ui_rect(UI_MARGIN, y, 52, 36);
-    const ui_rect_t next = ui_rect(app->width - UI_MARGIN - 52, y, 52, 36);
-    s_hit(app, prev, prev_action, 0U);
-    s_hit(app, next, next_action, 0U);
+    ui_page_footer(&app->ui, page, pages, count, per_page);
+    if (pages <= 1U) return;
+    if (page > 0U) s_hit(app, ui_page_button_rect(&app->ui, false), prev_action, 0U);
+    if (page + 1U < pages) s_hit(app, ui_page_button_rect(&app->ui, true), next_action, 0U);
 }
 
 static inline void s_empty_state(flux_app_t *app, ui_icon_t icon, const char *title,
