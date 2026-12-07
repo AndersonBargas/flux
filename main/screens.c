@@ -525,11 +525,11 @@ static int rule_day(const flux_rule_form_t *form)
     return 1;
 }
 
-static void draw_day_stepper(flux_app_t *app,int y)
+static void draw_day_stepper(flux_app_t *app,ui_rect_t area)
 {
     ui_t *ui=&app->ui;
     ui_stepper_geometry_t g;
-    if(!ui_layout_stepper(ui,ui_rect(UI_MARGIN,y,ui->width-2*UI_MARGIN,UI_CONTROL_H),&g))return;
+    if(!ui_layout_stepper(ui,area,&g))return;
     ui_button(ui,g.minus,"-",UI_BTN_SECONDARY);
     ui_button(ui,g.plus,"+",UI_BTN_SECONDARY);
     s_hit(app,g.minus,FLUX_ACT_DAY_DEC,0U);
@@ -551,12 +551,11 @@ static void draw_rule_form(flux_app_t *app)
         s_header(app, flux_i18n(app->settings.lang,
                                 is_in ? STR_RULE_NEW_IN : STR_RULE_NEW_OUT), true);
     }
-    ui_rect_t fields[6];
+    ui_rect_t fields[5],save;
     const bool portrait=ui->height>ui->width;
-    const int heights[]={portrait?76:64,portrait?100:84,portrait?60:28,
-                         portrait?64:36,portrait?76:64,0};
-    s_layout(ui,ui_rect(UI_MARGIN,76,ui->width-2*UI_MARGIN,ui->height-96),
-             6,1,heights,portrait?14:8,fields);
+    const int label_h=ui_font_height(ui,UI_TYPE_CAPTION,UI_REGULAR);
+    const int heights[]={0,label_h+UI_SPACE_4+UI_CONTROL_H,portrait?64:28,portrait?64:36,0};
+    if(!form_layout(ui,heights,5,portrait?UI_SPACE_12:UI_SPACE_2,fields,&save))return;
     const flux_entry_t *entry = flux_book_entry_const(&app->book,
                                                       app->rule_form.entry_id);
     const ui_rect_t entry_rect = fields[0];
@@ -564,9 +563,11 @@ static void draw_rule_form(flux_app_t *app)
              entry != NULL ? entry->name : flux_i18n(app->settings.lang, STR_CHOOSE_ENTRY),
              entry == NULL, false, app->error_field == FLUX_FIELD_ENTRY_NAME);
     s_hit(app, entry_rect, FLUX_ACT_PICK_ENTRY_RULE, 0U);
-    ui_text(ui, UI_MARGIN, fields[1].y + 16, flux_i18n(app->settings.lang, STR_RULE_DAYS), UI_FONT_12,
-            UI_REGULAR);
-    draw_day_stepper(app, fields[1].y + 24);
+    ui_rect_t day[2];
+    const int day_sizes[]={label_h,UI_CONTROL_H};
+    s_tracks(ui,fields[1],true,0,UI_SPACE_4,2,day_sizes,day);
+    ui_label_box(ui,day[0],s_tr(app,STR_RULE_DAYS),UI_TYPE_CAPTION,UI_REGULAR,false,false,false);
+    draw_day_stepper(app,day[1]);
     ui_text_wrap(ui,fields[2],s_tr(app,STR_BUSINESS_DAY_HINT),UI_FONT_12,UI_REGULAR,false);
     const ui_rect_t check = fields[3];
     ui_checkbox(ui, check,
@@ -582,9 +583,7 @@ static void draw_rule_form(flux_app_t *app)
              flux_i18n(app->settings.lang, STR_RULE_ACCOUNT_NONE),
              account == NULL, false, false);
     s_hit(app, account_rect, FLUX_ACT_PICK_ACCOUNT_RULE, 0U);
-    const ui_rect_t save = ui_rect(fields[5].x, fields[5].y+fields[5].h-56, fields[5].w, 56);
-    ui_button(ui, save, flux_i18n(app->settings.lang, STR_SAVE), UI_BTN_PRIMARY);
-    s_hit(app, save, FLUX_ACT_SAVE_RULE, 0U);
+    form_save(app,save,s_tr(app,STR_SAVE),FLUX_ACT_SAVE_RULE);
 }
 
 bool flux_clay_txn_layout(flux_app_t *app, ui_rect_t *rects);
@@ -886,92 +885,92 @@ static void draw_reminders(flux_app_t *app)
 
 static void draw_txn_detail(flux_app_t *app)
 {
-    ui_t *ui = &app->ui;
-    s_header(app, flux_i18n(app->settings.lang, STR_TXN_DETAIL), true);
-    const flux_txn_t *txn = flux_book_txn_const(&app->book, app->detail_txn_id);
-    if (txn == NULL) {
-        return;
+    ui_t *ui=&app->ui;
+    s_header(app,s_tr(app,STR_TXN_DETAIL),true);
+    const flux_txn_t *txn=flux_book_txn_const(&app->book,app->detail_txn_id);
+    if(!txn)return;
+    const bool portrait=ui->height>ui->width;
+    const bool pending=txn->settled==0U;
+    const char *flow=flux_i18n_flow(app->settings.lang,(flux_flow_t)txn->flow);
+    const flux_account_t *account=flux_book_account_const(&app->book,txn->account_id);
+    char amount[48],date[40],due[40];
+    s_money_text(app,txn->flow==(uint8_t)FLUX_FLOW_IN?txn->amount_cents:-txn->amount_cents,
+                 true,amount,sizeof(amount));
+    flux_i18n_date_full(app->settings.lang,txn->date,date,sizeof(date));
+    const char *labels[]={s_tr(app,STR_DATE),s_tr(app,STR_ACCOUNT),s_tr(app,STR_TXN_TYPE),
+                          s_tr(app,STR_TXN_STATUS),s_tr(app,STR_TXN_OCCURRENCE)};
+    const char *values[]={date,account?account->name:s_tr(app,STR_NO_ACCOUNT),flow,
+        pending?s_tr(app,STR_PENDING):s_tr(app,txn->flow==(uint8_t)FLUX_FLOW_IN?STR_RECEIVED:STR_PAID),due};
+    const int count=flux_date_is_zero(txn->occurrence)?4:5;
+    if(count==5)flux_i18n_date_full(app->settings.lang,txn->occurrence,due,sizeof(due));
+    /* Hero, metadata and footer are one screen tree. No blank occurrence row.
+     * Landscape places the hero beside the metadata; portrait stacks them. */
+    ui_layout_node_t n[26]={
+        {.parent=-1,.vertical=true,.gap=UI_GAP},
+        {.parent=0,.vertical=portrait,.gap=UI_SPACE_16},
+        {.parent=1,.width=portrait?0:ui->width*2/5,.height=portrait?156:0,.vertical=true,.gap=UI_SPACE_8},
+        {.parent=2,.height=portrait?64:72},
+        {.parent=2,.height=portrait?48:64},
+        {.parent=2,.height=UI_RULE},
+        {.parent=1,.vertical=true,.gap=UI_SPACE_4},
+        {.parent=0,.height=UI_CONTROL_H,.gap=UI_GAP}
+    };
+    int used=8;
+    const int mark=pending?used++:-1;
+    if(pending)n[mark]=(ui_layout_node_t){.parent=7};
+    const int remove=used++;
+    n[remove]=(ui_layout_node_t){.parent=7};
+    int rows[5],left[5],right[5];
+    for(int i=0;i<count;++i){
+        rows[i]=used++;left[i]=used++;right[i]=used++;
+        n[rows[i]]=(ui_layout_node_t){.parent=6,.height=portrait?64:0,.gap=UI_SPACE_8,.center_y=true};
+        n[left[i]]=(ui_layout_node_t){.parent=rows[i],.width=portrait?132:104};
+        n[right[i]]=(ui_layout_node_t){.parent=rows[i]};
     }
-    char amount[48];
-    s_money_text(app, txn->flow == (uint8_t)FLUX_FLOW_IN ? txn->amount_cents :
-                 -txn->amount_cents, true, amount, sizeof(amount));
-    ui_text(ui, UI_MARGIN, 122, amount, UI_FONT_40, UI_BOLD);
-    const char *flow = flux_i18n_flow(app->settings.lang, (flux_flow_t)txn->flow);
-    const int chip_w = ui_text_width(ui, flow, UI_FONT_12, UI_BOLD) + 2*UI_CHIP_PAD;
-    ui_chip(ui, ui->width - UI_MARGIN - chip_w, 94, flow,
-            txn->flow == (uint8_t)FLUX_FLOW_IN);
-    ui_text_fit(ui, UI_MARGIN, 160, ui->width - UI_MARGIN * 2, txn->name, UI_FONT_24,
-                UI_BOLD);
-    ui_divider(ui, UI_MARGIN, 178, ui->width - UI_MARGIN * 2);
-    char date[40];
-    flux_i18n_date_full(app->settings.lang, txn->date, date, sizeof(date));
-    const flux_account_t *account = flux_book_account_const(&app->book,
-                                                            txn->account_id);
-    struct Row {
-        const char *label;
-        const char *value;
-    } rows[5];
-    int row_count = 0;
-    rows[row_count++] = (struct Row){flux_i18n(app->settings.lang, STR_DATE), date};
-    rows[row_count++] = (struct Row){flux_i18n(app->settings.lang, STR_ACCOUNT),
-        account != NULL ? account->name : flux_i18n(app->settings.lang, STR_NO_ACCOUNT)};
-    rows[row_count++] = (struct Row){flux_i18n(app->settings.lang, STR_TXN_TYPE), flow};
-    rows[row_count++] = (struct Row){flux_i18n(app->settings.lang, STR_TXN_STATUS),
-        txn->settled ? flux_i18n(app->settings.lang,
-            txn->flow == (uint8_t)FLUX_FLOW_IN ? STR_RECEIVED : STR_PAID) :
-        flux_i18n(app->settings.lang, STR_PENDING)};
-    char due[40];
-    if (!flux_date_is_zero(txn->occurrence)) {
-        flux_i18n_date_full(app->settings.lang, txn->occurrence, due, sizeof(due));
-        rows[row_count++] = (struct Row){flux_i18n(app->settings.lang,
-                                                  STR_TXN_OCCURRENCE), due};
+    ui_rect_t b[26];
+    /* 8 + 2 actions + 15 metadata nodes = 25 at most. */
+    if(!ui_component_layout(ui,ui_rect(UI_MARGIN,UI_HEADER_H+UI_SPACE_12,ui->width-2*UI_MARGIN,
+        ui->height-UI_HEADER_H-UI_SPACE_12-UI_MARGIN),n,used,b))return;
+    ui_label_box(ui,b[3],amount,UI_TYPE_DISPLAY,UI_BOLD,false,false,false);
+    ui_label_box(ui,b[4],txn->name,UI_TYPE_TITLE,UI_BOLD,false,false,false);
+    ui_fill(ui,b[5]);
+    for(int i=0;i<count;++i){
+        ui_label_box(ui,b[left[i]],labels[i],UI_TYPE_CAPTION,UI_REGULAR,false,false,false);
+        ui_label_box(ui,b[right[i]],values[i],UI_TYPE_BODY,UI_BOLD,true,false,false);
     }
-    ui_rect_t detail[7];
-    const int heights[]={34,34,34,34,34,0,46};
-    s_layout(ui,ui_rect(UI_MARGIN,188,ui->width-2*UI_MARGIN,ui->height-198),
-             7,1,heights,4,detail);
-    for (int i = 0; i < row_count; i++) {
-        const int y = detail[i].y;
-        ui_text(ui, UI_MARGIN, y + 18, rows[i].label, UI_FONT_12, UI_REGULAR);
-        ui_text_right(ui, ui_rect(200, y, ui->width - 224, 28), rows[i].value,
-                      UI_FONT_16, UI_BOLD);
+    if(pending){
+        form_save(app,b[mark],s_tr(app,txn->flow==(uint8_t)FLUX_FLOW_IN?STR_MARK_RECEIVED:STR_MARK_PAID),
+                  FLUX_ACT_SETTLE_MARK);
     }
-    if (txn->settled == 0U) {
-        const ui_rect_t mark = detail[5];
-        ui_button(ui, mark,
-                  flux_i18n(app->settings.lang,
-                            txn->flow == (uint8_t)FLUX_FLOW_IN ? STR_MARK_RECEIVED :
-                            STR_MARK_PAID), UI_BTN_PRIMARY);
-        s_hit(app, mark, FLUX_ACT_SETTLE_MARK, 0U);
-    }
-    const ui_rect_t remove = detail[6];
-    ui_button(ui, remove, flux_i18n(app->settings.lang, STR_DELETE_TXN),
-              UI_BTN_SECONDARY);
-    s_hit(app, remove, FLUX_ACT_SETTLE_DELETE, 0U);
+    ui_button(ui,b[remove],s_tr(app,STR_DELETE_TXN),UI_BTN_SECONDARY);
+    s_hit(app,b[remove],FLUX_ACT_SETTLE_DELETE,0U);
 }
 
 static void draw_settle(flux_app_t *app)
 {
     ui_t *ui = &app->ui;
     s_header(app, flux_i18n(app->settings.lang, STR_SETTLE_TITLE), true);
-    ui_rect_t fields[5];
+    ui_rect_t fields[4],confirm;
     const bool portrait=ui->height>ui->width;
-    const int heights[]={portrait?96:82,portrait?88:64,portrait?84:64,portrait?64:32,0};
-    s_layout(ui,ui_rect(UI_MARGIN,80,ui->width-2*UI_MARGIN,ui->height-100),
-             5,1,heights,portrait?20:12,fields);
+    const int heights[]={portrait?112:84,0,0,portrait?64:32};
+    if(!form_layout(ui,heights,4,portrait?UI_SPACE_12:UI_SPACE_4,fields,&confirm))return;
     const char *flow = flux_i18n_flow(app->settings.lang,
                                       (flux_flow_t)app->settle_form.flow);
     const int chip_w = ui_text_width(ui, flow, UI_FONT_12, UI_BOLD) + 2*UI_CHIP_PAD;
-    ui_text_fit(ui, UI_MARGIN, fields[0].y+36, ui->width - UI_MARGIN * 2 - chip_w - 16,
-                app->settle_form.name, UI_FONT_28, UI_BOLD);
-    ui_chip(ui, ui->width - UI_MARGIN - chip_w, fields[0].y+8, flow,
-            app->settle_form.flow == (uint8_t)FLUX_FLOW_IN);
+    ui_rect_t hero[2],head[2];
+    const int hero_sizes[]={0,ui_font_height(ui,UI_TYPE_BODY,UI_REGULAR)};
+    s_tracks(ui,fields[0],true,0,UI_SPACE_8,2,hero_sizes,hero);
+    const int widths[]={0,chip_w};
+    s_tracks(ui,hero[0],false,0,UI_GAP,2,widths,head);
+    ui_label_box(ui,head[0],app->settle_form.name,UI_TYPE_HEADLINE,UI_BOLD,false,false,false);
+    ui_chip(ui,head[1].x,head[1].y+(head[1].h-UI_CHIP_H)/2,flow,
+            app->settle_form.flow==(uint8_t)FLUX_FLOW_IN);
     char due_date[40];
     flux_i18n_date_full(app->settings.lang, app->settle_form.due, due_date,
                         sizeof(due_date));
     char due[64];
     s_join3(due, sizeof(due), flux_i18n(app->settings.lang, STR_DUE), " ", due_date);
-    ui_text(ui, UI_MARGIN, fields[0].y+66, due, UI_FONT_16, UI_REGULAR);
+    ui_label_box(ui,hero[1],due,UI_TYPE_BODY,UI_REGULAR,false,false,false);
     char amount[48];
     if (app->settle_form.amount_text[0] != '\0') {
         s_money_text(app, app->settle_form.amount_cents, false, amount, sizeof(amount));
@@ -992,9 +991,7 @@ static void draw_settle(flux_app_t *app)
              app->error_field == FLUX_FIELD_SETTLE_ACCOUNT);
     s_hit(app, account_rect, FLUX_ACT_PICK_ACCOUNT_SETTLE, 0U);
     ui_text_wrap(ui,fields[3],s_tr(app,STR_SETTLE_HINT),UI_FONT_12,UI_REGULAR,false);
-    const ui_rect_t confirm = ui_rect(fields[4].x,fields[4].y+fields[4].h-60,fields[4].w,60);
-    ui_button(ui, confirm, flux_i18n(app->settings.lang, STR_CONFIRM), UI_BTN_PRIMARY);
-    s_hit(app, confirm, FLUX_ACT_SAVE_SETTLE, 0U);
+    form_save(app,confirm,s_tr(app,STR_CONFIRM),FLUX_ACT_SAVE_SETTLE);
 }
 
 void flux_app_screens_render(flux_app_t *app)
