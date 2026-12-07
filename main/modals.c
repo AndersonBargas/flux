@@ -199,13 +199,18 @@ static void draw_amount_value(flux_app_t *app, ui_rect_t area)
     }
     text[used] = '\0';
     ui_font_t font = UI_FONT_40;
-    while(font > UI_FONT_12 && ui_text_width(ui, text, font, UI_BOLD)>area.w)
+    while(font > UI_FONT_12 && (ui_text_width(ui, text, font, UI_BOLD)>area.w - 8 ||
+                                ui_font_height(ui, font, UI_BOLD)>area.h))
         font = (ui_font_t)(font-1);
-    const int width = ui_text_width(ui, text, font, UI_BOLD);
-    if(width<=area.w)
-        ui_text(ui, area.x + area.w - width, area.y, text, font, UI_BOLD);
-    else
-        ui_text_fit(ui, area.x, area.y, area.w, text, font, UI_BOLD);
+    const char *shown = text;
+    while (*shown && ui_text_width(ui, shown, font, UI_BOLD) > area.w - 8)
+        ++shown; /* Currency symbols and numeric input are ASCII. */
+    const int width = ui_text_width(ui, shown, font, UI_BOLD);
+    const int baseline = ui_text_baseline(ui, area, font, UI_BOLD);
+    const int x = area.x + area.w - width - 8;
+    ui_text(ui, x, baseline, shown, font, UI_BOLD);
+    ui_fill(ui, ui_rect(x + width + 2, baseline - ui_font_ascent(ui, font, UI_BOLD),
+                       2, ui_font_height(ui, font, UI_BOLD)));
 }
 
 static void draw_keypad(flux_app_t *app)
@@ -215,8 +220,8 @@ static void draw_keypad(flux_app_t *app)
     const ui_rect_t card = ui_dialog_rect(ui, 540, 400);
     s_fill_white(ui, card);
     ui_frame_round(ui, card, 4, 2);
-    ui_text_fit(ui, card.x + 24, card.y + 34, card.w - 48, app->edit_label,
-                UI_FONT_16, UI_BOLD);
+    ui_text_fit(ui, card.x + 24, card.y + 30, card.w - 48, app->edit_label,
+                UI_FONT_12, UI_BOLD);
     if (app->edit_sign) {
         const ui_rect_t sign = ui_rect(card.x + 24, card.y + 50, 58, 36);
         ui_frame_round(ui, sign, 4, 1);
@@ -224,7 +229,9 @@ static void draw_keypad(flux_app_t *app)
                          UI_BOLD);
         s_hit(app, sign, FLUX_ACT_KP_SIGN, 0U);
     }
-    draw_amount_value(app, ui_rect(card.x + 90, card.y + 66, card.w - 114, 34));
+    const int value_x = card.x + (app->edit_sign ? 90 : 24);
+    draw_amount_value(app, ui_rect(value_x, card.y + 34,
+                                  card.x + card.w - 24 - value_x, 54));
     ui_divider(ui, card.x + 24, card.y + 92, card.w - 48);
     const int key_w = 158;
     const int key_h = 46;
@@ -476,6 +483,16 @@ static void draw_confirm(flux_app_t *app)
 
 void flux_screens_modals_render(flux_app_t *app)
 {
+    if (app->os_text_active) {
+        /* SolarOS keyboard covers the lower screen. Keep its live editor at
+         * the top, independently of the original field's position. */
+        ui_t *ui = &app->ui;
+        const ui_rect_t panel = ui_rect(0, 0, ui->width, 82);
+        s_fill_white(ui, panel);
+        ui_text_fit(ui, 24, 24, ui->width - 48, app->edit_label, UI_FONT_12, UI_BOLD);
+        draw_edit_value(app, ui_rect(24, 28, ui->width - 48, 44));
+        ui_divider(ui, 24, 80, ui->width - 48);
+    }
     switch (app->modal) {
     case FLUX_MODAL_TEXT:
         draw_keyboard(app);
