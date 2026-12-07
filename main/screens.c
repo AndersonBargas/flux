@@ -510,8 +510,12 @@ static void draw_entry_form(flux_app_t *app)
     }
     ui_rect_t fields[5],save;
     const bool portrait=ui->height>ui->width;
-    const int hint_h=ui_font_metrics(ui,UI_TYPE_CAPTION,UI_REGULAR).line_height*(portrait?3:2);
-    const int heights[]={UI_CONTROL_H,0,0,hint_h,hint_h};
+    const int width=ui->width-2*UI_MARGIN;
+    const int line_h=ui_font_metrics(ui,UI_TYPE_CAPTION,UI_REGULAR).line_height;
+    const int locked_h=ui_font_metrics(ui,UI_TYPE_CAPTION,UI_BOLD).line_height;
+    const int hint_h=line_h*(ui_text_width(ui,s_tr(app,STR_ENTRY_AMOUNT_HINT),UI_TYPE_CAPTION,UI_REGULAR)>width?2:1);
+    const int locked=locked_h*(ui_text_width(ui,s_tr(app,STR_TYPE_LOCKED),UI_TYPE_CAPTION,UI_BOLD)>width?2:1);
+    const int heights[]={editing?68:UI_CONTROL_H,0,0,editing?locked:hint_h,hint_h};
     if(!form_layout(ui,heights,editing?5:4,portrait?UI_SPACE_12:UI_SPACE_4,fields,&save))return;
     if (editing) {
         const ui_rect_t type = fields[0];
