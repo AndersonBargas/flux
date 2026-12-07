@@ -268,6 +268,28 @@ static void test_component_contracts(void)
         assert(page.page.x+page.page.w<page.next.x);
         assert(page.page.y+page.page.h<page.range.y);
         assert(page.prev.y==page.next.y&&page.prev.h==page.next.h);
+        ui_editor_geometry_t editor;
+        const ui_rect_t edit=ui_rect(UI_MARGIN,0,ui.width-2*UI_MARGIN,82);
+        for(int action=0;action<2;++action){
+            assert(ui_layout_editor(&ui,edit,action!=0,&editor));
+            assert(encloses(edit,editor.label)&&encloses(edit,editor.value));
+            assert(editor.label.y+editor.label.h<editor.value.y);
+            assert(editor.value.y+editor.value.h<editor.rule.y);
+            if(action)assert(editor.value.x+editor.value.w<editor.action.x);
+        }
+        ui_stepper_geometry_t step;
+        assert(ui_layout_stepper(&ui,ui_rect(UI_MARGIN,90,ui.width-2*UI_MARGIN,UI_CONTROL_H),&step));
+        assert(step.minus.x+step.minus.w+UI_GAP==step.value.x);
+        assert(step.value.x+step.value.w+UI_GAP==step.plus.x);
+        assert(step.value.y+step.value.h<step.rule.y);
+        ui_dialog_geometry_t dialog;
+        const ui_rect_t card=ui_dialog_rect(&ui,560,264);
+        assert(ui_layout_confirmation(&ui,card,"Excluir lançamento?",&dialog));
+        assert(encloses(card,dialog.title)&&encloses(card,dialog.message));
+        assert(dialog.title.y+dialog.title.h<dialog.message.y);
+        assert(dialog.message.y+dialog.message.h<dialog.cancel.y);
+        assert(dialog.cancel.x+dialog.cancel.w+UI_GAP==dialog.confirm.x);
+        assert(dialog.cancel.y==dialog.confirm.y&&dialog.cancel.h==dialog.confirm.h);
         assert(ui.clay_fallbacks==0);
     }
 }
