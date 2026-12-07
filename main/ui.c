@@ -72,6 +72,7 @@ void ui_init(ui_t *ui, u8g2_t *g, int width, int height, flux_lang_t lang,
     ui->scale = 1;
     ui->clay_layouts=0;
     ui->clay_fallbacks=0;
+    ui->header_back=ui->header_action=ui->header_title=ui->header_divider=ui_rect(0,0,0,0);
     u8g2_SetFontMode(g, 1);
     u8g2_SetFontPosBaseline(g);
     u8g2_SetDrawColor(g, 1);
@@ -581,22 +582,36 @@ void ui_icon_button(ui_t *ui, ui_rect_t rect, ui_icon_t icon, bool filled)
                            glyph,glyph),filled);
 }
 
+bool flux_clay_header(ui_t *ui,const char *title,bool back,bool action,
+                      ui_rect_t *back_rect,ui_rect_t *action_rect,
+                      ui_rect_t *title_rect,ui_rect_t *divider_rect);
+
 void ui_header(ui_t *ui, const char *title, bool back, bool action)
 {
-    if (back) {
-        ui_icon(ui, UI_ICON_BACK, ui_rect(24, 16, 30, 30), false);
+    if(!flux_clay_header(ui,title,back,action,&ui->header_back,&ui->header_action,
+                         &ui->header_title,&ui->header_divider)){
+        const int x=back?UI_MARGIN+40+UI_GAP:UI_MARGIN;
+        ui->header_back=back?ui_rect(UI_MARGIN,7,40,48):ui_rect(0,0,0,0);
+        ui->header_action=action?ui_rect(ui->width-UI_MARGIN-48,7,48,48):ui_rect(0,0,0,0);
+        ui->header_title=ui_rect(x,0,ui->width-UI_MARGIN-x-(action?48+UI_GAP:0),62);
+        ui->header_divider=ui_rect(UI_MARGIN,62,ui->width-2*UI_MARGIN,2);
     }
-    const int ascent = ui_font_ascent(ui, UI_FONT_24, UI_BOLD);
-    const int height = ui_font_height(ui, UI_FONT_24, UI_BOLD);
-    (void)ascent; (void)height;
-    const int x = back ? 64 : UI_MARGIN;
-    const int available=ui->width-x-(action?72:UI_MARGIN);
+    const ui_rect_t title_box=ui->header_title;
     ui_font_t font=UI_FONT_24;
-    while (font>UI_FONT_12 && ui_text_width(ui,title,font,UI_BOLD)>available)
+    while(font>UI_FONT_12 &&
+          (ui_text_width(ui,title,font,UI_BOLD)>title_box.w ||
+           ui_font_height(ui,font,UI_BOLD)>title_box.h))
         font=(ui_font_t)(font-1);
-    ui_text_fit(ui,x,baseline_for(ui,ui_rect(x,0,available,UI_HEADER_H-8),
-                                  font,UI_BOLD),available,title,font,UI_BOLD);
-    ui_divider(ui, UI_MARGIN, UI_HEADER_H - 4, ui->width - UI_MARGIN * 2);
+    /* Text and glyph use the same center of the Clay content row. */
+    ui_text_fit(ui,title_box.x,baseline_for(ui,title_box,font,UI_BOLD),
+                title_box.w,title,font,UI_BOLD);
+    if(back){
+        const ui_rect_t r=ui->header_back;
+        const int glyph=28;
+        ui_icon(ui,UI_ICON_BACK,ui_rect(r.x+(r.w-glyph)/2,r.y+(r.h-glyph)/2,
+                                       glyph,glyph),false);
+    }
+    ui_fill(ui,ui->header_divider);
 }
 
 void ui_text_wrap(ui_t *ui, ui_rect_t rect, const char *text, ui_font_t font,
