@@ -792,7 +792,7 @@ static void draw_balance(flux_app_t *app)
     const int count_width = ui_text_width(ui, count_line, UI_FONT_12, UI_BOLD);
     ui_text(ui, total_card.x + total_card.w - count_width,
                      total_card.y + 30, count_line, UI_FONT_12, UI_BOLD);
-    const int stride=ui->height>ui->width?90:64;
+    const int stride=ui->height>ui->width?90:78;
     const int per_page=ui_page_capacity(ui->height,198,stride);
     const int pages = (app->book.account_count + per_page - 1) / per_page;
     if (app->balance_page >= pages) {
