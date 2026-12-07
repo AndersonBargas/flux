@@ -662,35 +662,64 @@ void ui_text_wrap(ui_t *ui, ui_rect_t rect, const char *text, ui_font_t font,
 void ui_field(ui_t *ui, ui_rect_t rect, const char *label, const char *value,
               bool placeholder, bool focused, bool invalid)
 {
-    ui_line(ui, rect.x, rect.y + rect.h - 2, rect.x + rect.w - 1,
-            rect.y + rect.h - 2, (focused || invalid) ? 4 : 1);
-    const bool has_label = label && label[0];
-    const ui_weight_t weight = placeholder ? UI_REGULAR : UI_BOLD;
-    ui_font_t font = placeholder ? UI_FONT_16 : UI_FONT_20;
-    const int content_h=rect.h>88?88:rect.h;
-    const int top=rect.y+((rect.h-content_h)/2);
-    const int bottom=top+content_h-8;
-    if (has_label) {
-        ui_text_fit(ui, rect.x+4, top+20, rect.w-12,
-                    label, UI_FONT_12, UI_REGULAR);
-        if (rect.h < 68) font = UI_FONT_12;
-    }
-    while (font > UI_FONT_12 && ui_text_width(ui,value,font,weight)>rect.w-12)
+    const bool has_label=label && label[0];
+    const ui_weight_t weight=placeholder?UI_REGULAR:UI_BOLD;
+    ui_font_t font=placeholder?UI_FONT_16:UI_FONT_20;
+    const int label_h=has_label?ui_font_height(ui,UI_FONT_12,UI_REGULAR):0;
+    const int line_h=(focused||invalid)?4:2;
+    const int width=rect.w-8;
+    while(font>UI_FONT_12 &&
+          (ui_text_width(ui,value,font,weight)>width ||
+           ui_font_height(ui,font,weight)+label_h+line_h+6>rect.h))
         font=(ui_font_t)(font-1);
-    ui_text_fit(ui,rect.x+4,bottom,rect.w-12,value,font,weight);
+    const int value_h=ui_font_height(ui,font,weight);
+    const int gap=rect.h>=label_h+value_h+line_h+12?6:2;
+    const int rule_gap=rect.h>=label_h+value_h+line_h+gap+8?8:2;
+    const int sizes[]={0,line_h};
+    ui_rect_t outer[2];
+    if(!flux_clay_tracks(ui,rect,true,0,rule_gap,2,sizes,outer)){
+        outer[0]=ui_rect(rect.x,rect.y,rect.w,rect.h-line_h-rule_gap);
+        outer[1]=ui_rect(rect.x,rect.y+rect.h-line_h,rect.w,line_h);
+    }
+    /* The label/value stack is centered as a group; the divider is an
+     * independent track, never painted through the content. */
+    const int group_h=label_h+value_h+(has_label?gap:0);
+    ui_rect_t group=ui_rect(rect.x+4,outer[0].y+(outer[0].h-group_h)/2,
+                            width,group_h);
+    if(group.y<outer[0].y) group.y=outer[0].y;
+    if(group.h>outer[0].h) group.h=outer[0].h;
+    ui_rect_t cells[2];
+    if(has_label){
+        const int text_sizes[]={label_h,0};
+        if(!flux_clay_tracks(ui,group,true,0,gap,2,text_sizes,cells)){
+            cells[0]=ui_rect(group.x,group.y,group.w,label_h);
+            cells[1]=ui_rect(group.x,group.y+label_h+gap,group.w,group.h-label_h-gap);
+        }
+        ui_text_fit(ui,cells[0].x,baseline_for(ui,cells[0],UI_FONT_12,UI_REGULAR),
+                    cells[0].w,label,UI_FONT_12,UI_REGULAR);
+    }else cells[1]=group;
+    ui_text_fit(ui,cells[1].x,baseline_for(ui,cells[1],font,weight),
+                cells[1].w,value,font,weight);
+    ui_fill(ui,outer[1]);
 }
 
 void ui_checkbox(ui_t *ui, ui_rect_t rect, const char *label, bool checked)
 {
-    const int box = 30;
-    const int bx = rect.x;
-    const int by = rect.y + (rect.h - box) / 2;
+    const int box=30;
+    const int sizes[]={box,0};
+    ui_rect_t slots[2];
+    if(!flux_clay_tracks(ui,rect,false,0,UI_GAP,2,sizes,slots)){
+        slots[0]=ui_rect(rect.x,rect.y,box,rect.h);
+        slots[1]=ui_rect(rect.x+box+UI_GAP,rect.y,rect.w-box-UI_GAP,rect.h);
+    }
+    const int bx=slots[0].x;
+    const int by=slots[0].y+(slots[0].h-box)/2;
     ui_frame_round(ui, ui_rect(bx, by, box, box), 2, 2);
     if (checked) {
         ui_fill_round(ui, ui_rect(bx, by, box, box), 2);
         ui_icon(ui, UI_ICON_CHECK, ui_rect(bx + 4, by + 4, box - 8, box - 8), true);
     }
-    const ui_rect_t label_rect=ui_rect(bx+box+12,rect.y,rect.w-box-12,rect.h);
+    const ui_rect_t label_rect=slots[1];
     const ui_font_t font=UI_FONT_16;
     if(ui_text_width(ui,label,font,UI_REGULAR)>label_rect.w && rect.h>=60)
         ui_text_wrap(ui,label_rect,label,UI_FONT_12,UI_REGULAR,false);
