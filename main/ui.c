@@ -599,6 +599,51 @@ void ui_header(ui_t *ui, const char *title, bool back, bool action)
     ui_divider(ui, UI_MARGIN, UI_HEADER_H - 4, ui->width - UI_MARGIN * 2);
 }
 
+void ui_text_wrap(ui_t *ui, ui_rect_t rect, const char *text, ui_font_t font,
+                  ui_weight_t weight, bool centered)
+{
+    if (!text || rect.w<=0 || rect.h<=0) return;
+    const int line_h=ui_font_height(ui,font,weight)+2;
+    const int lines=rect.h/line_h;
+    if (lines<1) {
+        if(centered) ui_text_fit_centered(ui,rect,text,font,weight);
+        else ui_text_fit(ui,rect.x,ui_text_baseline(ui,rect,font,weight),rect.w,text,font,weight);
+        return;
+    }
+    for(int line=0;line<lines && *text;++line){
+        while(*text==' ') ++text;
+        if(!*text) break;
+        const ui_rect_t slot=ui_rect(rect.x,rect.y+line*line_h,rect.w,line_h);
+        if(line==lines-1 || ui_text_width(ui,text,font,weight)<=rect.w){
+            if(centered) ui_text_fit_centered(ui,slot,text,font,weight);
+            else ui_text_fit(ui,slot.x,ui_text_baseline(ui,slot,font,weight),slot.w,text,font,weight);
+            break;
+        }
+        char part[192];
+        size_t n=0,fit=0,space=0;
+        while(text[n] && n<sizeof(part)-1){
+            ++n;
+            while(text[n] && ((unsigned char)text[n]&0xc0U)==0x80U) ++n;
+            if(n>=sizeof(part)) break;
+            for(size_t j=0;j<n;++j) part[j]=text[j];
+            part[n]=0;
+            if(ui_text_width(ui,part,font,weight)>rect.w) break;
+            fit=n;
+            if(text[n]==' ') space=n;
+        }
+        if(space) fit=space;
+        if(!fit){
+            ui_text_fit(ui,slot.x,ui_text_baseline(ui,slot,font,weight),slot.w,text,font,weight);
+            break;
+        }
+        for(size_t j=0;j<fit;++j) part[j]=text[j];
+        part[fit]=0;
+        if(centered) ui_text_fit_centered(ui,slot,part,font,weight);
+        else ui_text(ui,slot.x,ui_text_baseline(ui,slot,font,weight),part,font,weight);
+        text+=fit;
+    }
+}
+
 void ui_field(ui_t *ui, ui_rect_t rect, const char *label, const char *value,
               bool placeholder, bool focused, bool invalid)
 {
@@ -607,9 +652,11 @@ void ui_field(ui_t *ui, ui_rect_t rect, const char *label, const char *value,
     const bool has_label = label && label[0];
     const ui_weight_t weight = placeholder ? UI_REGULAR : UI_BOLD;
     ui_font_t font = placeholder ? UI_FONT_16 : UI_FONT_20;
-    const int bottom = rect.y + rect.h - 8;
+    const int content_h=rect.h>88?88:rect.h;
+    const int top=rect.y+((rect.h-content_h)/2);
+    const int bottom=top+content_h-8;
     if (has_label) {
-        ui_text_fit(ui, rect.x+4, rect.y+20, rect.w-12,
+        ui_text_fit(ui, rect.x+4, top+20, rect.w-12,
                     label, UI_FONT_12, UI_REGULAR);
         if (rect.h < 68) font = UI_FONT_12;
     }
@@ -628,10 +675,17 @@ void ui_checkbox(ui_t *ui, ui_rect_t rect, const char *label, bool checked)
         ui_fill_round(ui, ui_rect(bx, by, box, box), 2);
         ui_icon(ui, UI_ICON_CHECK, ui_rect(bx + 4, by + 4, box - 8, box - 8), true);
     }
-    const ui_font_t font = UI_FONT_16;
-    const int baseline = baseline_for(ui, rect, font, UI_REGULAR);
-    ui_text_fit(ui, bx + box + 12, baseline, rect.w - box - 12, label, font,
-                UI_REGULAR);
+    const ui_rect_t label_rect=ui_rect(bx+box+12,rect.y,rect.w-box-12,rect.h);
+    const ui_font_t font=UI_FONT_16;
+    if(ui_text_width(ui,label,font,UI_REGULAR)>label_rect.w && rect.h>=60)
+        ui_text_wrap(ui,label_rect,label,UI_FONT_12,UI_REGULAR,false);
+    else {
+        ui_font_t fitted=font;
+        while(fitted>UI_FONT_12 && ui_text_width(ui,label,fitted,UI_REGULAR)>label_rect.w)
+            fitted=(ui_font_t)(fitted-1);
+        ui_text_fit(ui,label_rect.x,baseline_for(ui,label_rect,fitted,UI_REGULAR),
+                    label_rect.w,label,fitted,UI_REGULAR);
+    }
 }
 
 void ui_segment(ui_t *ui, ui_rect_t rect, const char *left, const char *right,
