@@ -736,46 +736,55 @@ static void draw_timeline(flux_app_t *app)
         }
         const flux_txn_t *txn = &app->book.txns[index];
         const ui_rect_t row = rows[i];
-        ui_divider(ui, row.x, row.y + row.h - 1, row.w);
-        const int date_x = row.x + 10;
-        const int date_w = ui->width < 600 ? 44 : 76;
-        const int date_end = 18 + date_w;
-        const int name_offset = date_end + 12;
+        ui_rect_t outer[2],columns[3],date_slots[2],content[4],head[2],foot[2];
+        const int outer_sizes[]={0,2};
+        s_tracks(ui,row,true,0,6,2,outer_sizes,outer);
+        const int date_w=portrait?60:88;
+        const int widths[]={date_w,2,0};
+        s_tracks(ui,outer[0],false,0,10,3,widths,columns);
+        const int date_sizes[]={0,ui_font_height(ui,UI_FONT_12,UI_BOLD)};
+        s_tracks(ui,columns[0],true,0,2,2,date_sizes,date_slots);
         char day[8];
-        s_int_text(txn->date.day, day, sizeof(day));
-        ui_text_centered(ui, ui_rect(date_x, row.y + 12, date_w, 32), day, UI_FONT_28,
-                         UI_BOLD);
-        ui_text_centered(ui, ui_rect(date_x, row.y + 44, date_w, 20),
-                         flux_i18n_month_short(app->settings.lang, txn->date.month),
-                         UI_FONT_12, UI_BOLD);
-        ui_line(ui, row.x + date_end, row.y + 14, row.x + date_end, row.y + row.h - 14, 1);
-        char amount[48];
-        s_money_text(app, txn->flow == (uint8_t)FLUX_FLOW_IN ? txn->amount_cents :
-                     -txn->amount_cents, true, amount, sizeof(amount));
-        const ui_font_t amount_font = amount_font_for(ui, amount, row.w / 2 - 20, UI_FONT_20);
-        const char *status = txn->settled ? flux_i18n(app->settings.lang,
-            txn->flow == (uint8_t)FLUX_FLOW_IN ? STR_RECEIVED : STR_PAID) :
-            flux_i18n(app->settings.lang, STR_PENDING);
-        int right_width = ui_text_width(ui, amount, amount_font, UI_BOLD);
-        const int status_width = ui_text_width(ui, status, UI_FONT_12, UI_BOLD);
-        if (status_width > right_width) right_width = status_width;
-        const int right_x = row.x + row.w - 12 - right_width;
-        const int name_width = portrait?row.w-name_offset-12:right_x-row.x-name_offset-12;
-        ui_text_fit(ui, row.x + name_offset, row.y + 30, name_width, txn->name, UI_FONT_20,
-                    UI_BOLD);
-        const flux_account_t *account = flux_book_account_const(&app->book,
-                                                                txn->account_id);
-        char detail[96];
-        s_join3(detail, sizeof(detail), account != NULL ? account->name :
-                flux_i18n(app->settings.lang, STR_NO_ACCOUNT), " · ",
-                txn->rule_id != 0U ? flux_i18n(app->settings.lang, STR_RECURRING) :
-                flux_i18n_flow(app->settings.lang, (flux_flow_t)txn->flow));
-        ui_text_fit(ui,row.x+name_offset,row.y+(portrait?86:56),
-                    portrait?row.w-name_offset-status_width-24:name_width,detail,UI_FONT_12,UI_REGULAR);
-        ui_text(ui, row.x + row.w - 12 - ui_text_width(ui, amount, amount_font, UI_BOLD),
-                row.y + (portrait?58:30), amount, amount_font, UI_BOLD);
-        ui_text(ui, row.x + row.w - 12 - status_width, row.y + (portrait?86:56), status,
-                UI_FONT_12, UI_BOLD);
+        s_int_text(txn->date.day,day,sizeof(day));
+        ui_font_t date_font=UI_FONT_28;
+        while(date_font>UI_FONT_12 && (ui_font_height(ui,date_font,UI_BOLD)>date_slots[0].h ||
+              ui_text_width(ui,day,date_font,UI_BOLD)>date_slots[0].w))
+            date_font=(ui_font_t)(date_font-1);
+        ui_text_fit_centered(ui,date_slots[0],day,date_font,UI_BOLD);
+        ui_text_fit_centered(ui,date_slots[1],flux_i18n_month_short(app->settings.lang,txn->date.month),
+                             UI_FONT_12,UI_BOLD);
+        ui_fill(ui,columns[1]);
+        char amount[48],detail[96];
+        s_money_text(app,txn->flow==(uint8_t)FLUX_FLOW_IN?txn->amount_cents:-txn->amount_cents,
+                     true,amount,sizeof(amount));
+        const char *status=txn->settled?s_tr(app,txn->flow==(uint8_t)FLUX_FLOW_IN?STR_RECEIVED:STR_PAID):
+                            s_tr(app,STR_PENDING);
+        const flux_account_t *account=flux_book_account_const(&app->book,txn->account_id);
+        s_join3(detail,sizeof(detail),account?account->name:s_tr(app,STR_NO_ACCOUNT)," · ",
+                txn->rule_id?s_tr(app,STR_RECURRING):flux_i18n_flow(app->settings.lang,(flux_flow_t)txn->flow));
+        const int meta=ui_font_height(ui,UI_FONT_12,UI_REGULAR);
+        const int status_w=ui_text_width(ui,status,UI_FONT_12,UI_BOLD);
+        const int foot_sizes[]={0,status_w};
+        if(portrait){
+            const int sizes[]={0,0,meta};
+            s_tracks(ui,columns[2],true,0,4,3,sizes,content);
+            s_cell_text(ui,content[0],txn->name,UI_FONT_20,UI_BOLD,false);
+            s_cell_text(ui,content[1],amount,UI_FONT_20,UI_BOLD,true);
+            s_tracks(ui,content[2],false,0,8,2,foot_sizes,foot);
+        }else{
+            const int sizes[]={0,meta};
+            s_tracks(ui,columns[2],true,0,4,2,sizes,content);
+            ui_font_t font=amount_font_for(ui,amount,columns[2].w/2,UI_FONT_20);
+            while(font>UI_FONT_12 && ui_font_height(ui,font,UI_BOLD)>content[0].h)font=(ui_font_t)(font-1);
+            const int head_sizes[]={0,ui_text_width(ui,amount,font,UI_BOLD)};
+            s_tracks(ui,content[0],false,0,UI_GAP,2,head_sizes,head);
+            s_cell_text(ui,head[0],txn->name,UI_FONT_20,UI_BOLD,false);
+            s_cell_text(ui,head[1],amount,font,UI_BOLD,true);
+            s_tracks(ui,content[1],false,0,8,2,foot_sizes,foot);
+        }
+        s_cell_text(ui,foot[0],detail,UI_FONT_12,UI_REGULAR,false);
+        s_cell_text(ui,foot[1],status,UI_FONT_12,UI_BOLD,true);
+        ui_fill(ui,outer[1]);
         s_hit(app, row, FLUX_ACT_ROW_TXN, txn->id);
     }
     s_page_controls(app, app->timeline_page, (uint8_t)pages, app->book.txn_count, per_page, FLUX_ACT_PAGE_PREV,
