@@ -21,29 +21,6 @@ static void key_button(flux_app_t *app, ui_rect_t rect, const char *label,
     s_hit(app, rect, action, id);
 }
 
-static void draw_edit_value(flux_app_t *app, ui_rect_t area)
-{
-    ui_t *ui = &app->ui;
-    const int max_width = area.w - 8;
-    const char *text = app->edit_text;
-    size_t start = 0U;
-    const size_t length = flux_str_len(text);
-    while (start < length &&
-           ui_text_width(ui, text + start, UI_FONT_20, UI_BOLD) > max_width) {
-        start++;
-        while (start < length && ((unsigned char)text[start] & 0xC0U) == 0x80U) {
-            start++;
-        }
-    }
-    const char *shown = text + start;
-    const int width = ui_text_width(ui, shown, UI_FONT_20, UI_BOLD);
-    const int baseline = ui_text_baseline(ui, area, UI_FONT_20, UI_BOLD);
-    ui_text(ui, area.x, baseline, shown, UI_FONT_20, UI_BOLD);
-    const int cursor_x = area.x + width + 2;
-    const int ascent = ui_font_ascent(ui, UI_FONT_20, UI_BOLD);
-    ui_fill(ui, ui_rect(cursor_x, baseline - ascent, 2,
-                       ui_font_height(ui, UI_FONT_20, UI_BOLD)));
-}
 
 static void draw_keyboard(flux_app_t *app)
 {
@@ -58,7 +35,7 @@ static void draw_keyboard(flux_app_t *app)
     if(!ui_layout_editor(ui,ui_rect(UI_MARGIN,sheet.y+UI_RULE,
                                    ui->width-2*UI_MARGIN,78),true,&editor))return;
     ui_label_box(ui,editor.label,app->edit_label,UI_TYPE_CAPTION,UI_BOLD,false,false,false);
-    draw_edit_value(app,editor.value);
+    ui_editor_value(ui,editor.value,app->edit_text);
     key_button(app,editor.action,s_tr(app,STR_DONE),FLUX_ACT_KB_DONE,0U,true,false);
     ui_fill(ui,editor.rule);
 
@@ -468,7 +445,7 @@ static void draw_confirm(flux_app_t *app)
     }
     ui_dialog_geometry_t dialog;
     if(!ui_layout_confirmation(ui,card,title,&dialog))return;
-    ui_label_box(ui,dialog.title,title,dialog.title_font,UI_BOLD,false,true,false);
+    ui_control_label(ui,dialog.title,title,dialog.title_font,UI_BOLD,false);
     ui_text_wrap(ui,dialog.message,hint,UI_TYPE_BODY,UI_REGULAR,true);
     const ui_rect_t cancel=dialog.cancel,confirm=dialog.confirm;
     ui_button(ui, cancel, flux_i18n(app->settings.lang, STR_CANCEL), UI_BTN_SECONDARY);
@@ -488,7 +465,7 @@ void flux_screens_modals_render(flux_app_t *app)
         ui_editor_geometry_t editor;
         if(ui_layout_editor(ui,ui_rect(UI_MARGIN,0,ui->width-2*UI_MARGIN,panel.h),false,&editor)){
             ui_label_box(ui,editor.label,app->edit_label,UI_TYPE_CAPTION,UI_BOLD,false,false,false);
-            draw_edit_value(app,editor.value);
+            ui_editor_value(ui,editor.value,app->edit_text);
             ui_fill(ui,editor.rule);
         }
     }
