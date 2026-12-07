@@ -147,12 +147,48 @@ void ui_icon_tile(ui_t *ui, ui_rect_t rect, ui_icon_t icon, bool badge);
 void ui_button(ui_t *ui, ui_rect_t rect, const char *label, ui_button_style_t style);
 void ui_icon_button(ui_t *ui, ui_rect_t rect, ui_icon_t icon, bool filled);
 void ui_header(ui_t *ui, const char *title, bool back, bool action);
+/* A declarative component tree. Parent indices precede their children.
+ * width/height: 0 = GROW, -1 = FIT, positive = FIXED. Layout only. */
+typedef struct {
+    int parent, width, height;
+    int pad_x, pad_y, gap;
+    bool vertical, center_x, center_y;
+} ui_layout_node_t;
+
+bool ui_component_layout(ui_t *ui, ui_rect_t area,
+                         const ui_layout_node_t *nodes, int count,
+                         ui_rect_t *boxes);
+
+typedef struct { ui_rect_t hit[2], face[2], label[2]; } ui_segment_geometry_t;
+typedef struct { ui_rect_t hit, label, value, rule; ui_font_t value_font; } ui_field_geometry_t;
+typedef struct { ui_rect_t hit, content, mark, label; } ui_checkbox_geometry_t;
+typedef struct { ui_rect_t hit, label, glyph; } ui_button_geometry_t;
+typedef struct { ui_rect_t prev, next, page, range; } ui_pagination_geometry_t;
+
+bool ui_layout_button(ui_t *ui, ui_rect_t rect, const char *label,
+                      ui_font_t font, ui_weight_t weight, bool icon,
+                      ui_button_geometry_t *out);
+bool ui_layout_field(ui_t *ui, ui_rect_t rect, const char *label,
+                     const char *value, bool placeholder, bool active,
+                     ui_field_geometry_t *out);
+bool ui_layout_checkbox(ui_t *ui, ui_rect_t rect, ui_checkbox_geometry_t *out);
+bool ui_layout_segment(ui_t *ui, ui_rect_t rect, ui_segment_geometry_t *out);
+bool ui_layout_pagination(ui_t *ui, ui_pagination_geometry_t *out);
+bool ui_layout_row(ui_t *ui, ui_rect_t row, int metadata_rows, ui_rect_t *slots);
+ui_rect_t ui_empty_state(ui_t *ui, ui_rect_t area, ui_icon_t icon,
+                         const char *title, const char *hint, const char *cta);
+ui_font_t ui_fit_font(ui_t *ui, ui_rect_t rect, const char *text,
+                      ui_font_t preferred, ui_weight_t weight);
+void ui_label_box(ui_t *ui, ui_rect_t rect, const char *text,
+                  ui_font_t preferred, ui_weight_t weight,
+                  bool right, bool centered, bool inverse);
+
 bool flux_clay_tracks(ui_t *ui, ui_rect_t area, bool vertical, int padding,
                       int gap, int count, const int *sizes, ui_rect_t *out);
 void ui_field(ui_t *ui, ui_rect_t rect, const char *label, const char *value,
               bool placeholder, bool focused, bool invalid);
 void ui_checkbox(ui_t *ui, ui_rect_t rect, const char *label, bool checked);
-void ui_segment(ui_t *ui, ui_rect_t rect, const char *left, const char *right,
+ui_segment_geometry_t ui_segment(ui_t *ui, ui_rect_t rect, const char *left, const char *right,
                 int selected);
 void ui_chip(ui_t *ui, int x, int y, const char *text, bool filled);
 void ui_money(ui_t *ui, ui_rect_t rect, int64_t cents, ui_font_t font,
@@ -167,4 +203,4 @@ static inline int ui_page_capacity(int height, int top, int stride)
     return count > 0 ? count : 1;
 }
 ui_rect_t ui_page_button_rect(ui_t *ui, bool next);
-void ui_page_footer(ui_t *ui, int page, int page_count, int count, int per_page);
+ui_pagination_geometry_t ui_page_footer(ui_t *ui, int page, int page_count, int count, int per_page);
