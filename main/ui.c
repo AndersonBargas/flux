@@ -190,47 +190,53 @@ static size_t utf8_step_back(const char *text, size_t length)
     return index;
 }
 
-void ui_text_fit(ui_t *ui, int x, int baseline, int max_width, const char *text,
-                 ui_font_t font, ui_weight_t weight)
+/* Return the actual visible string so all alignment modes use its width.
+ * Truncate only at UTF-8 boundaries, including inputs longer than the buffer. */
+static const char *fit_text(ui_t *ui, const char *text, int max_width,
+                            ui_font_t font, ui_weight_t weight,
+                            char *buffer, size_t capacity)
 {
-    ui_set_font(ui, font, weight);
-    if (text == NULL || max_width <= 0) {
-        return;
-    }
-    const int max_pixels = max_width / (ui->scale > 1 ? ui->scale : 1);
-    if ((int)u8g2_GetUTF8Width(ui->g, text) <= max_pixels) {
-        ui_text(ui, x, baseline, text, font, weight);
-        return;
-    }
+    if (!text || max_width <= 0 || capacity < 4U) return NULL;
+    if (ui_text_width(ui, text, font, weight) <= max_width) return text;
+    if (ui_text_width(ui, "...", font, weight) > max_width) return NULL;
+
     size_t length = flux_str_len(text);
-    while (length > 0U) {
+    const size_t limit = capacity - 4U;
+    if (length > limit) {
+        length = limit;
+        while (length > 0U && ((unsigned char)text[length] & 0xC0U) == 0x80U)
+            length--;
+    } else {
         length = utf8_step_back(text, length);
-        char buffer[192];
-        if (length + 3U >= sizeof(buffer)) {
-            return;
-        }
-        for (size_t i = 0U; i < length; i++) {
-            buffer[i] = text[i];
-        }
+    }
+    for (;;) {
+        for (size_t i = 0; i < length; i++) buffer[i] = text[i];
         buffer[length] = '.';
         buffer[length + 1U] = '.';
         buffer[length + 2U] = '.';
         buffer[length + 3U] = '\0';
-        if ((int)u8g2_GetUTF8Width(ui->g, buffer) <= max_pixels) {
-            ui_text(ui, x, baseline, buffer, font, weight);
-            return;
-        }
+        if (ui_text_width(ui, buffer, font, weight) <= max_width) return buffer;
+        if (length == 0U) return NULL;
+        length = utf8_step_back(text, length);
     }
-    if ((int)u8g2_GetUTF8Width(ui->g, "...") <= max_pixels)
-        ui_text(ui, x, baseline, "...", font, weight);
 }
+
+void ui_text_fit(ui_t *ui, int x, int baseline, int max_width, const char *text,
+                 ui_font_t font, ui_weight_t weight)
+{
+    char buffer[192];
+    const char *shown = fit_text(ui, text, max_width, font, weight,
+                                 buffer, sizeof(buffer));
+    if (shown) ui_text(ui, x, baseline, shown, font, weight);
+}
+
 void ui_text_fit_centered(ui_t *ui, ui_rect_t rect, const char *text, ui_font_t font,
                           ui_weight_t weight)
 {
-    const int width = ui_text_width(ui, text, font, weight);
-    const int draw_width = width > rect.w ? rect.w : width;
-    const int x = rect.x + (rect.w - draw_width) / 2;
-    ui_text_fit(ui, x, baseline_for(ui, rect, font, weight), rect.w, text, font, weight);
+    char buffer[192];
+    const char *shown = fit_text(ui, text, rect.w, font, weight,
+                                 buffer, sizeof(buffer));
+    if (shown) ui_text_centered(ui, rect, shown, font, weight);
 }
 
 void ui_fill(ui_t *ui, ui_rect_t rect)
@@ -529,22 +535,9 @@ static void fit_centered_state(ui_t *ui, ui_rect_t rect, const char *text,
            ui_text_width(ui, text, font, weight) > max_width)
         font = (ui_font_t)(font - 1);
     char buffer[192];
-    const char *shown = text;
-    if (ui_text_width(ui, text, font, weight) > max_width) {
-        size_t length = flux_str_len(text);
-        while (length >= sizeof(buffer)-3) length = utf8_step_back(text,length);
-        do {
-            length = utf8_step_back(text,length);
-            for (size_t i=0;i<length;i++) buffer[i]=text[i];
-            buffer[length]='.';
-            buffer[length+1]='.';
-            buffer[length+2]='.';
-            buffer[length+3]=0;
-            if (ui_text_width(ui,buffer,font,weight)<=max_width) break;
-        } while(length>0);
-        shown=buffer;
-        if(ui_text_width(ui,shown,font,weight)>max_width) return;
-    }
+    const char *shown = fit_text(ui, text, max_width, font, weight,
+                                 buffer, sizeof(buffer));
+    if (!shown) return;
     const int width=ui_text_width(ui,shown,font,weight);
     const int x=rect.x+(rect.w-width)/2;
     const int y=baseline_for(ui,rect,font,weight);
