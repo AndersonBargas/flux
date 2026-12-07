@@ -620,7 +620,7 @@ static void draw_new_txn(flux_app_t *app)
     }
     char date[40];
     flux_i18n_date_full(app->settings.lang, app->txn_form.date, date, sizeof(date));
-    form_field(app, slots[3];
+    form_field(app,slots[3],s_tr(app,STR_DATE),date,false,FLUX_FIELD_TXN_DATE);
     char amount[48];
     if (app->txn_form.amount_text[0] != '\0') {
         s_money_text(app, app->txn_form.amount_cents, false, amount, sizeof(amount));
