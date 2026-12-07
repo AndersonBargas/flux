@@ -241,25 +241,21 @@ static void draw_accounts(flux_app_t *app)
         }
         const flux_account_t *account = &app->book.accounts[index];
         const ui_rect_t row = rows[i];
-        ui_divider(ui, row.x, row.y + row.h - 1, row.w);
-        char balance[48];
-        s_money_text(app, flux_book_account_balance(&app->book, account->id), false,
-                     balance, sizeof(balance));
-        ui_font_t amount_font = UI_FONT_20;
-        while (amount_font > UI_FONT_12 &&
-               ui_text_width(ui, balance, amount_font, UI_BOLD) > row.w / 2)
-            amount_font = (ui_font_t)(amount_font - 1);
-        const int amount_width = ui_text_width(ui, balance, amount_font, UI_BOLD);
-        const int amount_x = row.x + row.w - 16 - amount_width;
-        const int name_width = amount_x - row.x - 32;
-        ui_text_fit(ui, row.x + 16, row.y + 30, name_width, account->name,
-                    UI_FONT_20, UI_BOLD);
-        char detail[72];
-        s_join3(detail, sizeof(detail), account->bank, " · ", account->owner);
-        ui_text_fit(ui, row.x + 16, row.y + (stride==90?66:58), row.w - 32, detail,
-                    UI_FONT_12, UI_REGULAR);
-        ui_text_right(ui, ui_rect(amount_x, row.y + 4, amount_width, 36),
-                      balance, amount_font, UI_BOLD);
+        ui_rect_t slots[3],head[2];
+        s_row_layout(ui,row,1,slots);
+        char balance[48],detail[72];
+        s_money_text(app,flux_book_account_balance(&app->book,account->id),false,balance,sizeof(balance));
+        ui_font_t amount_font=UI_FONT_20;
+        while(amount_font>UI_FONT_12 && (ui_text_width(ui,balance,amount_font,UI_BOLD)>slots[0].w/2 ||
+              ui_font_height(ui,amount_font,UI_BOLD)>slots[0].h))
+            amount_font=(ui_font_t)(amount_font-1);
+        const int amount_w=ui_text_width(ui,balance,amount_font,UI_BOLD);
+        const int widths[]={0,amount_w};
+        s_tracks(ui,slots[0],false,0,UI_GAP,2,widths,head);
+        s_cell_text(ui,head[0],account->name,UI_FONT_20,UI_BOLD,false);
+        s_cell_text(ui,head[1],balance,amount_font,UI_BOLD,true);
+        s_join3(detail,sizeof(detail),account->bank," · ",account->owner);
+        s_cell_text(ui,slots[1],detail,UI_FONT_12,UI_REGULAR,false);
         s_hit(app, row, FLUX_ACT_ROW_ACCOUNT, account->id);
     }
     s_page_controls(app, app->list_page, (uint8_t)pages, app->book.account_count, per_page, FLUX_ACT_PAGE_PREV,
@@ -292,21 +288,18 @@ static void draw_entries(flux_app_t *app)
         }
         const flux_entry_t *entry = &app->book.entries[index];
         const ui_rect_t row = rows[i];
-        ui_divider(ui, row.x, row.y + row.h - 1, row.w);
-        const char *flow = flux_i18n_flow(app->settings.lang, (flux_flow_t)entry->flow);
-        const int chip_w = ui_text_width(ui, flow, UI_FONT_12, UI_BOLD) + 18;
-        ui_text_fit(ui,row.x+16,row.y+30,row.w-chip_w-48,entry->name,UI_FONT_20,UI_BOLD);
+        ui_rect_t slots[3],head[2];
+        s_row_layout(ui,row,1,slots);
+        const char *flow=flux_i18n_flow(app->settings.lang,(flux_flow_t)entry->flow);
+        const int chip_w=ui_text_width(ui,flow,UI_FONT_12,UI_BOLD)+18;
+        const int widths[]={0,chip_w};
+        s_tracks(ui,slots[0],false,0,UI_GAP,2,widths,head);
+        s_cell_text(ui,head[0],entry->name,UI_FONT_20,UI_BOLD,false);
+        ui_chip(ui,head[1].x,head[1].y+(head[1].h-32)/2,flow,entry->flow==(uint8_t)FLUX_FLOW_IN);
         char amount[48];
-        if (entry->has_amount) {
-            s_money_text(app, entry->amount_cents, false, amount, sizeof(amount));
-        } else {
-            flux_str_copy(amount, sizeof(amount),
-                          flux_i18n(app->settings.lang, STR_NO_AMOUNT));
-        }
-        ui_text_fit(ui, row.x + 16, row.y + 58, row.w - 32, amount, UI_FONT_12,
-                    UI_REGULAR);
-        ui_chip(ui, row.x + row.w - chip_w - 16, row.y + 4, flow,
-                entry->flow == (uint8_t)FLUX_FLOW_IN);
+        if(entry->has_amount) s_money_text(app,entry->amount_cents,false,amount,sizeof(amount));
+        else flux_str_copy(amount,sizeof(amount),s_tr(app,STR_NO_AMOUNT));
+        s_cell_text(ui,slots[1],amount,UI_FONT_12,UI_REGULAR,false);
         s_hit(app, row, FLUX_ACT_ROW_ENTRY, entry->id);
     }
     s_page_controls(app, app->list_page, (uint8_t)pages, app->book.entry_count, per_page, FLUX_ACT_PAGE_PREV,
@@ -354,19 +347,22 @@ static void draw_rules(flux_app_t *app, flux_flow_t flow)
             continue;
         }
         const ui_rect_t row = rows[i];
-        ui_divider(ui, row.x, row.y + row.h - 1, row.w);
-        const int name_x=row.x+16;
-        ui_text_fit(ui,name_x,row.y+30,portrait?row.w-32:row.w-210,
-                    entry->name,UI_FONT_20,UI_BOLD);
+        ui_rect_t slots[5],head[2];
+        s_row_layout(ui,row,portrait?3:2,slots);
         char amount[48];
-        if (entry->has_amount) {
-            s_money_text(app, entry->amount_cents, false, amount, sizeof(amount));
+        if(entry->has_amount) s_money_text(app,entry->amount_cents,false,amount,sizeof(amount));
+        else flux_str_copy(amount,sizeof(amount),s_tr(app,STR_NO_AMOUNT));
+        if(portrait){
+            s_cell_text(ui,slots[0],entry->name,UI_FONT_20,UI_BOLD,false);
+            s_cell_text(ui,slots[1],amount,UI_FONT_16,UI_BOLD,true);
+        }else{
             ui_font_t font=UI_FONT_20;
-            const int limit=portrait?row.w-32:174;
-            while(font>UI_FONT_12 && ui_text_width(ui,amount,font,UI_BOLD)>limit)
-                font=(ui_font_t)(font-1);
-            const int width=ui_text_width(ui,amount,font,UI_BOLD);
-            ui_text(ui,row.x+row.w-16-width,row.y+(portrait?62:30),amount,font,UI_BOLD);
+            while(font>UI_FONT_12 && (ui_text_width(ui,amount,font,UI_BOLD)>slots[0].w/2 ||
+                  ui_font_height(ui,font,UI_BOLD)>slots[0].h))font=(ui_font_t)(font-1);
+            const int widths[]={0,ui_text_width(ui,amount,font,UI_BOLD)};
+            s_tracks(ui,slots[0],false,0,UI_GAP,2,widths,head);
+            s_cell_text(ui,head[0],entry->name,UI_FONT_20,UI_BOLD,false);
+            s_cell_text(ui,head[1],amount,font,UI_BOLD,true);
         }
         char days[64];
         flux_i18n_days_summary(app->settings.lang, rule->days, days, sizeof(days));
@@ -387,11 +383,9 @@ static void draw_rules(flux_app_t *app, flux_flow_t flow)
         }
         const flux_account_t *account = flux_book_account_const(&app->book,
                                                                 rule->account_id);
-        ui_text_fit(ui,row.x+16,row.y+(portrait?94:58),row.w-32,
-                    line,UI_FONT_12,UI_REGULAR);
-        ui_text_fit(ui,row.x+16,row.y+(portrait?130:86),row.w-32,
-                    account?account->name:s_tr(app,STR_AT_CONFIRMATION),
-                    UI_FONT_12,UI_REGULAR);
+        s_cell_text(ui,slots[portrait?2:1],line,UI_FONT_12,UI_REGULAR,false);
+        s_cell_text(ui,slots[portrait?3:2],account?account->name:s_tr(app,STR_AT_CONFIRMATION),
+                    UI_FONT_12,UI_REGULAR,false);
         s_hit(app, row, FLUX_ACT_ROW_RULE, rule->id);
     }
     s_page_controls(app, app->list_page, (uint8_t)pages, count, per_page, FLUX_ACT_PAGE_PREV,
@@ -833,18 +827,19 @@ static void draw_balance(flux_app_t *app)
         }
         const flux_account_t *account = &app->book.accounts[index];
         const ui_rect_t row = rows[i];
-        ui_divider(ui, row.x, row.y + row.h - 1, row.w);
-        ui_text_fit(ui, row.x, row.y + 24, row.w - 250, account->name, UI_FONT_16,
-                    UI_BOLD);
-        char detail[72];
-        s_join3(detail, sizeof(detail), account->bank, " · ", account->owner);
-        ui_text_fit(ui, row.x, row.y + (stride==90?64:50), stride==90?row.w:row.w-250, detail, UI_FONT_12,
-                    UI_REGULAR);
-        char balance[48];
-        s_money_text(app, flux_book_account_balance(&app->book, account->id), false,
-                     balance, sizeof(balance));
-        ui_text_right(ui, ui_rect(row.x + row.w - 240, row.y + 4, 224, 30), balance,
-                      UI_FONT_20, UI_BOLD);
+        ui_rect_t slots[3],head[2];
+        s_row_layout(ui,row,1,slots);
+        char balance[48],detail[72];
+        s_money_text(app,flux_book_account_balance(&app->book,account->id),false,balance,sizeof(balance));
+        ui_font_t font=UI_FONT_20;
+        while(font>UI_FONT_12 && (ui_text_width(ui,balance,font,UI_BOLD)>slots[0].w/2 ||
+              ui_font_height(ui,font,UI_BOLD)>slots[0].h)) font=(ui_font_t)(font-1);
+        const int widths[]={0,ui_text_width(ui,balance,font,UI_BOLD)};
+        s_tracks(ui,slots[0],false,0,UI_GAP,2,widths,head);
+        s_cell_text(ui,head[0],account->name,UI_FONT_16,UI_BOLD,false);
+        s_cell_text(ui,head[1],balance,font,UI_BOLD,true);
+        s_join3(detail,sizeof(detail),account->bank," · ",account->owner);
+        s_cell_text(ui,slots[1],detail,UI_FONT_12,UI_REGULAR,false);
     }
     s_page_controls(app, app->balance_page, (uint8_t)pages, app->book.account_count, per_page, FLUX_ACT_PAGE_PREV,
                     FLUX_ACT_PAGE_NEXT);
