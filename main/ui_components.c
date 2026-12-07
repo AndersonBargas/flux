@@ -59,12 +59,11 @@ bool ui_layout_button(ui_t *ui,ui_rect_t rect,const char *label,
     const ui_rect_t available=ui_rect(0,0,rect.w-2*pad,rect.h-2*py);
     const ui_control_text_t measured=ui_measure_control_text(ui,available,label,font,weight);
     const int text_w=measured.width;
-    const int text_h=measured.height;
     const ui_layout_node_t nodes[]={
         {.parent=-1,.pad_x=icon?0:pad,.pad_y=icon?0:py,
          .center_x=true,.center_y=true},
         {.parent=0,.width=icon?glyph:(text_w>0?text_w:0),
-                   .height=icon?glyph:text_h}
+                   .height=icon?glyph:0}
     };
     ui_rect_t b[N(nodes)];
     if(!ui_component_layout(ui,rect,nodes,N(nodes),b))return false;
@@ -296,7 +295,7 @@ bool ui_layout_confirmation(ui_t *ui,ui_rect_t card,const char *title,ui_dialog_
     const ui_control_text_t measured=ui_measure_control_text(ui,ui_rect(0,0,card.w-2*UI_MARGIN,72),
                                                             title,UI_TYPE_TITLE,UI_BOLD);
     const ui_font_t font=measured.font;
-    const int title_h=measured.height;
+    const int title_h=minimum(72,measured.height+ui_font_metrics(ui,font,UI_BOLD).descent);
     const ui_layout_node_t nodes[]={
         {.parent=-1,.vertical=true,.pad_x=UI_MARGIN,.pad_y=UI_SPACE_16,.gap=UI_GAP},
         {.parent=0,.height=title_h},
