@@ -458,3 +458,82 @@ bool flux_clay_header(ui_t *ui,const char *title,bool back,bool action,
     ++ui->clay_layouts;
     return true;
 }
+
+/* One Clay tree per component, with no manual child-coordinate reconstruction.
+ * Parent-relative nesting is expressed by node indices and sizing policies. */
+static Clay_SizingAxis component_axis(int n)
+{
+    return n<0?FIT:n==0?GROW:FIX(n);
+}
+
+static void component_node(const ui_layout_node_t *nodes,int count,int i,
+                           ui_rect_t area)
+{
+    const ui_layout_node_t n=nodes[i];
+    const Clay_LayoutConfig config={
+        .sizing={.width=i==0?FIX(area.w):component_axis(n.width),
+                 .height=i==0?FIX(area.h):component_axis(n.height)},
+        .padding={n.pad_x,n.pad_x,n.pad_y,n.pad_y},
+        .childGap=n.gap,
+        .layoutDirection=n.vertical?CLAY_TOP_TO_BOTTOM:CLAY_LEFT_TO_RIGHT,
+        .childAlignment={.x=n.center_x?CLAY_ALIGN_X_CENTER:CLAY_ALIGN_X_LEFT,
+                         .y=n.center_y?CLAY_ALIGN_Y_CENTER:CLAY_ALIGN_Y_TOP}};
+    CLAY(CLAY_IDI("ComponentNode",i),{.layout=config}){
+        for(int j=i+1;j<count;++j)
+            if(nodes[j].parent==i)component_node(nodes,count,j,area);
+    }
+}
+
+static bool component_impl(ui_t *ui,ui_rect_t area,const ui_layout_node_t *nodes,
+                           int count,ui_rect_t *boxes)
+{
+    if(!nodes||!boxes||count<1||count>32||area.w<=0||area.h<=0||
+       nodes[0].parent!=-1)return false;
+    for(int i=0;i<count;++i){
+        if((i>0&&(nodes[i].parent<0||nodes[i].parent>=i))||
+           nodes[i].width < -1||nodes[i].height < -1||
+           nodes[i].pad_x<0||nodes[i].pad_y<0||nodes[i].gap<0)return false;
+    }
+    layout_error=false;
+    if(!context){
+        Clay_SetMaxElementCount(128);
+        if(Clay_MinMemorySize()>sizeof(arena_memory))return false;
+        context=Clay_Initialize(Clay_CreateArenaWithCapacityAndMemory(
+            sizeof(arena_memory),arena_memory),(Clay_Dimensions){area.w,area.h},
+            (Clay_ErrorHandler){.errorHandlerFunction=clay_error});
+    }
+    if(!context||layout_error)return false;
+    Clay_SetCurrentContext(context);
+    Clay_SetLayoutDimensions((Clay_Dimensions){area.w,area.h});
+    Clay_SetMeasureTextFunction(measure,ui);
+    Clay_BeginLayout();
+    component_node(nodes,count,0,area);
+    Clay_EndLayout(0);
+    if(layout_error)return false;
+    for(int i=0;i<count;++i){
+        const Clay_ElementData e=Clay_GetElementData(CLAY_IDI("ComponentNode",i));
+        if(!e.found)return false;
+        const ui_rect_t b=bounds(e.boundingBox);
+        if(b.w<=0||b.h<=0||b.x<0||b.y<0||b.x+b.w>area.w||b.y+b.h>area.h)
+            return false;
+        boxes[i]=ui_rect(area.x+b.x,area.y+b.y,b.w,b.h);
+        if(i){
+            const ui_rect_t p=boxes[nodes[i].parent],c=boxes[i];
+            if(c.x<p.x||c.y<p.y||c.x+c.w>p.x+p.w||c.y+c.h>p.y+p.h)return false;
+            for(int j=1;j<i;++j){
+                if(nodes[j].parent!=nodes[i].parent)continue;
+                const ui_rect_t a=boxes[j];
+                if(c.x<a.x+a.w&&a.x<c.x+c.w&&c.y<a.y+a.h&&a.y<c.y+c.h)return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool ui_component_layout(ui_t *ui,ui_rect_t area,const ui_layout_node_t *nodes,
+                         int count,ui_rect_t *boxes)
+{
+    const bool ok=component_impl(ui,area,nodes,count,boxes);
+    if(ok)++ui->clay_layouts;else ++ui->clay_fallbacks;
+    return ok;
+}
