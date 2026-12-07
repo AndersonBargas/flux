@@ -208,6 +208,16 @@ int main(int argc, char **argv)
     flux_app_text_edit(&app, FLUX_FIELD_TXN_NAME);
     if (app.modal != FLUX_MODAL_TEXT) return 1;
     render("15-keyboard");
+    flux_app_open_account_form(&app, 0);
+    flux_str_copy(app.account_form.owner, sizeof(app.account_form.owner),
+                  "Maria da Conceição Almeida");
+    flux_app_text_edit(&app, FLUX_FIELD_ACCOUNT_OWNER);
+    render("15b-keyboard-lower-field");
+    app.settings.flux_keyboard = false;
+    flux_app_text_edit(&app, FLUX_FIELD_ACCOUNT_OWNER);
+    render("15c-solaros-edit-context");
+    app.settings.flux_keyboard = true;
+    flux_app_open_new_txn(&app);
     flux_app_amount_edit(&app, FLUX_FIELD_TXN_AMOUNT);
     render("16-keypad");
     flux_app_date_edit(&app, FLUX_FIELD_TXN_DATE);
