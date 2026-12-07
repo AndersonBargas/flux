@@ -4,7 +4,7 @@ BUILD := build-host
 
 CORE_SRCS := main/book.c main/dates.c main/i18n.c main/money.c main/store.c
 APP_SRCS := main/app.c main/book.c main/canvas.c main/dates.c main/i18n.c main/modals.c \
-            main/money.c main/home_clay.c main/screens.c main/store.c main/ui.c
+            main/money.c main/home_clay.c main/screens.c main/store.c main/ui.c main/ui_components.c
 U8G2_SRCS := $(wildcard main/vendor/u8g2/*.c)
 FONT_SRCS := $(wildcard main/fonts/*.c)
 
