@@ -70,6 +70,8 @@ void ui_init(ui_t *ui, u8g2_t *g, int width, int height, flux_lang_t lang,
     ui->lang = lang;
     ui->currency = currency;
     ui->scale = 1;
+    ui->clay_layouts=0;
+    ui->clay_fallbacks=0;
     u8g2_SetFontMode(g, 1);
     u8g2_SetFontPosBaseline(g);
     u8g2_SetDrawColor(g, 1);
