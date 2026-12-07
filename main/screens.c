@@ -397,11 +397,16 @@ static bool form_layout(ui_t *ui,const int *heights,int count,int gap,
         {.parent=0,.vertical=true,.gap=gap},
         {.parent=0,.height=UI_CONTROL_H}
     };
-    for(int i=0;i<count;++i)nodes[3+i]=(ui_layout_node_t){.parent=1,.height=heights[i]};
+    const bool portrait=ui->height>ui->width;
+    for(int i=0;i<count;++i)nodes[3+i]=(ui_layout_node_t){.parent=1,.height=heights[i]>0?heights[i]:portrait?100:0};
+    /* Keep consistent field rhythm in portrait; surplus space is below
+     * the content rather than between the value and its separator. */
+    int used=count+3;
+    if(portrait)nodes[used++]=(ui_layout_node_t){.parent=1};
     ui_rect_t b[12];
     if(!ui_component_layout(ui,ui_rect(UI_MARGIN,UI_HEADER_H+UI_SPACE_8,
              ui->width-2*UI_MARGIN,ui->height-UI_HEADER_H-UI_SPACE_8-UI_MARGIN),
-             nodes,count+3,b))return false;
+             nodes,used,b))return false;
     for(int i=0;i<count;++i)fields[i]=b[i+3];
     *save=b[2];return true;
 }
@@ -951,10 +956,17 @@ static void draw_txn_detail(flux_app_t *app)
     const int remove=used++;
     n[remove]=(ui_layout_node_t){.parent=7};
     int rows[5],left[5],right[5];
+    int label_w=0;
+    for(int i=0;i<count;++i){
+        const int w=ui_text_width(ui,labels[i],UI_TYPE_CAPTION,UI_REGULAR);
+        if(w>label_w)label_w=w;
+    }
+    const int max_label=portrait?(ui->width-2*UI_MARGIN)/3:(ui->width*3/5-2*UI_MARGIN-UI_SPACE_16)/2;
+    if(label_w>max_label)label_w=max_label;
     for(int i=0;i<count;++i){
         rows[i]=used++;left[i]=used++;right[i]=used++;
         n[rows[i]]=(ui_layout_node_t){.parent=6,.height=portrait?64:0,.gap=UI_SPACE_8,.center_y=true};
-        n[left[i]]=(ui_layout_node_t){.parent=rows[i],.width=portrait?132:104};
+        n[left[i]]=(ui_layout_node_t){.parent=rows[i],.width=label_w};
         n[right[i]]=(ui_layout_node_t){.parent=rows[i]};
     }
     ui_rect_t b[26];
