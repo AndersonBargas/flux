@@ -69,6 +69,7 @@ typedef struct {
     int scale; /* 1 = native layout, 2 = compact 400x240/240x400 layout */
     unsigned clay_layouts;
     unsigned clay_fallbacks;
+    ui_rect_t header_back, header_action, header_title, header_divider;
 } ui_t;
 
 void ui_init(ui_t *ui, u8g2_t *g, int width, int height, flux_lang_t lang,
@@ -123,6 +124,8 @@ void ui_icon_tile(ui_t *ui, ui_rect_t rect, ui_icon_t icon, bool badge);
 void ui_button(ui_t *ui, ui_rect_t rect, const char *label, ui_button_style_t style);
 void ui_icon_button(ui_t *ui, ui_rect_t rect, ui_icon_t icon, bool filled);
 void ui_header(ui_t *ui, const char *title, bool back, bool action);
+bool flux_clay_tracks(ui_t *ui, ui_rect_t area, bool vertical, int padding,
+                      int gap, int count, const int *sizes, ui_rect_t *out);
 void ui_field(ui_t *ui, ui_rect_t rect, const char *label, const char *value,
               bool placeholder, bool focused, bool invalid);
 void ui_checkbox(ui_t *ui, ui_rect_t rect, const char *label, bool checked);
