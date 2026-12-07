@@ -194,12 +194,7 @@ static void editor(bool action){
         ui_editor_geometry_t g;if(!ui_layout_editor(&ui,r[i],action,&g))fail("editor");
         ui_label_box(&ui,g.label,tr("Account owner","Titular da conta"),UI_TYPE_CAPTION,UI_BOLD,false,false,false);
         const char *text=i?"João da Conceição Gonçalves Albuquerque":"Maria";
-        while(*text&&ui_text_width(&ui,text,UI_TYPE_BODY_STRONG,UI_BOLD)>g.value.w-UI_SPACE_8){
-            ++text;while(((unsigned char)*text&0xc0)==0x80)++text;
-        }
-        ui_label_box(&ui,g.value,text,UI_TYPE_BODY_STRONG,UI_BOLD,false,false,false);
-        const int cursor=g.value.x+ui_text_width(&ui,text,UI_TYPE_BODY_STRONG,UI_BOLD)+UI_SPACE_2;
-        ui_fill(&ui,ui_rect(cursor,g.value.y,UI_RULE,g.value.h));
+        ui_editor_value(&ui,g.value,text);
         if(action)button(g.action,"done",tr("Done","Concluir"),UI_BTN_PRIMARY);
         ui_fill(&ui,g.rule);inspect("editor label",g.label,false,true);inspect("editor value",g.value,false,true);
     }
@@ -209,7 +204,7 @@ static void confirmation(bool stress){
     const ui_rect_t card=ui_dialog_rect(&ui,560,ui.height>ui.width?300:264);
     ui_dialog_geometry_t g;if(!ui_layout_confirmation(&ui,card,title,&g))fail("confirmation");
     ui_frame_round(&ui,card,UI_RADIUS,UI_RULE);
-    ui_label_box(&ui,g.title,title,g.title_font,UI_BOLD,false,true,false);
+    ui_control_label(&ui,g.title,title,g.title_font,UI_BOLD,false);
     ui_text_wrap(&ui,g.message,tr("This action cannot be undone. Existing transactions are preserved.","Esta ação não pode ser desfeita. Os lançamentos existentes são preservados."),UI_TYPE_BODY,UI_REGULAR,true);
     button(g.cancel,"cancel",tr("Cancel","Cancelar"),UI_BTN_SECONDARY);
     button(g.confirm,"delete",tr("Delete","Excluir"),UI_BTN_PRIMARY);
