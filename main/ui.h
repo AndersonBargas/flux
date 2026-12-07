@@ -67,6 +67,8 @@ typedef struct {
     flux_lang_t lang;
     flux_currency_t currency;
     int scale; /* 1 = native layout, 2 = compact 400x240/240x400 layout */
+    unsigned clay_layouts;
+    unsigned clay_fallbacks;
 } ui_t;
 
 void ui_init(ui_t *ui, u8g2_t *g, int width, int height, flux_lang_t lang,
