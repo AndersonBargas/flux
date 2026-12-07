@@ -61,8 +61,18 @@ static void draw_keyboard(flux_app_t *app)
                s_tr(app, STR_DONE), FLUX_ACT_KB_DONE, 0U, true, false);
     ui_divider(ui, 24, sheet.y + 72, ui->width - 48);
 
-    const int key_h = 44;
-    const int row_y[4] = {sheet.y + 82, sheet.y + 134, sheet.y + 186, sheet.y + 238};
+    ui_rect_t rows[4], keys0[10], keys1[10], keys2[10], actions[5];
+    s_layout(ui,ui_rect(10,sheet.y+82,ui->width-20,sheet.h-100),
+             4,1,NULL,8,rows);
+    const int n0=app->keyboard_page==FLUX_KEYBOARD_ACCENTS?7:10;
+    const int n1=app->keyboard_page==FLUX_KEYBOARD_ACCENTS?7:9;
+    const int n2=app->keyboard_page==FLUX_KEYBOARD_LETTERS?9:
+                 app->keyboard_page==FLUX_KEYBOARD_DIGITS?8:10;
+    s_layout(ui,rows[0],1,n0,NULL,6,keys0);
+    s_layout(ui,rows[1],1,n1,NULL,6,keys1);
+    s_layout(ui,rows[2],1,n2,NULL,6,keys2);
+    s_layout(ui,rows[3],1,app->keyboard_page==FLUX_KEYBOARD_LETTERS?4:5,
+             NULL,6,actions);
     if (app->keyboard_page == FLUX_KEYBOARD_LETTERS) {
         const char *row0 = "qwertyuiop";
         const char *row1 = "asdfghjkl";
@@ -72,7 +82,7 @@ static void draw_keyboard(flux_app_t *app)
             if (app->edit_shift && text[0] >= 'a' && text[0] <= 'z') {
                 text[0] = (char)(text[0] - 'a' + 'A');
             }
-            key_button(app, ui_rect(10 + i * 78, row_y[0], 72, key_h), text,
+            key_button(app, keys0[i], text,
                        FLUX_ACT_KB_CHAR, (uint16_t)(unsigned char)text[0], false, false);
         }
         for (int i = 0; i < 9; i++) {
@@ -80,10 +90,10 @@ static void draw_keyboard(flux_app_t *app)
             if (app->edit_shift) {
                 text[0] = (char)(text[0] - 'a' + 'A');
             }
-            key_button(app, ui_rect(16 + i * 86, row_y[1], 80, key_h), text,
+            key_button(app, keys1[i], text,
                        FLUX_ACT_KB_CHAR, (uint16_t)(unsigned char)text[0], false, false);
         }
-        key_button(app, ui_rect(31, row_y[2], 90, key_h),
+        key_button(app, keys2[0],
                    flux_i18n(app->settings.lang, STR_SHIFT), FLUX_ACT_KB_SHIFT, 0U,
                    false, app->edit_shift);
         for (int i = 0; i < 7; i++) {
@@ -91,20 +101,20 @@ static void draw_keyboard(flux_app_t *app)
             if (app->edit_shift) {
                 text[0] = (char)(text[0] - 'a' + 'A');
             }
-            key_button(app, ui_rect(127 + i * 78, row_y[2], 72, key_h), text,
+            key_button(app, keys2[i+1], text,
                        FLUX_ACT_KB_CHAR, (uint16_t)(unsigned char)text[0], false, false);
         }
-        key_button(app, ui_rect(673, row_y[2], 90, key_h),
+        key_button(app, keys2[8],
                    flux_i18n(app->settings.lang, STR_BACKSPACE), FLUX_ACT_KB_BACKSPACE,
                    0U, false, false);
-        key_button(app, ui_rect(83, row_y[3], 70, key_h), "123", FLUX_ACT_KB_LAYOUT,
+        key_button(app, actions[0], "123", FLUX_ACT_KB_LAYOUT,
                    FLUX_KEYBOARD_DIGITS, false, false);
-        key_button(app, ui_rect(159, row_y[3], 70, key_h), "Á", FLUX_ACT_KB_LAYOUT,
+        key_button(app, actions[1], "Á", FLUX_ACT_KB_LAYOUT,
                    FLUX_KEYBOARD_ACCENTS, false, false);
-        key_button(app, ui_rect(235, row_y[3], 386, key_h),
+        key_button(app, actions[2],
                    flux_i18n(app->settings.lang, STR_SPACE), FLUX_ACT_KB_SPACE, 0U,
                    false, false);
-        key_button(app, ui_rect(627, row_y[3], 150, key_h),
+        key_button(app, actions[3],
                    flux_i18n(app->settings.lang, STR_CANCEL), FLUX_ACT_KB_CANCEL, 0U,
                    false, false);
     } else if (app->keyboard_page == FLUX_KEYBOARD_DIGITS) {
@@ -113,30 +123,30 @@ static void draw_keyboard(flux_app_t *app)
         const char *row2 = ",;:!?'\"+";
         for (int i = 0; i < 10; i++) {
             char text[2] = {row0[i], '\0'};
-            key_button(app, ui_rect(10 + i * 78, row_y[0], 72, key_h), text,
+            key_button(app, keys0[i], text,
                        FLUX_ACT_KB_CHAR, (uint16_t)(unsigned char)text[0], false, false);
             if (i < (int)flux_str_len(row1)) {
                 char text1[2] = {row1[i], '\0'};
-                key_button(app, ui_rect(10 + i * 78, row_y[1], 72, key_h), text1,
+                key_button(app, keys1[i], text1,
                            FLUX_ACT_KB_CHAR, (uint16_t)(unsigned char)text1[0], false, false);
             }
             if (i < (int)flux_str_len(row2)) {
                 char text2[2] = {row2[i], '\0'};
-                key_button(app, ui_rect(10 + i * 78, row_y[2], 72, key_h), text2,
+                key_button(app, keys2[i], text2,
                            FLUX_ACT_KB_CHAR, (uint16_t)(unsigned char)text2[0], false, false);
             }
         }
-        key_button(app, ui_rect(83, row_y[3], 80, key_h), "ABC", FLUX_ACT_KB_LAYOUT,
+        key_button(app, actions[0], "ABC", FLUX_ACT_KB_LAYOUT,
                    FLUX_KEYBOARD_LETTERS, false, false);
-        key_button(app, ui_rect(169, row_y[3], 70, key_h), "Á", FLUX_ACT_KB_LAYOUT,
+        key_button(app, actions[1], "Á", FLUX_ACT_KB_LAYOUT,
                    FLUX_KEYBOARD_ACCENTS, false, false);
-        key_button(app, ui_rect(245, row_y[3], 220, key_h),
+        key_button(app, actions[2],
                    flux_i18n(app->settings.lang, STR_SPACE), FLUX_ACT_KB_SPACE, 0U,
                    false, false);
-        key_button(app, ui_rect(471, row_y[3], 150, key_h),
+        key_button(app, actions[3],
                    flux_i18n(app->settings.lang, STR_CANCEL), FLUX_ACT_KB_CANCEL, 0U,
                    false, false);
-        key_button(app, ui_rect(627, row_y[3], 150, key_h),
+        key_button(app, actions[4],
                    flux_i18n(app->settings.lang, STR_BACKSPACE), FLUX_ACT_KB_BACKSPACE,
                    0U, false, false);
     } else {
@@ -154,26 +164,26 @@ static void draw_keyboard(flux_app_t *app)
                 label[0] = (char)(0xC0U | (codepoint >> 6U));
                 label[1] = (char)(0x80U | (codepoint & 0x3FU));
             }
-            key_button(app, ui_rect(34 + col * 106, row_y[row], 96, key_h), label,
+            key_button(app, (row==0?keys0[col]:keys1[col]), label,
                        FLUX_ACT_KB_CHAR, codepoint, false, false);
         }
         for (int i = 0; i < 10; i++) {
             char text[2] = {(char)('0' + i), '\0'};
-            key_button(app, ui_rect(10 + i * 78, row_y[2], 72, key_h), text,
+            key_button(app, keys2[i], text,
                        FLUX_ACT_KB_CHAR, (uint16_t)(unsigned char)text[0], false, false);
         }
-        key_button(app, ui_rect(68, row_y[3], 80, key_h), "ABC", FLUX_ACT_KB_LAYOUT,
+        key_button(app, actions[0], "ABC", FLUX_ACT_KB_LAYOUT,
                    FLUX_KEYBOARD_LETTERS, false, false);
-        key_button(app, ui_rect(154, row_y[3], 100, key_h),
+        key_button(app, actions[1],
                    flux_i18n(app->settings.lang, STR_SHIFT), FLUX_ACT_KB_SHIFT, 0U,
                    false, app->edit_shift);
-        key_button(app, ui_rect(260, row_y[3], 160, key_h),
+        key_button(app, actions[2],
                    flux_i18n(app->settings.lang, STR_SPACE), FLUX_ACT_KB_SPACE, 0U,
                    false, false);
-        key_button(app, ui_rect(426, row_y[3], 150, key_h),
+        key_button(app, actions[3],
                    flux_i18n(app->settings.lang, STR_CANCEL), FLUX_ACT_KB_CANCEL, 0U,
                    false, false);
-        key_button(app, ui_rect(582, row_y[3], 150, key_h),
+        key_button(app, actions[4],
                    flux_i18n(app->settings.lang, STR_BACKSPACE), FLUX_ACT_KB_BACKSPACE,
                    0U, false, false);
     }
@@ -230,15 +240,12 @@ static void draw_keypad(flux_app_t *app)
     draw_amount_value(app, ui_rect(value_x, card.y + 34,
                                   card.x + card.w - 24 - value_x, 54));
     ui_divider(ui, card.x + 24, card.y + 92, card.w - 48);
-    const int key_w = 158;
-    const int key_h = 46;
-    const int gap = 8;
-    const int origin_x = card.x + 24;
-    const int origin_y = card.y + 108;
+    ui_rect_t keys[15];
+    s_layout(ui,ui_rect(card.x+24,card.y+108,card.w-48,card.h-126),
+             5,3,NULL,8,keys);
     for (int row = 0; row < 4; row++) {
         for (int col = 0; col < 3; col++) {
-            const ui_rect_t key = ui_rect(origin_x + col * (key_w + gap),
-                                          origin_y + row * (key_h + gap), key_w, key_h);
+            const ui_rect_t key = keys[row*3+col];
             char label[8];
             flux_action_t action = FLUX_ACT_KP_DIGIT;
             uint16_t id = 0U;
@@ -260,17 +267,13 @@ static void draw_keypad(flux_app_t *app)
             key_button(app, key, label, action, id, false, false);
         }
     }
-    const int actions_y = card.y + 334;
-    const int action_w = 156;
-    const int action_gap = 8;
-    key_button(app, ui_rect(card.x + 24, actions_y, action_w, 48),
+    key_button(app, keys[12],
                flux_i18n(app->settings.lang, STR_CLEAR), FLUX_ACT_KP_CLEAR, 0U, false,
                false);
-    key_button(app, ui_rect(card.x + 24 + action_w + action_gap, actions_y, action_w, 48),
+    key_button(app, keys[13],
                flux_i18n(app->settings.lang, STR_CANCEL), FLUX_ACT_KP_CANCEL, 0U, false,
                false);
-    key_button(app, ui_rect(card.x + 24 + (action_w + action_gap) * 2, actions_y,
-                            action_w, 48), flux_i18n(app->settings.lang, STR_DONE),
+    key_button(app, keys[14], flux_i18n(app->settings.lang, STR_DONE),
                FLUX_ACT_KP_DONE, 0U, true, false);
 }
 
@@ -284,11 +287,9 @@ static void draw_date_picker(flux_app_t *app)
     ui_text_centered(ui, ui_rect(card.x, card.y + 14, card.w, 28),
                      flux_i18n(app->settings.lang, STR_CHOOSE_DATE), UI_FONT_20,
                      UI_BOLD);
-    const int nav_y = card.y + 50;
-    const ui_rect_t prev_year = ui_rect(card.x + 20, nav_y, 52, 36);
-    const ui_rect_t prev_month = ui_rect(card.x + 78, nav_y, 52, 36);
-    const ui_rect_t next_month = ui_rect(card.x + card.w - 130, nav_y, 52, 36);
-    const ui_rect_t next_year = ui_rect(card.x + card.w - 72, nav_y, 52, 36);
+    ui_rect_t nav[6];
+    s_layout(ui,ui_rect(card.x+20,card.y+50,card.w-40,36),1,6,NULL,4,nav);
+    const ui_rect_t prev_year=nav[0],prev_month=nav[1],next_month=nav[4],next_year=nav[5];
     ui_frame_round(ui, prev_year, 8, 2);
     ui_text_centered(ui, prev_year, "<<", UI_FONT_16, UI_BOLD);
     ui_icon_button(ui, prev_month, UI_ICON_LEFT, false);
@@ -304,15 +305,14 @@ static void draw_date_picker(flux_app_t *app)
     char month[48];
     s_join3(month, sizeof(month),
             flux_i18n_month_long(app->settings.lang, app->date_view.month), " ", year);
-    ui_text_centered(ui, ui_rect(card.x + 140, nav_y + 2, card.w - 280, 32), month,
+    ui_text_centered(ui, ui_rect(nav[2].x,nav[2].y,nav[3].x+nav[3].w-nav[2].x,nav[2].h), month,
                      UI_FONT_20, UI_BOLD);
 
-    const int grid_x = card.x + 20;
-    const int grid_y = card.y + 96;
-    const int cell_w = (card.w - 40) / 7;
-    const int cell_h = 34;
+    ui_rect_t cells[49];
+    s_layout(ui,ui_rect(card.x+20,card.y+96,card.w-40,card.h-164),
+             7,7,NULL,4,cells);
     for (int weekday = 0; weekday < 7; weekday++) {
-        ui_text_centered(ui, ui_rect(grid_x + weekday * cell_w, grid_y, cell_w, 24),
+        ui_text_centered(ui, cells[weekday],
                          flux_i18n_weekday_short(app->settings.lang, weekday),
                          UI_FONT_12, UI_BOLD);
     }
@@ -323,9 +323,7 @@ static void draw_date_picker(flux_app_t *app)
         const int slot = first_weekday + day - 1;
         const int col = slot % 7;
         const int row = slot / 7;
-        const ui_rect_t cell = ui_rect(grid_x + col * cell_w + 6,
-                                       grid_y + 26 + row * cell_h, cell_w - 12,
-                                       cell_h - 4);
+        const ui_rect_t cell = cells[7+row*7+col];
         const flux_date_t date = flux_date_make(app->date_view.year,
                                                 app->date_view.month, day);
         const bool selected = flux_date_same(date, app->date_value);
@@ -343,8 +341,9 @@ static void draw_date_picker(flux_app_t *app)
         }
         s_hit(app, cell, FLUX_ACT_DATE_DAY, (uint16_t)day);
     }
-    const ui_rect_t today_button = ui_rect(card.x + 24, card.y + card.h - 58, 160, 44);
-    const ui_rect_t cancel = ui_rect(card.x + card.w - 184, card.y + card.h - 58, 160, 44);
+    ui_rect_t buttons[2];
+    s_layout(ui,ui_rect(card.x+24,card.y+card.h-58,card.w-48,44),1,2,NULL,12,buttons);
+    const ui_rect_t today_button=buttons[0], cancel=buttons[1];
     ui_button(ui, today_button, flux_i18n(app->settings.lang, STR_TODAY),
               UI_BTN_SECONDARY);
     ui_button(ui, cancel, flux_i18n(app->settings.lang, STR_CANCEL), UI_BTN_SECONDARY);
@@ -382,14 +381,15 @@ static void draw_picker(flux_app_t *app)
     const int per_page = ui_page_capacity(ui->height, 80, 80);
     const int pages = (app->picker_count + per_page - 1) / per_page;
     if (app->picker_page >= pages) app->picker_page = (uint8_t)(pages - 1);
+    ui_rect_t rows[32];
+    s_list_layout(ui,80,80,per_page,rows);
     for (int i = 0; i < per_page; i++) {
         const int index = (int)app->picker_page * per_page + i;
         if (index >= app->picker_count) {
             break;
         }
         const flux_pick_option_t *option = &app->picker[index];
-        const ui_rect_t row = ui_rect(UI_MARGIN, 80 + i * 80,
-                                      ui->width - UI_MARGIN * 2, 72);
+        const ui_rect_t row = rows[i];
         ui_divider(ui, row.x, row.y + row.h - 1, row.w);
         const bool selected = option->id == app->picker_selected;
         const bool has_sub = option->sub[0] != '\0';
@@ -470,8 +470,9 @@ static void draw_confirm(flux_app_t *app)
                                  hint, UI_FONT_16, UI_REGULAR);
         }
     }
-    const ui_rect_t cancel = ui_rect(card.x + 34, card.y + 166, 220, 52);
-    const ui_rect_t confirm = ui_rect(card.x + card.w - 254, card.y + 166, 220, 52);
+    ui_rect_t buttons[2];
+    s_layout(ui,ui_rect(card.x+24,card.y+166,card.w-48,52),1,2,NULL,12,buttons);
+    const ui_rect_t cancel=buttons[0],confirm=buttons[1];
     ui_button(ui, cancel, flux_i18n(app->settings.lang, STR_CANCEL), UI_BTN_SECONDARY);
     ui_button(ui, confirm, flux_i18n(app->settings.lang, STR_DELETE), UI_BTN_PRIMARY);
     s_hit(app, cancel, FLUX_ACT_CONFIRM_NO, 0U);
