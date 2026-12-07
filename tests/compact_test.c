@@ -3,6 +3,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "ui.h"
+
 #include "app.h"
 #include "canvas.h"
 #include "dates.h"
@@ -60,6 +62,22 @@ int main(void)
                   flux_date_make(2026, 12, 20), 800, 480, 0);
     flux_app_set_ui_scale(&app, 2);
     flux_canvas_setup(&canvas, frame, 400, 240);
+
+    /* Long UTF-8 labels must render rather than silently disappear. */
+    ui_t ui;
+    ui_init(&ui, &canvas, 800, 480, app.settings.lang, app.settings.currency);
+    ui_set_scale(&ui, 2);
+    char long_label[401];
+    for (size_t i = 0; i < sizeof(long_label) - 1; i += 2) {
+        long_label[i] = (char)0xc3;
+        long_label[i + 1] = (char)0xa7;
+    }
+    long_label[400] = '\0';
+    ui_clear(&ui);
+    ui_text_fit(&ui, 20, 60, 140, long_label, UI_FONT_20, UI_REGULAR);
+    bool ink = false;
+    for (size_t i = 0; i < sizeof(frame); ++i) ink |= frame[i] != 0;
+    assert(ink);
 
     /* Convert the computed virtual hit center to physical coordinates. */
     flux_app_render(&app, &canvas);
