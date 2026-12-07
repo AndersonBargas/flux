@@ -54,12 +54,15 @@ bool ui_layout_field(ui_t *ui,ui_rect_t rect,const char *label,
     const int label_h=has_label?ui_font_height(ui,UI_TYPE_CAPTION,UI_REGULAR):0;
     int gap=has_label?UI_SPACE_6:0,rule_gap=UI_SPACE_8;
     const int pad=UI_SPACE_4;
+    /* Preserve the value's type hierarchy before spending spare height on
+     * whitespace. Reduce gaps first; only then reduce the face. */
+    const int min_gap=has_label?UI_SPACE_2:0;
     ui_font_t font=ui_fit_font(ui,ui_rect(0,0,rect.w-2*pad,
-                  rect.h-label_h-rule-gap-rule_gap),value,
+                  rect.h-label_h-rule-min_gap-UI_SPACE_2),value,
                   placeholder?UI_TYPE_BODY:UI_TYPE_BODY_STRONG,weight);
     const int value_h=ui_font_height(ui,font,weight);
     if(rect.h<label_h+value_h+rule+gap+rule_gap){
-        gap=has_label?UI_SPACE_2:0;rule_gap=UI_SPACE_2;
+        gap=min_gap;rule_gap=UI_SPACE_2;
     }
     const int group_h=label_h+value_h+gap;
     const ui_layout_node_t nodes[]={
