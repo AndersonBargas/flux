@@ -335,7 +335,7 @@ static void draw_rules(flux_app_t *app, flux_flow_t flow)
         return;
     }
     const bool portrait=ui->height>ui->width;
-    const int stride=portrait?152:80;
+    const int stride=portrait?152:104;
     const int per_page=ui_page_capacity(ui->height,82,stride);
     const int pages = (count + per_page - 1) / per_page;
     if (app->list_page >= pages) {
@@ -355,9 +355,7 @@ static void draw_rules(flux_app_t *app, flux_flow_t flow)
         }
         const ui_rect_t row = rows[i];
         ui_divider(ui, row.x, row.y + row.h - 1, row.w);
-        if (!portrait && rule->shift_business_day)
-            ui_icon(ui,UI_ICON_REPEAT,ui_rect(row.x+12,row.y+12,16,16),false);
-        const int name_x=row.x+(!portrait && rule->shift_business_day?34:16);
+        const int name_x=row.x+16;
         ui_text_fit(ui,name_x,row.y+30,portrait?row.w-32:row.w-210,
                     entry->name,UI_FONT_20,UI_BOLD);
         char amount[48];
@@ -377,8 +375,9 @@ static void draw_rules(flux_app_t *app, flux_flow_t flow)
             flux_str_copy(line, sizeof(line), days);
         } else {
             s_join3(line, sizeof(line), flux_i18n(app->settings.lang, STR_DAY), " ", days);
-            s_join3(line + flux_str_len(line), sizeof(line) - flux_str_len(line), " · ",
-                    flux_i18n(app->settings.lang, STR_EACH_MONTH), "");
+            if(!portrait)
+                s_join3(line + flux_str_len(line),sizeof(line)-flux_str_len(line)," · ",
+                        s_tr(app,STR_EACH_MONTH),"");
             if (rule->shift_business_day) {
                 s_join3(line + flux_str_len(line), sizeof(line) - flux_str_len(line),
                         " · ", flux_i18n(app->settings.lang,
@@ -388,12 +387,11 @@ static void draw_rules(flux_app_t *app, flux_flow_t flow)
         }
         const flux_account_t *account = flux_book_account_const(&app->book,
                                                                 rule->account_id);
-        char subtitle[224];
-        s_join3(subtitle,sizeof(subtitle),line," · ",account ? account->name :
-                s_tr(app,STR_AT_CONFIRMATION));
-        if(portrait) ui_text_wrap(ui,ui_rect(row.x+16,row.y+70,row.w-32,row.h-74),
-                                  subtitle,UI_FONT_12,UI_REGULAR,false);
-        else ui_text_fit(ui,row.x+16,row.y+58,row.w-32,subtitle,UI_FONT_12,UI_REGULAR);
+        ui_text_fit(ui,row.x+16,row.y+(portrait?94:58),row.w-32,
+                    line,UI_FONT_12,UI_REGULAR);
+        ui_text_fit(ui,row.x+16,row.y+(portrait?130:86),row.w-32,
+                    account?account->name:s_tr(app,STR_AT_CONFIRMATION),
+                    UI_FONT_12,UI_REGULAR);
         s_hit(app, row, FLUX_ACT_ROW_RULE, rule->id);
     }
     s_page_controls(app, app->list_page, (uint8_t)pages, count, per_page, FLUX_ACT_PAGE_PREV,
