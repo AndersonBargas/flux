@@ -379,8 +379,9 @@ static void draw_picker(flux_app_t *app)
                       NULL, FLUX_ACT_NONE);
         return;
     }
-    const int per_page = 4;
+    const int per_page = ui_page_capacity(ui->height, 80, 80);
     const int pages = (app->picker_count + per_page - 1) / per_page;
+    if (app->picker_page >= pages) app->picker_page = (uint8_t)(pages - 1);
     for (int i = 0; i < per_page; i++) {
         const int index = (int)app->picker_page * per_page + i;
         if (index >= app->picker_count) {
@@ -407,7 +408,7 @@ static void draw_picker(flux_app_t *app)
         }
         s_hit(app, row, FLUX_ACT_PICK_OPTION, option->id);
     }
-    s_page_controls(app, app->picker_page, (uint8_t)pages, FLUX_ACT_PICK_PREV,
+    s_page_controls(app, app->picker_page, (uint8_t)pages, app->picker_count, per_page, FLUX_ACT_PICK_PREV,
                     FLUX_ACT_PICK_NEXT);
 }
 
