@@ -398,8 +398,8 @@ static void form_field(flux_app_t *app, ui_rect_t rect, const char *label,
 
 static void form_save(flux_app_t *app, const char *label, flux_action_t action)
 {
-    const ui_rect_t rect = ui_rect(UI_MARGIN, app->height - 96,
-                                   app->width - UI_MARGIN * 2, 56);
+    const ui_rect_t rect=ui_rect(UI_MARGIN,app->height-UI_MARGIN-UI_CONTROL_H,
+                                 app->width-2*UI_MARGIN,UI_CONTROL_H);
     ui_button(&app->ui, rect, label, UI_BTN_PRIMARY);
     s_hit(app, rect, action, 0U);
 }
@@ -425,9 +425,11 @@ static void draw_account_form(flux_app_t *app)
     }
     ui_rect_t fields[4];
     const bool portrait=ui->height>ui->width;
-    const int heights[]={portrait?88:64,portrait?88:64,portrait?88:64,portrait?88:64};
-    const int gap=portrait?24:12;
-    s_layout(ui,ui_rect(UI_MARGIN,80,ui->width-2*UI_MARGIN,4*heights[0]+3*gap),
+    const int height=portrait?88:76;
+    const int heights[]={height,height,height,height};
+    const int gap=portrait?UI_SPACE_24:UI_SPACE_4;
+    s_layout(ui,ui_rect(UI_MARGIN,UI_HEADER_H+UI_SPACE_8,ui->width-2*UI_MARGIN,
+                         4*height+3*gap),
              4,1,heights,gap,fields);
     char initial[48];
     s_money_text(app, app->account_form.initial_cents, false, initial, sizeof(initial));
@@ -463,7 +465,7 @@ static void draw_entry_form(flux_app_t *app)
     }
     ui_rect_t fields[4];
     const bool portrait=ui->height>ui->width;
-    const int heights[]={portrait?76:64,portrait?88:64,portrait?88:64,0};
+    const int heights[]={portrait?76:72,portrait?88:76,portrait?88:76,0};
     s_layout(ui,ui_rect(UI_MARGIN,80,ui->width-2*UI_MARGIN,ui->height-188),
              4,1,heights,portrait?20:12,fields);
     if (editing) {
