@@ -224,6 +224,29 @@ int main(int argc, char **argv)
     render("17-date");
     flux_app_open_txn_detail(&app, app.book.txns[0].id);
     render("18-txn-detail");
+    app.confirm=FLUX_CONFIRM_DELETE_TXN;
+    app.modal=FLUX_MODAL_CONFIRM;
+    render("19-confirm-delete");
+    app.modal=FLUX_MODAL_NONE;
+    flux_app_open_new_txn(&app);
+    app.picker_kind=FLUX_PICK_ACCOUNT_TXN;
+    app.picker_count=app.book.account_count;
+    app.picker_page=0;
+    for(int i=0;i<app.picker_count;++i){
+        app.picker[i].id=app.book.accounts[i].id;
+        flux_str_copy(app.picker[i].label,sizeof(app.picker[i].label),app.book.accounts[i].name);
+        flux_str_copy(app.picker[i].sub,sizeof(app.picker[i].sub),app.book.accounts[i].bank);
+    }
+    app.picker_selected=app.picker[0].id;
+    app.modal=FLUX_MODAL_PICKER;
+    render("20-account-picker");
+    app.modal=FLUX_MODAL_NONE;
+    app.settings.flux_keyboard=true;
+    flux_app_text_edit(&app,FLUX_FIELD_TXN_NAME);
+    app.keyboard_page=FLUX_KEYBOARD_DIGITS;
+    render("21-keyboard-digits");
+    app.keyboard_page=FLUX_KEYBOARD_ACCENTS;
+    render("22-keyboard-accents");
 
     app.settings.lang = FLUX_LANG_PT;
     app.settings.currency = FLUX_CURRENCY_REAL;
@@ -257,6 +280,16 @@ int main(int argc, char **argv)
     render("empty-reminders");
     flux_app_go_timeline(&app);
     render("empty-timeline");
+    flux_app_go_entries(&app);
+    render("empty-entries");
+    flux_app_go_rules(&app,FLUX_FLOW_OUT);
+    render("empty-rules-out");
+    flux_app_go_rules(&app,FLUX_FLOW_IN);
+    render("empty-rules-in");
+    app.picker_count=0;
+    app.picker_kind=FLUX_PICK_ENTRY_TXN;
+    app.modal=FLUX_MODAL_PICKER;
+    render("empty-picker");
     printf("preview written to %s\n", out_dir);
     return 0;
 }
