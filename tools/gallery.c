@@ -14,7 +14,7 @@ static u8g2_t canvas;
 static ui_t ui;
 static FILE *manifest;
 static const char *directory;
-static int specimens, small_targets, min_target;
+static int specimens, small_targets, min_target, incomplete_controls;
 static const char *tr(const char *en,const char *pt){return ui.lang==FLUX_LANG_PT?pt:en;}
 static int min(int a,int b){return a<b?a:b;}
 static bool inside(ui_rect_t a,ui_rect_t b){
@@ -68,8 +68,17 @@ static void specimen_rows(int count,int height,ui_rect_t *out){
     int sizes[8];for(int i=0;i<count;++i)sizes[i]=height;
     stack(centered,count,sizes,out);
 }
+static void control_text(ui_rect_t r,const char *text,ui_font_t font,ui_weight_t weight){
+    if(!ui_measure_control_text(&ui,r,text,font,weight).complete)++incomplete_controls;
+}
 static void button(ui_rect_t r,const char *name,const char *text,ui_button_style_t style){
-    ui_button(&ui,r,text,style);inspect(name,r,true,true);
+    const ui_font_t font=r.h>=UI_CONTROL_H?UI_TYPE_BODY_STRONG:UI_TYPE_BODY;
+    const ui_weight_t weight=style==UI_BTN_GHOST?UI_REGULAR:UI_BOLD;
+    ui_button_geometry_t g;
+    if(!ui_layout_button(&ui,r,text,font,weight,false,&g))fail("button geometry");
+    ui_button(&ui,r,text,style);inspect(name,g.hit,true,true);
+    inspect("button label",g.label,false,true);
+    control_text(g.label,text,font,weight);
 }
 static void field(ui_rect_t r,const char *name,const char *label,const char *value,
                   bool placeholder,bool focus,bool error){
@@ -86,7 +95,18 @@ static void segment(ui_rect_t r,const char *a,const char *b,int selected){
     ui_segment_geometry_t g=ui_segment(&ui,r,a,b,selected);
     if(g.hit[0].x+g.hit[0].w!=g.hit[1].x||g.hit[0].w+g.hit[1].w!=r.w)
         fail("segment hit continuity");
-    for(int i=0;i<2;++i){inspect(i?"right option":"left option",g.hit[i],true,true);}
+    const char *labels[]={a,b};
+    ui_font_t font=r.h>=52?UI_TYPE_BODY_STRONG:UI_TYPE_BODY;
+    for(int i=0;i<2;++i){
+        const ui_control_text_t m=ui_measure_control_text(&ui,g.label[i],labels[i],font,UI_BOLD);
+        if(m.font<font)font=m.font;
+    }
+    for(int i=0;i<2;++i){
+        inspect(i?"right option":"left option",g.hit[i],true,true);
+        inspect("option face",g.face[i],false,true);
+        inspect("option label",g.label[i],false,true);
+        control_text(g.label[i],labels[i],font,UI_BOLD);
+    }
 }
 static void gallery_header(int state){
     ui_header(&ui,state==2?tr("Recurring transactions","Lançamentos recorrentes"):tr("Accounts","Contas"),
@@ -111,8 +131,8 @@ static void typography(void){
         inspect("type specimen",r[i],false,true);
     }
 }
-static void buttons(bool stress){
-    ui_rect_t r[4];specimen_rows(4,64,r);
+static void buttons(int stress){
+    ui_rect_t r[4];specimen_rows(4,stress==2?44:64,r);
     button(r[0],"primary",stress?tr("Save recurring transaction","Salvar lançamento recorrente"):tr("Save","Salvar"),UI_BTN_PRIMARY);
     button(r[1],"secondary",tr("Cancel","Cancelar"),UI_BTN_SECONDARY);
     button(r[2],"ghost",tr("Clear selection","Limpar seleção"),UI_BTN_GHOST);
@@ -124,8 +144,8 @@ static void buttons(bool stress){
     }
 }
 static void fields(int state){
-    ui_rect_t r[3];specimen_rows(3,88,r);
-    if(state==0){
+    ui_rect_t r[3];specimen_rows(3,state==3?64:88,r);
+    if(state==0||state==3){
         field(r[0],"placeholder",tr("Nickname","Apelido"),tr("Tap to type","Toque para digitar"),true,false,false);
         field(r[1],"filled",tr("Bank","Banco"),"Banco Aurora",false,false,false);
         field(r[2],"focused",tr("Owner","Titular"),"Maria da Conceição",false,true,false);
@@ -139,28 +159,28 @@ static void fields(int state){
         field(r[2],"maximum amount",tr("Amount","Valor"),tr("$ 999,999,999.99","R$ 999.999.999,99"),false,true,false);
     }
 }
-static void checkboxes(void){
-    ui_rect_t r[3];specimen_rows(3,88,r);
+static void checkboxes(bool compact){
+    ui_rect_t r[3];specimen_rows(3,compact?56:88,r);
     ui_checkbox(&ui,r[0],tr("Already paid","Já pago"),false);inspect("unchecked",r[0],true,true);
     ui_checkbox(&ui,r[1],tr("Already received","Já recebido"),true);inspect("checked",r[1],true,true);
     ui_checkbox(&ui,r[2],tr("Move to the previous business day","Antecipar para o dia útil anterior"),true);
     inspect("long label",r[2],true,true);
 }
-static void segments(bool stress){
-    ui_rect_t r[3];specimen_rows(3,72,r);
+static void segments(int stress){
+    ui_rect_t r[3];specimen_rows(3,stress==2?56:72,r);
     const char *a=tr("Income","Receita"),*b=tr("Expense","Despesa");
-    if(stress){a=tr("Known transaction","Lançamento cadastrado");b=tr("One-off","Avulso");}
+    if(stress==1){a=tr("Known transaction","Lançamento cadastrado");b=tr("One-off","Avulso");}else if(stress==2){a=tr("Known","Conhecido");b=tr("One-off","Pontual");}
     segment(r[0],a,b,0);segment(r[1],a,b,1);
     ui_rect_t narrow[2];const int widths[]={0,0};columns(r[2],2,widths,narrow);
     segment(narrow[0],"EN","PT",1);segment(narrow[1],"$","R$",0);
 }
-static void row_case(bool stress){
-    ui_rect_t r[3];specimen_rows(3,96,r);
+static void row_case(int stress){
+    ui_rect_t r[3];specimen_rows(3,stress==2?64:96,r);
     for(int i=0;i<3;++i){
         ui_rect_t b[5],c[2];if(!ui_layout_row(&ui,r[i],1,b))fail("row");
         const int widths[]={0,min(b[0].w/2,ui_text_width(&ui,tr("$ 12,345.67","R$ 12.345,67"),UI_TYPE_BODY_STRONG,UI_BOLD))};
         columns(b[0],2,widths,c);
-        ui_label_box(&ui,c[0],stress?"Maria da Conceição Gonçalves Albuquerque":tr("Main account","Conta principal"),UI_TYPE_BODY_STRONG,UI_BOLD,false,false,false);
+        ui_label_box(&ui,c[0],stress==1?"Maria da Conceição Gonçalves Albuquerque":tr("Main account","Conta principal"),UI_TYPE_BODY_STRONG,UI_BOLD,false,false,false);
         ui_label_box(&ui,c[1],i==0?tr("$ 12,345.67","R$ 12.345,67"):tr("-$ 125.00","-R$ 125,00"),UI_TYPE_BODY_STRONG,UI_BOLD,true,false,false);
         ui_label_box(&ui,b[1],tr("Bank · Owner","Banco · Titular"),UI_TYPE_CAPTION,UI_REGULAR,false,false,false);
         ui_fill(&ui,b[2]);inspect("row",r[i],true,true);inspect("row separator",b[2],false,true);
@@ -209,6 +229,7 @@ static void confirmation(bool stress){
     button(g.cancel,"cancel",tr("Cancel","Cancelar"),UI_BTN_SECONDARY);
     button(g.confirm,"delete",tr("Delete","Excluir"),UI_BTN_PRIMARY);
     inspect("dialog title",g.title,false,true);inspect("dialog message",g.message,false,true);
+    control_text(g.title,title,g.title_font,UI_BOLD);
 }
 static void settings(void){
     ui_rect_t r[2];specimen_rows(2,150,r);
@@ -245,14 +266,19 @@ static const Story stories[]={
  {"typography","Foundation","Typography","Tipografia",1,0},
  {"buttons","Button","Buttons","Botões",2,0},
  {"buttons-long","Button","Long actions","Ações longas",2,1},
+ {"buttons-compact","Button","Compact action heights","Ações compactas",2,2},
  {"fields","Field","Field states","Estados de campo",3,0},
  {"fields-stress","Field","Field stress cases","Casos extremos de campo",3,1},
  {"fields-money","Field","Money values","Valores monetários",3,2},
+ {"fields-compact","Field","Compact field heights","Campos compactos",3,3},
  {"checkbox","Checkbox","Checkbox states","Estados de checkbox",4,0},
+ {"checkbox-compact","Checkbox","Compact checkbox","Checkbox compacto",4,1},
  {"segments","Segment","Segmented control","Seletor segmentado",5,0},
  {"segments-long","Segment","Long segment labels","Opções longas",5,1},
+ {"segments-compact","Segment","Compact transaction options","Opções compactas",5,2},
  {"rows","List row","List rows","Linhas de lista",6,0},
  {"rows-long","List row","Long list rows","Linhas longas",6,1},
+ {"rows-compact","List row","Compact list rows","Linhas compactas",6,2},
  {"pagination-first","Pagination","First page","Primeira página",7,0},
  {"pagination-middle","Pagination","Middle page","Página intermediária",7,1},
  {"pagination-last","Pagination","Last page","Última página",7,2},
@@ -295,7 +321,7 @@ int main(int argc,char **argv){
           flux_canvas_setup(&canvas,pixels,w,h);
           ui_init(&ui,&canvas,w*scale,h*scale,lang?FLUX_LANG_PT:FLUX_LANG_EN,lang?FLUX_CURRENCY_REAL:FLUX_CURRENCY_DOLLAR);
           ui_set_scale(&ui,scale);ui_clear(&ui);
-          specimens=small_targets=0;min_target=10000;
+          specimens=small_targets=incomplete_controls=0;min_target=10000;
           fprintf(manifest,"{\"id\":\"%s\",\"family\":\"%s\",\"title\":\"%s\",\"language\":\"%s\",\"mode\":\"%s\",\"width\":%d,\"height\":%d,\"scale\":%d,\"file\":\"%s.png\",\"boxes\":[",s.id,s.family,lang?s.pt:s.en,language,names[m],w,h,scale,file);
           if(s.kind!=0)ui_header(&ui,lang?s.pt:s.en,false,false);
           switch(s.kind){
@@ -303,7 +329,7 @@ int main(int argc,char **argv){
           case 1:typography();break;
           case 2:buttons(s.state);break;
           case 3:fields(s.state);break;
-          case 4:checkboxes();break;
+          case 4:checkboxes(s.state);break;
           case 5:segments(s.state);break;
           case 6:row_case(s.state);break;
           case 7:pagination(s.state);break;
@@ -317,8 +343,8 @@ int main(int argc,char **argv){
           default:fail("unknown story");
           }
           if(!ui.clay_layouts||ui.clay_fallbacks)fail("Clay layout failed");
-          fprintf(manifest,"],\"clayLayouts\":%u,\"fallbacks\":%u,\"smallTargets\":%d,\"minTarget\":%d}\n",
-                  ui.clay_layouts,ui.clay_fallbacks,small_targets,min_target==10000?0:min_target);
+          fprintf(manifest,"],\"clayLayouts\":%u,\"fallbacks\":%u,\"smallTargets\":%d,\"minTarget\":%d,\"incompleteControls\":%d}\n",
+                  ui.clay_layouts,ui.clay_fallbacks,small_targets,min_target==10000?0:min_target,incomplete_controls);
           write_pbm(file,w,h);
         }
     if(fclose(manifest))fail("manifest close");
