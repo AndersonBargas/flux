@@ -283,7 +283,7 @@ bool flux_clay_txn_layout(flux_app_t *app, ui_rect_t *rects)
 /* Layout-only grid: Clay distributes tracks in the supplied viewport.
  * Native widgets consume the returned bounds for both drawing and hit testing.
  * A zero row height means that row grows to fill remaining space. */
-bool flux_clay_grid(ui_t *ui, ui_rect_t area, int rows, int columns,
+static bool grid_impl(ui_t *ui, ui_rect_t area, int rows, int columns,
                     const int *heights, int gap, ui_rect_t *out)
 {
     if (rows < 1 || columns < 1 || rows * columns > 64 ||
@@ -327,4 +327,13 @@ bool flux_clay_grid(ui_t *ui, ui_rect_t area, int rows, int columns,
         out[i]=ui_rect(area.x+r.x,area.y+r.y,r.w,r.h);
     }
     return true;
+}
+
+/* Record the actual layout path so host previews cannot silently pass through fallbacks. */
+bool flux_clay_grid(ui_t *ui, ui_rect_t area, int rows, int columns,
+                    const int *heights, int gap, ui_rect_t *out)
+{
+    const bool ok=grid_impl(ui,area,rows,columns,heights,gap,out);
+    if(ok) ++ui->clay_layouts; else ++ui->clay_fallbacks;
+    return ok;
 }
