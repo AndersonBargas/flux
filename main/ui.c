@@ -849,7 +849,7 @@ void ui_page_footer(ui_t *ui, int page, int page_count, int count, int per_page)
     if (page_count <= 1) return;
     const int y = ui->height - UI_PAGE_FOOTER_H;
     ui_fill_white(ui, ui_rect(0, y, ui->width, UI_PAGE_FOOTER_H));
-    ui_divider(ui, UI_MARGIN, y, ui->width - 2 * UI_MARGIN);
+    /* The last visible list row already supplies the section divider. */
     const ui_rect_t prev = ui_page_button_rect(ui, false);
     const ui_rect_t next = ui_page_button_rect(ui, true);
     const char *previous=ui->lang==FLUX_LANG_PT?"< Anterior":"< Previous";
@@ -880,6 +880,15 @@ void ui_page_footer(ui_t *ui, int page, int page_count, int count, int per_page)
     page_append_number(range, &used, count);
     const int x = prev.x + prev.w + 8;
     const int w = next.x - x - 8;
-    ui_text_fit_centered(ui, ui_rect(x, y + 6, w, 36), label, UI_FONT_20, UI_BOLD);
-    ui_text_fit_centered(ui, ui_rect(x, y + 42, w, 30), range, UI_FONT_12, UI_REGULAR);
+    ui_rect_t slots[2];
+    const int sizes[]={ui_font_height(ui,UI_FONT_20,UI_BOLD),
+                       ui_font_height(ui,UI_FONT_12,UI_REGULAR)};
+    const int gap=4, height=sizes[0]+sizes[1]+gap;
+    const ui_rect_t area=ui_rect(x,y+(UI_PAGE_FOOTER_H-height)/2,w,height);
+    if(!flux_clay_tracks(ui,area,true,0,gap,2,sizes,slots)){
+        slots[0]=ui_rect(area.x,area.y,area.w,sizes[0]);
+        slots[1]=ui_rect(area.x,area.y+sizes[0]+gap,area.w,sizes[1]);
+    }
+    ui_text_fit_centered(ui,slots[0],label,UI_FONT_20,UI_BOLD);
+    ui_text_fit_centered(ui,slots[1],range,UI_FONT_12,UI_REGULAR);
 }
