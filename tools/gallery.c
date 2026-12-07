@@ -183,7 +183,7 @@ static void row_case(int stress){
         ui_label_box(&ui,c[0],stress==1?"Maria da Conceição Gonçalves Albuquerque":tr("Main account","Conta principal"),UI_TYPE_BODY_STRONG,UI_BOLD,false,false,false);
         ui_label_box(&ui,c[1],i==0?tr("$ 12,345.67","R$ 12.345,67"):tr("-$ 125.00","-R$ 125,00"),UI_TYPE_BODY_STRONG,UI_BOLD,true,false,false);
         ui_label_box(&ui,b[1],tr("Bank · Owner","Banco · Titular"),UI_TYPE_CAPTION,UI_REGULAR,false,false,false);
-        ui_fill(&ui,b[2]);inspect("row",r[i],true,true);inspect("row separator",b[2],false,true);
+        ui_fill(&ui,b[2]);inspect("row",r[i],true,true);inspect("row title",c[0],false,true);inspect("row amount",c[1],false,true);inspect("row metadata",b[1],false,true);inspect("row separator",b[2],false,true);
     }
 }
 static void pagination(int state){
