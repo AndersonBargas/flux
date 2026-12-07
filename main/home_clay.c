@@ -20,7 +20,10 @@ static void copy_text(char *out, Clay_StringSlice slice)
 {
     int n = slice.length;
     if (n < 0) n = 0;
-    if (n > 255) n = 255;
+    if (n > 255) {
+        n = 255;
+        while(n>0 && ((unsigned char)slice.chars[n]&0xc0U)==0x80U)--n;
+    }
     for (int i = 0; i < n; ++i) out[i] = slice.chars[i];
     out[n] = 0;
 }
@@ -32,7 +35,7 @@ static Clay_Dimensions measure(Clay_StringSlice slice, Clay_TextElementConfig *c
     ui_font_t font = (ui_font_t)(cfg->fontId / 2);
     ui_weight_t weight = (ui_weight_t)(cfg->fontId % 2);
     return (Clay_Dimensions){ui_text_width(ui,text,font,weight),
-                             ui_font_height(ui,font,weight)};
+                             ui_font_ascent(ui,font,weight)};
 }
 static ui_font_t fit(ui_t *ui, const char *text, int width, ui_font_t font, ui_weight_t weight)
 {
@@ -40,14 +43,32 @@ static ui_font_t fit(ui_t *ui, const char *text, int width, ui_font_t font, ui_w
         font = (ui_font_t)(font-1);
     return font;
 }
-static void label(ui_t *ui,const char *text,int width,ui_font_t preferred,ui_weight_t weight,bool inverse)
+static void label_text(ui_t *ui,const char *text,ui_font_t font,ui_weight_t weight,bool inverse)
 {
-    ui_font_t font=fit(ui,text,width,preferred,weight);
+    const uint16_t ascent=(uint16_t)ui_font_ascent(ui,font,weight);
     Clay_String str={.isStaticallyAllocated=false,.length=(int32_t)flux_str_len(text),.chars=text};
     CLAY_TEXT(str, CLAY_TEXT_CONFIG({.fontId=(uint16_t)(font*2+weight),
-        .fontSize=(uint16_t)ui_font_height(ui,font,weight),
+        .fontSize=ascent,.lineHeight=ascent,
         .textColor=inverse?paper:ink,.wrapMode=CLAY_TEXT_WRAP_NONE}));
 }
+
+/* Inline labels participate in the ascent axis. In vertical stacks reserve
+ * descent separately as bottom padding; adjacent text and rules stay clear.
+ * These are single-line labels; wrapped text needs a full line pitch. */
+static void label(ui_t *ui,const char *text,int width,ui_font_t preferred,
+                  ui_weight_t weight,bool inverse,bool stacked)
+{
+    const ui_font_t font=fit(ui,text,width,preferred,weight);
+    if(stacked){
+        const int descent=ui_font_metrics(ui,font,weight).descent;
+        CLAY_AUTO_ID({.layout={
+            .sizing={.width=CLAY_SIZING_FIT(0),.height=CLAY_SIZING_FIT(0)},
+            .padding={.bottom=descent}}}){
+            label_text(ui,text,font,weight,inverse);
+        }
+    }else label_text(ui,text,font,weight,inverse);
+}
+
 #define GROW CLAY_SIZING_GROW(0)
 #define FIX(n) CLAY_SIZING_FIXED(n)
 #define FIT CLAY_SIZING_FIT(0)
@@ -66,8 +87,8 @@ static void nav_row(flux_app_t *app,int index,int width,const char *title,const 
         .border={.color=ink,.width={.bottom=UI_RULE}}}) {
         CLAY(CLAY_IDI("NavigationText",index),{.layout={.sizing={.width=GROW,.height=FIT},.childGap=UI_SPACE_4,
             .layoutDirection=CLAY_TOP_TO_BOTTOM}}) {
-            label(ui,title,width-34,compact?UI_FONT_20:UI_FONT_28,UI_BOLD,false);
-            label(ui,hint,width-34,compact?UI_FONT_12:UI_FONT_16,UI_REGULAR,false);
+            label(ui,title,width-34,compact?UI_FONT_20:UI_FONT_28,UI_BOLD,false,true,true);
+            label(ui,hint,width-34,compact?UI_FONT_12:UI_FONT_16,UI_REGULAR,false,true,true);
         }
         CLAY(CLAY_IDI("HomeChevron",index),{.layout={.sizing={.width=FIX(24),.height=FIX(24)}}}) {}
     }
@@ -101,7 +122,7 @@ static void render(ui_t *ui,Clay_RenderCommandArray commands)
             char text[256];copy_text(text,t.stringContents);
             ui_font_t f=(ui_font_t)(t.fontId/2);
             ui_weight_t weight=(ui_weight_t)(t.fontId%2);
-            int baseline=ui_text_baseline(ui,r,f,weight);
+            int baseline=r.y+ui_font_ascent(ui,f,weight);
             if(t.textColor.r>128) ui_inverted_text(ui,r.x,baseline,text,f,weight);
             else ui_text(ui,r.x,baseline,text,f,weight);
             break;}
@@ -166,11 +187,11 @@ bool flux_clay_home(flux_app_t *app)
         .padding={margin,margin,12,margin},.childGap=UI_SPACE_8,.layoutDirection=CLAY_TOP_TO_BOTTOM}}){
         CLAY(CLAY_ID("HomeHeader"),{.layout={.sizing={.width=GROW,.height=FIX(header_h)},
             .layoutDirection=CLAY_LEFT_TO_RIGHT,.childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}){
-            label(ui,"flux.",available/3,UI_FONT_40,UI_BOLD,false);
+            label(ui,"flux.",available/3,UI_FONT_40,UI_BOLD,false,false);
             CLAY(CLAY_ID("HomeHeaderSpacer"),{.layout={.sizing={.width=GROW,.height=FIX(1)}}}){}
             CLAY(CLAY_ID("HomeDate"),{.layout={.sizing={.width=FIT,.height=FIT},.layoutDirection=CLAY_LEFT_TO_RIGHT,.childGap=UI_SPACE_8,.childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}){
-                label(ui,flux_i18n_weekday_short(lang,flux_date_weekday(app->today)),80,UI_FONT_16,UI_REGULAR,false);
-                label(ui,date,available/2,UI_FONT_20,UI_REGULAR,false);
+                label(ui,flux_i18n_weekday_short(lang,flux_date_weekday(app->today)),80,UI_FONT_16,UI_REGULAR,false,false);
+                label(ui,date,available/2,UI_FONT_20,UI_REGULAR,false,true,true);
             }
         }
         rule(false, 0);
@@ -181,10 +202,10 @@ bool flux_clay_home(flux_app_t *app)
                 CLAY(CLAY_ID("HomeBalance"),{.layout={.sizing={.width=GROW,.height=FIX(balance_h)},
                     .childGap=UI_SPACE_8,.layoutDirection=CLAY_TOP_TO_BOTTOM,
                     .childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}){
-                    label(ui,s_tr(app,STR_TOTAL_BALANCE),column,compact?UI_FONT_16:UI_FONT_20,UI_REGULAR,false);
-                    label(ui,total,column,UI_FONT_40,UI_BOLD,false);
+                    label(ui,s_tr(app,STR_TOTAL_BALANCE),column,compact?UI_FONT_16:UI_FONT_20,UI_REGULAR,false,true,true);
+                    label(ui,total,column,UI_FONT_40,UI_BOLD,false,true,true);
                     CLAY(CLAY_ID("HomeAccountLink"),{.layout={.sizing={.width=GROW,.height=FIT},.layoutDirection=CLAY_LEFT_TO_RIGHT,.childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}){
-                        label(ui,lang==FLUX_LANG_PT?"Ver contas":"View accounts",column-32,UI_FONT_16,UI_REGULAR,false);
+                        label(ui,lang==FLUX_LANG_PT?"Ver contas":"View accounts",column-32,UI_FONT_16,UI_REGULAR,false,false);
                         CLAY(CLAY_ID("HomeAccountSpacer"),{.layout={.sizing={.width=GROW,.height=FIX(1)}}}){}
                         CLAY(CLAY_ID("HomeAccountArrow"),{.layout={.sizing={.width=FIX(24),.height=FIX(24)}}}){}
                     }
@@ -192,8 +213,8 @@ bool flux_clay_home(flux_app_t *app)
                 rule(false, 1);
                 CLAY(CLAY_ID("HomeReminderSummary"),{.layout={.sizing={.width=GROW,.height=FIX(reminder_h)},
                     .childGap=UI_SPACE_4,.layoutDirection=CLAY_TOP_TO_BOTTOM,.childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}){
-                    label(ui,s_tr(app,STR_REMINDERS),column,UI_FONT_16,UI_REGULAR,false);
-                    label(ui,status,column,UI_FONT_28,UI_BOLD,false);
+                    label(ui,s_tr(app,STR_REMINDERS),column,UI_FONT_16,UI_REGULAR,false,true,true);
+                    label(ui,status,column,UI_FONT_28,UI_BOLD,false,true,true);
                 }
                 CLAY(CLAY_ID("HomeNew"),{.layout={.sizing={.width=GROW,.height=portrait?FIX(action_h):GROW},
                     .padding={18,18,12,12},.childGap=UI_SPACE_12,
@@ -206,8 +227,8 @@ bool flux_clay_home(flux_app_t *app)
                     CLAY(CLAY_ID("HomeActionText"),{.layout={.sizing={.width=GROW,.height=FIT},
                         .layoutDirection=CLAY_TOP_TO_BOTTOM,.childGap=UI_SPACE_6}}){
                         const int text_width=column-(portrait?84:36);
-                        label(ui,s_tr(app,STR_NEW_ENTRY),text_width,UI_FONT_28,UI_BOLD,true);
-                        label(ui,s_tr(app,STR_HOME_NEW_HINT),text_width,UI_FONT_16,UI_REGULAR,true);
+                        label(ui,s_tr(app,STR_NEW_ENTRY),text_width,UI_FONT_28,UI_BOLD,true,true);
+                        label(ui,s_tr(app,STR_HOME_NEW_HINT),text_width,UI_FONT_16,UI_REGULAR,true,true);
                     }
                 }
             }
