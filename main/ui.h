@@ -189,6 +189,19 @@ bool ui_layout_pagination(ui_t *ui, ui_pagination_geometry_t *out);
 bool ui_layout_row(ui_t *ui, ui_rect_t row, int metadata_rows, ui_rect_t *slots);
 ui_rect_t ui_empty_state(ui_t *ui, ui_rect_t area, ui_icon_t icon,
                          const char *title, const char *hint, const char *cta);
+/* Bounded two-line action/title text. Complete=false exposes unavoidable
+ * ellipsis rather than silently treating truncated essential labels as valid. */
+typedef struct {
+    ui_font_t font;
+    int width, height, split;
+    bool complete;
+} ui_control_text_t;
+ui_control_text_t ui_measure_control_text(ui_t *ui, ui_rect_t area,
+                                         const char *text, ui_font_t preferred,
+                                         ui_weight_t weight);
+void ui_control_label(ui_t *ui, ui_rect_t area, const char *text,
+                      ui_font_t preferred, ui_weight_t weight, bool inverse);
+void ui_editor_value(ui_t *ui, ui_rect_t area, const char *text);
 ui_font_t ui_fit_font(ui_t *ui, ui_rect_t rect, const char *text,
                       ui_font_t preferred, ui_weight_t weight);
 void ui_label_box(ui_t *ui, ui_rect_t rect, const char *text,
