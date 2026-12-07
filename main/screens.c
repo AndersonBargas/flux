@@ -465,9 +465,9 @@ static void draw_entry_form(flux_app_t *app)
     }
     ui_rect_t fields[4];
     const bool portrait=ui->height>ui->width;
-    const int heights[]={portrait?76:72,portrait?88:76,portrait?88:76,0};
-    s_layout(ui,ui_rect(UI_MARGIN,80,ui->width-2*UI_MARGIN,ui->height-188),
-             4,1,heights,portrait?20:12,fields);
+    const int heights[]={portrait?76:64,portrait?88:76,portrait?88:76,0};
+    s_layout(ui,ui_rect(UI_MARGIN,80,ui->width-2*UI_MARGIN,ui->height-168),
+             4,1,heights,portrait?UI_SPACE_20:UI_SPACE_8,fields);
     if (editing) {
         const ui_rect_t type = fields[0];
         ui_field(ui, type, flux_i18n(app->settings.lang, STR_FLOW),
