@@ -87,8 +87,8 @@ static void nav_row(flux_app_t *app,int index,int width,const char *title,const 
         .border={.color=ink,.width={.bottom=UI_RULE}}}) {
         CLAY(CLAY_IDI("NavigationText",index),{.layout={.sizing={.width=GROW,.height=FIT},.childGap=UI_SPACE_4,
             .layoutDirection=CLAY_TOP_TO_BOTTOM}}) {
-            label(ui,title,width-34,compact?UI_FONT_20:UI_FONT_28,UI_BOLD,false,true,true);
-            label(ui,hint,width-34,compact?UI_FONT_12:UI_FONT_16,UI_REGULAR,false,true,true);
+            label(ui,title,width-34,compact?UI_FONT_20:UI_FONT_28,UI_BOLD,false,true);
+            label(ui,hint,width-34,compact?UI_FONT_12:UI_FONT_16,UI_REGULAR,false,true);
         }
         CLAY(CLAY_IDI("HomeChevron",index),{.layout={.sizing={.width=FIX(24),.height=FIX(24)}}}) {}
     }
@@ -191,7 +191,7 @@ bool flux_clay_home(flux_app_t *app)
             CLAY(CLAY_ID("HomeHeaderSpacer"),{.layout={.sizing={.width=GROW,.height=FIX(1)}}}){}
             CLAY(CLAY_ID("HomeDate"),{.layout={.sizing={.width=FIT,.height=FIT},.layoutDirection=CLAY_LEFT_TO_RIGHT,.childGap=UI_SPACE_8,.childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}){
                 label(ui,flux_i18n_weekday_short(lang,flux_date_weekday(app->today)),80,UI_FONT_16,UI_REGULAR,false,false);
-                label(ui,date,available/2,UI_FONT_20,UI_REGULAR,false,true,true);
+                label(ui,date,available/2,UI_FONT_20,UI_REGULAR,false,false);
             }
         }
         rule(false, 0);
@@ -202,8 +202,8 @@ bool flux_clay_home(flux_app_t *app)
                 CLAY(CLAY_ID("HomeBalance"),{.layout={.sizing={.width=GROW,.height=FIX(balance_h)},
                     .childGap=UI_SPACE_8,.layoutDirection=CLAY_TOP_TO_BOTTOM,
                     .childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}){
-                    label(ui,s_tr(app,STR_TOTAL_BALANCE),column,compact?UI_FONT_16:UI_FONT_20,UI_REGULAR,false,true,true);
-                    label(ui,total,column,UI_FONT_40,UI_BOLD,false,true,true);
+                    label(ui,s_tr(app,STR_TOTAL_BALANCE),column,compact?UI_FONT_16:UI_FONT_20,UI_REGULAR,false,true);
+                    label(ui,total,column,UI_FONT_40,UI_BOLD,false,true);
                     CLAY(CLAY_ID("HomeAccountLink"),{.layout={.sizing={.width=GROW,.height=FIT},.layoutDirection=CLAY_LEFT_TO_RIGHT,.childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}){
                         label(ui,lang==FLUX_LANG_PT?"Ver contas":"View accounts",column-32,UI_FONT_16,UI_REGULAR,false,false);
                         CLAY(CLAY_ID("HomeAccountSpacer"),{.layout={.sizing={.width=GROW,.height=FIX(1)}}}){}
@@ -213,8 +213,8 @@ bool flux_clay_home(flux_app_t *app)
                 rule(false, 1);
                 CLAY(CLAY_ID("HomeReminderSummary"),{.layout={.sizing={.width=GROW,.height=FIX(reminder_h)},
                     .childGap=UI_SPACE_4,.layoutDirection=CLAY_TOP_TO_BOTTOM,.childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}){
-                    label(ui,s_tr(app,STR_REMINDERS),column,UI_FONT_16,UI_REGULAR,false,true,true);
-                    label(ui,status,column,UI_FONT_28,UI_BOLD,false,true,true);
+                    label(ui,s_tr(app,STR_REMINDERS),column,UI_FONT_16,UI_REGULAR,false,true);
+                    label(ui,status,column,UI_FONT_28,UI_BOLD,false,true);
                 }
                 CLAY(CLAY_ID("HomeNew"),{.layout={.sizing={.width=GROW,.height=portrait?FIX(action_h):GROW},
                     .padding={18,18,12,12},.childGap=UI_SPACE_12,
