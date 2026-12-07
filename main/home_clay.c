@@ -54,8 +54,8 @@ static void label(ui_t *ui,const char *text,int width,ui_font_t preferred,ui_wei
 
 static void rule(bool vertical, int index)
 {
-    CLAY(CLAY_IDI("HomeRule", index),{.layout={.sizing={.width=vertical?FIX(1):GROW,
-                            .height=vertical?GROW:FIX(1)}},.backgroundColor=ink}) {}
+    CLAY(CLAY_IDI("HomeRule", index),{.layout={.sizing={.width=vertical?FIX(UI_RULE):GROW,
+                            .height=vertical?GROW:FIX(UI_RULE)}},.backgroundColor=ink}) {}
 }
 static void nav_row(flux_app_t *app,int index,int width,const char *title,const char *hint,bool compact)
 {
@@ -88,8 +88,6 @@ static void render(ui_t *ui,Clay_RenderCommandArray commands)
             if(c->renderData.rectangle.backgroundColor.r<128)
                 { int radius=(int)c->renderData.rectangle.cornerRadius.topLeft;
                     if(radius>0) ui_fill_round(ui,r,radius);
-                    else if(r.w<=2) ui_line(ui,r.x,r.y,r.x,r.y+r.h-1,1);
-                    else if(r.h<=UI_RULE) ui_fill(ui,r);
                     else ui_fill(ui,r); }
             break;
         case CLAY_RENDER_COMMAND_TYPE_BORDER:
@@ -135,8 +133,8 @@ bool flux_clay_home(flux_app_t *app)
     bool portrait=h>w,compact=(w<600&&!portrait)||ui->scale>1;
     int margin=UI_HOME_MARGIN,gap=UI_SPACE_16;
     int available=w-2*margin;
-    int column=portrait?available:(available-2*gap-2)*48/100;
-    int menu_width=portrait?available:available-column-2*gap-2;
+    int column=portrait?available:(available-2*gap-UI_RULE)*48/100;
+    int menu_width=portrait?available:available-column-2*gap-UI_RULE;
     int header_h=44;
     int balance_h=portrait?142:134;
     int reminder_h=portrait?80:78;
