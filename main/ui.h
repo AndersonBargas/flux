@@ -119,7 +119,7 @@ void ui_icon(ui_t *ui, ui_icon_t icon, ui_rect_t rect, bool inverted);
 void ui_icon_tile(ui_t *ui, ui_rect_t rect, ui_icon_t icon, bool badge);
 void ui_button(ui_t *ui, ui_rect_t rect, const char *label, ui_button_style_t style);
 void ui_icon_button(ui_t *ui, ui_rect_t rect, ui_icon_t icon, bool filled);
-void ui_header(ui_t *ui, const char *title, bool back);
+void ui_header(ui_t *ui, const char *title, bool back, bool action);
 void ui_field(ui_t *ui, ui_rect_t rect, const char *label, const char *value,
               bool placeholder, bool focused, bool invalid);
 void ui_checkbox(ui_t *ui, ui_rect_t rect, const char *label, bool checked);
