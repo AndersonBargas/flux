@@ -74,15 +74,34 @@ static void write_pbm_at(const char *name, const uint8_t *bitmap, int width, int
     fclose(file);
 }
 
+static void audit_layout(const char *name)
+{
+    if(!app.ui.clay_layouts || app.ui.clay_fallbacks){
+        fprintf(stderr,"%s %dx%d scale=%d: Clay layouts=%u fallbacks=%u\n",
+                name,app.width,app.height,app.ui_scale,app.ui.clay_layouts,app.ui.clay_fallbacks);
+        exit(1);
+    }
+    for(int i=0;i<app.hit_count;++i){
+        const ui_rect_t r=app.hits[i].rect;
+        if(r.x<0 || r.y<0 || r.w<=0 || r.h<=0 || r.x+r.w>app.width || r.y+r.h>app.height){
+            fprintf(stderr,"%s %dx%d scale=%d: invalid hit %d at %d,%d %dx%d\n",
+                    name,app.width,app.height,app.ui_scale,i,r.x,r.y,r.w,r.h);
+            exit(1);
+        }
+    }
+}
+
 static void render(const char *name)
 {
     flux_canvas_setup(&g, frame, 800, 480);
     flux_app_set_ui_scale(&app, 1);
     flux_app_render(&app, &g);
+    audit_layout(name);
     write_pbm_at(name, frame, 800, 480);
     flux_canvas_setup(&small_g, small_frame, 400, 240);
     flux_app_set_ui_scale(&app, 2);
     flux_app_render(&app, &small_g);
+    audit_layout(name);
     char small_name[300];
     snprintf(small_name, sizeof(small_name), "%s-small", name);
     write_pbm_at(small_name, small_frame, 400, 240);
@@ -93,12 +112,14 @@ static void render(const char *name)
     flux_canvas_setup(&g, frame, 480, 800);
     flux_app_set_ui_scale(&app, 1);
     flux_app_render(&app, &g);
+    audit_layout(name);
     char portrait_name[300];
     snprintf(portrait_name, sizeof(portrait_name), "%s-portrait", name);
     write_pbm_at(portrait_name, frame, 480, 800);
     flux_canvas_setup(&small_g, small_frame, 240, 400);
     flux_app_set_ui_scale(&app, 2);
     flux_app_render(&app, &small_g);
+    audit_layout(name);
     snprintf(portrait_name, sizeof(portrait_name), "%s-portrait-small", name);
     write_pbm_at(portrait_name, small_frame, 240, 400);
     app.width = 800;
