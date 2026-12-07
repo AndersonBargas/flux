@@ -397,68 +397,6 @@ bool flux_clay_tracks(ui_t *ui, ui_rect_t area, bool vertical, int padding,
     return true;
 }
 
-/* Header composition is a single Clay tree, not independent absolute boxes.
- * The title is measured using the same font as the native renderer. */
-bool flux_clay_header(ui_t *ui,const char *title,bool back,bool action,
-                      ui_rect_t *back_rect,ui_rect_t *action_rect,
-                      ui_rect_t *title_rect,ui_rect_t *divider_rect)
-{
-    const int w=ui->width,h=UI_HEADER_H;
-    layout_error=false;
-    if(!context){
-        Clay_SetMaxElementCount(128);
-        if(Clay_MinMemorySize()>sizeof(arena_memory)){
-            ++ui->clay_fallbacks;return false;
-        }
-        context=Clay_Initialize(Clay_CreateArenaWithCapacityAndMemory(
-            sizeof(arena_memory),arena_memory),(Clay_Dimensions){w,h},
-            (Clay_ErrorHandler){.errorHandlerFunction=clay_error});
-    }
-    if(!context || layout_error){++ui->clay_fallbacks;return false;}
-    Clay_SetCurrentContext(context);
-    Clay_SetLayoutDimensions((Clay_Dimensions){w,h});
-    Clay_SetMeasureTextFunction(measure,ui);
-    Clay_BeginLayout();
-    CLAY(CLAY_ID("HeaderRoot"),{.layout={
-        .sizing={.width=FIX(w),.height=FIX(h)},
-        .padding={UI_MARGIN,UI_MARGIN,0,0},
-        .layoutDirection=CLAY_TOP_TO_BOTTOM,.childGap=0}}){
-        CLAY(CLAY_ID("HeaderContent"),{.layout={
-            .sizing={.width=GROW,.height=GROW},
-            .childAlignment={.y=CLAY_ALIGN_Y_CENTER},.childGap=UI_GAP,
-            .layoutDirection=CLAY_LEFT_TO_RIGHT}}){
-            if(back) CLAY(CLAY_ID("HeaderBack"),{.layout={
-                .sizing={.width=FIX(UI_HEADER_BACK_W),.height=FIX(UI_HEADER_ACTION_SIZE)}}}){}
-            CLAY(CLAY_ID("HeaderTitle"),{.layout={
-                .sizing={.width=GROW,.height=GROW},
-                .childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}){}
-            if(action) CLAY(CLAY_ID("HeaderAction"),{.layout={
-                .sizing={.width=FIX(UI_HEADER_ACTION_SIZE),.height=FIX(UI_HEADER_ACTION_SIZE)}}}){}
-        }
-        CLAY(CLAY_ID("HeaderDivider"),{.layout={
-            .sizing={.width=GROW,.height=FIX(UI_RULE)}},
-            .backgroundColor=ink}){}
-    }
-    Clay_EndLayout(0);
-    if(layout_error){++ui->clay_fallbacks;return false;}
-    const Clay_ElementId ids[]={CLAY_ID("HeaderBack"),CLAY_ID("HeaderAction"),
-                               CLAY_ID("HeaderTitle"),CLAY_ID("HeaderDivider")};
-    ui_rect_t *out[]={back_rect,action_rect,title_rect,divider_rect};
-    for(int i=0;i<4;++i){
-        if((i==0&&!back)||(i==1&&!action)){*out[i]=ui_rect(0,0,0,0);continue;}
-        Clay_ElementData e=Clay_GetElementData(ids[i]);
-        if(!e.found){++ui->clay_fallbacks;return false;}
-        *out[i]=bounds(e.boundingBox);
-        const ui_rect_t r=*out[i];
-        if(r.x<0 || r.y<0 || r.w<=0 || r.h<=0 || r.x+r.w>w || r.y+r.h>h){
-            ++ui->clay_fallbacks;return false;
-        }
-    }
-    (void)title;
-    ++ui->clay_layouts;
-    return true;
-}
-
 /* One Clay tree per component, with no manual child-coordinate reconstruction.
  * Parent-relative nesting is expressed by node indices and sizing policies. */
 static Clay_SizingAxis component_axis(int n)
