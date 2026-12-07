@@ -238,7 +238,8 @@ static void draw_keypad(flux_app_t *app)
 {
     ui_t *ui = &app->ui;
     modal_blocker(app);
-    const ui_rect_t card = ui_dialog_rect(ui, 540, 400);
+    const bool portrait=ui->height>ui->width;
+    const ui_rect_t card = ui_dialog_rect(ui, 540, portrait?470:400);
     s_fill_white(ui, card);
     ui_frame_round(ui, card, 4, 2);
     ui_text_fit(ui, card.x + 24, card.y + 30, card.w - 48, app->edit_label,
@@ -255,7 +256,11 @@ static void draw_keypad(flux_app_t *app)
                                   card.x + card.w - 24 - value_x, 54));
     ui_divider(ui, card.x + 24, card.y + 92, card.w - 48);
     ui_rect_t keys[15];
-    s_layout(ui,ui_rect(card.x+24,card.y+108,card.w-48,card.h-126),
+    if(portrait){
+        s_layout(ui,ui_rect(card.x+24,card.y+108,card.w-48,240),4,3,NULL,8,keys);
+        s_layout(ui,ui_rect(card.x+24,card.y+356,card.w-48,44),1,2,NULL,8,keys+12);
+        s_layout(ui,ui_rect(card.x+24,card.y+408,card.w-48,46),1,1,NULL,0,keys+14);
+    }else s_layout(ui,ui_rect(card.x+24,card.y+108,card.w-48,card.h-126),
              5,3,NULL,8,keys);
     for (int row = 0; row < 4; row++) {
         for (int col = 0; col < 3; col++) {
@@ -464,8 +469,11 @@ static void draw_confirm(flux_app_t *app)
         hint = flux_i18n(app->settings.lang, STR_TXN_DELETE_HINT);
         break;
     }
-    ui_text_fit_centered(ui, ui_rect(card.x + 24, card.y + 20, card.w - 48, 44), title,
-                         UI_FONT_24, UI_BOLD);
+    const ui_rect_t title_rect=ui_rect(card.x+24,card.y+20,card.w-48,44);
+    ui_font_t title_font=UI_FONT_24;
+    while(title_font>UI_FONT_12 && ui_text_width(ui,title,title_font,UI_BOLD)>title_rect.w)
+        title_font=(ui_font_t)(title_font-1);
+    ui_text_fit_centered(ui,title_rect,title,title_font,UI_BOLD);
     /* Keep the explanation readable across two lines without splitting UTF-8. */
     const int hint_width = card.w - 48;
     if (ui_text_width(ui, hint, UI_FONT_16, UI_REGULAR) <= hint_width) {
