@@ -160,6 +160,13 @@ int ui_baseline(ui_t *ui,ui_rect_t rect,ui_font_t font,ui_weight_t weight,
     const ui_font_metrics_t m=ui_font_metrics(ui,font,weight);
     if(axis==UI_ALIGN_CAP_AXIS)
         return rect.y+(rect.h+m.cap_height)/2;
+    if(axis==UI_ALIGN_ASCENT_AXIS && rect.h>=m.height){
+        /* Center the useful ascent; keep the entire font envelope inside
+         * the allocated leaf. Quantization happens only in the renderer. */
+        const int ideal=rect.y+(rect.h+m.ascent)/2;
+        const int bottom=rect.y+rect.h-m.descent;
+        return ideal<bottom?ideal:bottom;
+    }
     return rect.y+(rect.h-m.height)/2+m.ascent;
 }
 
@@ -186,7 +193,8 @@ void ui_text_centered(ui_t *ui, ui_rect_t rect, const char *text, ui_font_t font
                       ui_weight_t weight)
 {
     const int width = ui_text_width(ui, text, font, weight);
-    ui_text(ui, rect.x + (rect.w - width) / 2, baseline_for(ui, rect, font, weight),
+    ui_text(ui, rect.x + (rect.w - width) / 2,
+            ui_baseline(ui,rect,font,weight,UI_ALIGN_ASCENT_AXIS),
             text, font, weight);
 }
 
@@ -194,7 +202,8 @@ void ui_text_right(ui_t *ui, ui_rect_t rect, const char *text, ui_font_t font,
                    ui_weight_t weight)
 {
     const int width = ui_text_width(ui, text, font, weight);
-    ui_text(ui, rect.x + rect.w - width, baseline_for(ui, rect, font, weight),
+    ui_text(ui, rect.x + rect.w - width,
+            ui_baseline(ui,rect,font,weight,UI_ALIGN_ASCENT_AXIS),
             text, font, weight);
 }
 
@@ -581,7 +590,7 @@ void ui_label_box(ui_t *ui,ui_rect_t rect,const char *text,ui_font_t preferred,
     if(!shown)return;
     const int width=ui_text_width(ui,shown,font,weight);
     const int x=right?rect.x+rect.w-width:centered?rect.x+(rect.w-width)/2:rect.x;
-    const int y=ui_baseline(ui,rect,font,weight,UI_ALIGN_FONT_BOX);
+    const int y=ui_baseline(ui,rect,font,weight,UI_ALIGN_ASCENT_AXIS);
     if(inverse)ui_inverted_text(ui,x,y,shown,font,weight);
     else ui_text(ui,x,y,shown,font,weight);
 }
@@ -597,11 +606,22 @@ void ui_control_label(ui_t *ui,ui_rect_t area,const char *text,ui_font_t preferr
     char line[192];
     for(int i=0;i<m.split;++i)line[i]=text[i];
     line[m.split]=0;
-    const int h=ui_font_height(ui,m.font,weight);
-    const int y=area.y+(area.h-m.height)/2;
-    ui_label_box(ui,ui_rect(area.x,y,area.w,h),line,m.font,weight,false,true,inverse);
-    ui_label_box(ui,ui_rect(area.x,y+h+UI_LINE_GAP,area.w,h),
-                 text+m.split+1,m.font,weight,false,true,inverse);
+    const ui_font_metrics_t fm=ui_font_metrics(ui,m.font,weight);
+    const int pitch=fm.line_height;
+    /* Center the span from first ascent to last baseline. Keep full line
+     * pitch, so descenders cannot collide with the following line. */
+    const int useful=pitch+fm.ascent;
+    int y=area.y+(area.h-useful)/2;
+    const int limit=area.y+area.h-m.height;
+    if(y>limit)y=limit;
+    const char *parts[]={line,text+m.split+1};
+    for(int i=0;i<2;++i){
+        const int width=ui_text_width(ui,parts[i],m.font,weight);
+        const int x=area.x+(area.w-width)/2;
+        const int baseline=y+fm.ascent+i*pitch;
+        if(inverse)ui_inverted_text(ui,x,baseline,parts[i],m.font,weight);
+        else ui_text(ui,x,baseline,parts[i],m.font,weight);
+    }
 }
 
 void ui_editor_value(ui_t *ui,ui_rect_t area,const char *text)
@@ -751,10 +771,12 @@ void ui_chip(ui_t *ui, int x, int y, const char *text, bool filled)
     const ui_rect_t rect = ui_rect(x, y, width, UI_CHIP_H);
     if (filled) {
         ui_fill_round(ui, rect, UI_CHIP_RADIUS);
-        ui_inverted_text(ui,x+UI_CHIP_PAD,baseline_for(ui,rect,font,UI_BOLD),text,font,UI_BOLD);
+        ui_label_box(ui,ui_rect(x+UI_CHIP_PAD,y+UI_RULE,rect.w-2*UI_CHIP_PAD,rect.h-2*UI_RULE),
+                     text,font,UI_BOLD,false,true,true);
     } else {
         ui_frame_round(ui, rect, UI_CHIP_RADIUS, UI_RULE);
-        ui_text(ui,x+UI_CHIP_PAD,baseline_for(ui,rect,font,UI_BOLD),text,font,UI_BOLD);
+        ui_label_box(ui,ui_rect(x+UI_CHIP_PAD,y+UI_RULE,rect.w-2*UI_CHIP_PAD,rect.h-2*UI_RULE),
+                     text,font,UI_BOLD,false,true,false);
     }
 }
 
@@ -762,12 +784,12 @@ void ui_pill(ui_t *ui, ui_rect_t rect, const char *text, bool filled, ui_font_t 
 {
     if (filled) {
         ui_fill_round(ui, rect, rect.h / 2);
-        ui_inverted_text(ui, rect.x + 12, baseline_for(ui, rect, font, UI_BOLD), text,
-                         font, UI_BOLD);
+        ui_label_box(ui,ui_rect(rect.x+UI_SPACE_12,rect.y+UI_RULE,rect.w-2*UI_SPACE_12,rect.h-2*UI_RULE),
+                     text,font,UI_BOLD,false,false,true);
     } else {
         ui_frame_round(ui, rect, rect.h / 2, 1);
-        ui_text_fit(ui, rect.x + 12, baseline_for(ui, rect, font, UI_BOLD),
-                    rect.w - 24, text, font, UI_BOLD);
+        ui_label_box(ui,ui_rect(rect.x+UI_SPACE_12,rect.y+UI_RULE,rect.w-2*UI_SPACE_12,rect.h-2*UI_RULE),
+                     text,font,UI_BOLD,false,false,false);
     }
 }
 
