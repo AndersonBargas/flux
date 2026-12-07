@@ -154,27 +154,26 @@ static inline void s_empty_state(flux_app_t *app, ui_icon_t icon, const char *ti
                                  const char *hint, const char *cta, flux_action_t action)
 {
     ui_t *ui = &app->ui;
-    const int button_h = 64;
-    const bool has_cta = cta != NULL && cta[0] != '\0';
-    const int group_h = 68 + 16 + 34 + 10 + 26 + (has_cta ? 20 + button_h : 0);
-    int top = UI_HEADER_H + (ui->height - UI_HEADER_H - group_h) / 2;
-    if (top < UI_HEADER_H + 12) {
-        top = UI_HEADER_H + 12;
-    }
-    ui_icon_tile(ui, ui_rect(app->width / 2 - 34, top, 68, 68), icon, false);
-    ui_text_fit_centered(ui, ui_rect(UI_MARGIN, top + 84,
-                                    app->width - UI_MARGIN * 2, 34),
-                         title, UI_FONT_24, UI_BOLD);
-    ui_text_fit_centered(ui, ui_rect(UI_MARGIN, top + 124,
-                                    app->width - UI_MARGIN * 2, 26),
-                         hint, UI_FONT_16, UI_REGULAR);
+    const bool has_cta = cta && cta[0];
+    const int group_h = has_cta ? 248 : 172;
+    const int top = UI_HEADER_H + (ui->height-UI_HEADER_H-group_h)/2;
+    const int heights[]={68,40,40,64};
+    ui_rect_t slots[4];
+    s_layout(ui,ui_rect(UI_MARGIN,top,ui->width-2*UI_MARGIN,group_h),
+             has_cta?4:3,1,heights,12,slots);
+    ui_icon_tile(ui,ui_rect(slots[0].x+(slots[0].w-68)/2,slots[0].y,68,68),icon,false);
+    ui_font_t title_font=UI_FONT_24, hint_font=UI_FONT_16;
+    while(title_font>UI_FONT_12 && ui_text_width(ui,title,title_font,UI_BOLD)>slots[1].w)
+        title_font=(ui_font_t)(title_font-1);
+    while(hint_font>UI_FONT_12 && ui_text_width(ui,hint,hint_font,UI_REGULAR)>slots[2].w)
+        hint_font=(ui_font_t)(hint_font-1);
+    ui_text_fit_centered(ui,slots[1],title,title_font,UI_BOLD);
+    ui_text_fit_centered(ui,slots[2],hint,hint_font,UI_REGULAR);
     if (has_cta) {
-        const int width = app->width - UI_MARGIN * 2;
-        const int button_w = width > 320 ? 320 : width;
-        const ui_rect_t button = ui_rect((app->width - button_w) / 2,
-                                        top + 174, button_w, button_h);
-        ui_button(ui, button, cta, UI_BTN_PRIMARY);
-        s_hit(app, button, action, 0U);
+        ui_rect_t button=slots[3];
+        if(button.w>320){button.x+=(button.w-320)/2;button.w=320;}
+        ui_button(ui,button,cta,UI_BTN_PRIMARY);
+        s_hit(app,button,action,0U);
     }
 }
 
