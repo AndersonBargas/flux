@@ -41,6 +41,7 @@ typedef struct {
 typedef enum {
     UI_ALIGN_FONT_BOX,
     UI_ALIGN_CAP_AXIS,
+    UI_ALIGN_ASCENT_AXIS, /* optical center; clamp to keep descenders in bounds */
 } ui_text_axis_t;
 
 typedef enum {
