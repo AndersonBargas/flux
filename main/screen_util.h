@@ -34,6 +34,49 @@ static inline void s_layout(ui_t *ui, ui_rect_t area, int rows, int columns,
     }
 }
 
+/* Shared component tracks. The fallback is counted by the Clay adapter. */
+static inline void s_tracks(ui_t *ui,ui_rect_t rect,bool vertical,int padding,
+                            int gap,int count,const int *sizes,ui_rect_t *out)
+{
+    if(flux_clay_tracks(ui,rect,vertical,padding,gap,count,sizes,out))return;
+    int available=(vertical?rect.h:rect.w)-2*padding-(count-1)*gap;
+    int grow=0;
+    for(int i=0;i<count;++i){if(sizes[i]>0)available-=sizes[i];else ++grow;}
+    int offset=padding;
+    for(int i=0;i<count;++i){
+        const int length=sizes[i]>0?sizes[i]:(grow?available/grow:0);
+        out[i]=vertical?ui_rect(rect.x+padding,rect.y+offset,rect.w-2*padding,length):
+                        ui_rect(rect.x+offset,rect.y+padding,length,rect.h-2*padding);
+        offset+=length+gap;
+    }
+}
+
+/* List rows use a shared separator track with explicit breathing room.
+ * Title and trailing content are aligned in the same horizontal track. */
+static inline void s_row_layout(ui_t *ui,ui_rect_t row,int metadata_rows,ui_rect_t *slots)
+{
+    const int meta=ui_font_height(ui,UI_FONT_12,UI_REGULAR);
+    int sizes[5]={0,0,0,0,0};
+    for(int i=1;i<=metadata_rows;++i)sizes[i]=meta;
+    sizes[metadata_rows+1]=2;
+    const int gap=row.h>=meta*metadata_rows+48?6:4;
+    s_tracks(ui,row,true,0,gap,metadata_rows+2,sizes,slots);
+    ui_fill(ui,slots[metadata_rows+1]);
+    for(int i=0;i<=metadata_rows;++i){slots[i].x+=12;slots[i].w-=24;}
+}
+
+static inline void s_cell_text(ui_t *ui,ui_rect_t cell,const char *text,
+                               ui_font_t font,ui_weight_t weight,bool right)
+{
+    while(font>UI_FONT_12 && (ui_text_width(ui,text,font,weight)>cell.w ||
+                             ui_font_height(ui,font,weight)>cell.h))
+        font=(ui_font_t)(font-1);
+    if(right && ui_text_width(ui,text,font,weight)<=cell.w)
+        ui_text_right(ui,cell,text,font,weight);
+    else ui_text_fit(ui,cell.x,ui_text_baseline(ui,cell,font,weight),
+                    cell.w,text,font,weight);
+}
+
 static inline void s_list_layout(ui_t *ui, int top, int stride, int count,
                                 ui_rect_t *rows)
 {
