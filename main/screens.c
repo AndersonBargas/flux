@@ -434,6 +434,35 @@ static void amount_field(flux_app_t *app,ui_rect_t rect,const char *label,
     s_hit(app,b[2],FLUX_ACT_CLEAR_AMOUNT,0U);
 }
 
+/* Prominent transaction amount, with a dedicated label and value leaf.
+ * The clear action does not consume or cover the value's text region. */
+static void amount_hero(flux_app_t *app,ui_rect_t rect,const char *value,bool entered)
+{
+    ui_t *ui=&app->ui;
+    const int label_h=ui_font_height(ui,UI_TYPE_CAPTION,UI_REGULAR);
+    const bool invalid=app->error_field==FLUX_FIELD_TXN_AMOUNT;
+    const ui_layout_node_t nodes[]={
+        {.parent=-1,.vertical=true,.gap=UI_SPACE_4},
+        {.parent=0,.height=label_h},
+        {.parent=0,.gap=UI_SPACE_8,.center_y=true},
+        {.parent=2},
+        {.parent=0,.height=invalid?UI_RULE_STRONG:UI_RULE},
+        {.parent=2,.width=UI_HEADER_ACTION_SIZE,.height=UI_HEADER_ACTION_SIZE}
+    };
+    ui_rect_t b[6];
+    if(!ui_component_layout(ui,rect,nodes,entered?6:5,b))return;
+    ui_label_box(ui,b[1],s_tr(app,STR_AMOUNT),UI_TYPE_CAPTION,UI_REGULAR,false,false,false);
+    ui_label_box(ui,b[3],value,UI_TYPE_DISPLAY,entered?UI_BOLD:UI_REGULAR,false,false,false);
+    ui_fill(ui,b[4]);
+    /* The label and value are both editable; clear is a separate target. */
+    s_hit(app,b[1],FLUX_ACT_FIELD,FLUX_FIELD_TXN_AMOUNT);
+    s_hit(app,b[3],FLUX_ACT_FIELD,FLUX_FIELD_TXN_AMOUNT);
+    if(entered){
+        ui_button(ui,b[5],"×",UI_BTN_SECONDARY);
+        s_hit(app,b[5],FLUX_ACT_CLEAR_AMOUNT,0U);
+    }
+}
+
 static void draw_account_form(flux_app_t *app)
 {
     ui_t *ui = &app->ui;
@@ -592,9 +621,8 @@ static void draw_new_txn(flux_app_t *app)
 {
     ui_t *ui = &app->ui;
     s_header(app, flux_i18n(app->settings.lang, STR_NEW_ENTRY), true);
-    ui_rect_t slots[8];
-    if(!flux_clay_txn_layout(app,slots)){++ui->clay_fallbacks;return;}
-    ++ui->clay_layouts;
+    ui_rect_t slots[9];
+    if(!flux_clay_txn_layout(app,slots))return;
     const ui_rect_t flow=slots[0];
     s_segment(app,flow,s_tr(app,STR_INCOME),s_tr(app,STR_EXPENSE),
               app->txn_form.flow==(uint8_t)FLUX_FLOW_IN?0:1,
@@ -628,9 +656,9 @@ static void draw_new_txn(flux_app_t *app)
         amount[0] = '\0';
     }
     const ui_rect_t amount_rect = slots[4];
-    amount_field(app,amount_rect,s_tr(app,STR_AMOUNT),
-                 amount[0]?amount:s_tr(app,STR_TAP_TO_TYPE),!amount[0],
-                 FLUX_FIELD_TXN_AMOUNT,amount[0]!=0);
+    const bool entered=amount[0]!=0;
+    if(!entered)s_money_text(app,0,false,amount,sizeof(amount));
+    amount_hero(app,amount_rect,amount,entered);
     const flux_account_t *account = flux_book_account_const(&app->book,
                                                             app->txn_form.account_id);
     const ui_rect_t account_rect = slots[5];
@@ -647,11 +675,8 @@ static void draw_new_txn(flux_app_t *app)
                 app->txn_form.settled);
     s_hit(app, settled_rect, FLUX_ACT_CHK_SETTLED, 0U);
     form_save(app,slots[7],s_tr(app,STR_SAVE_TXN),FLUX_ACT_SAVE_TXN);
-    if (app->book.account_count == 0U) {
-        ui_text_centered(ui, ui_rect(0, ui->height - 26, ui->width, 22),
-                         flux_i18n(app->settings.lang, STR_NEED_ACCOUNT), UI_FONT_12,
-                         UI_BOLD);
-    }
+    if(app->book.account_count==0U)
+        ui_text_wrap(ui,slots[8],s_tr(app,STR_NEED_ACCOUNT),UI_TYPE_CAPTION,UI_BOLD,false);
 }
 
 /* Monetary columns adapt to real glyph widths while preserving room for names. */
