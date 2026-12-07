@@ -56,6 +56,8 @@ ui_rect_t ui_sheet_rect(const ui_t *ui, int height)
 
 ui_rect_t ui_dialog_rect(const ui_t *ui, int width, int height)
 {
+    if (width > ui->width - 2 * UI_MARGIN) width = ui->width - 2 * UI_MARGIN;
+    if (height > ui->height - 2 * UI_MARGIN) height = ui->height - 2 * UI_MARGIN;
     return ui_rect((ui->width - width) / 2, (ui->height - height) / 2, width, height);
 }
 
@@ -706,11 +708,17 @@ void ui_money_left(ui_t *ui, int x, int baseline, int64_t cents, ui_font_t font,
     ui_text(ui, x, baseline, buffer, font, weight);
 }
 
-ui_rect_t ui_page_button_rect(const ui_t *ui, bool next)
+bool flux_clay_grid(ui_t *ui, ui_rect_t area, int rows, int columns,
+                    const int *heights, int gap, ui_rect_t *out);
+
+ui_rect_t ui_page_button_rect(ui_t *ui, bool next)
 {
-    const int w = (ui->width - 2 * UI_MARGIN) / 4;
-    return ui_rect(next ? ui->width - UI_MARGIN - w : UI_MARGIN,
-                   ui->height - UI_PAGE_FOOTER_H + 10, w, 64);
+    const ui_rect_t area = ui_rect(UI_MARGIN,ui->height-UI_PAGE_FOOTER_H+10,
+                                   ui->width-2*UI_MARGIN,64);
+    ui_rect_t slots[4];
+    if (flux_clay_grid(ui,area,1,4,NULL,0,slots)) return slots[next?3:0];
+    const int w=area.w/4;
+    return ui_rect(next?area.x+area.w-w:area.x,area.y,w,area.h);
 }
 
 static void page_append_number(char *out, size_t *used, int value)
