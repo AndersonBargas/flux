@@ -8,18 +8,22 @@
 
 /* FreeUniversal proportional bitmap faces. Keep all sizes in a shared
  * table so text measurement and rasterization always use the same face. */
-static const uint8_t *font_data(ui_font_t font, ui_weight_t weight)
+typedef struct {
+    const uint8_t *native[2];
+    const uint8_t *compact[2];
+} ui_face_t;
+
+#define FACE(legacy,n,c) [UI_FONT_##legacy] = { \
+    {u8g2_font_fur##n##_tf,u8g2_font_fub##n##_tf}, \
+    {u8g2_font_fur##c##_tf,u8g2_font_fub##c##_tf} },
+static const ui_face_t faces[UI_FONT_COUNT] = { UI_FONT_FACE_TABLE(FACE) };
+#undef FACE
+
+static const uint8_t *font_data(const ui_t *ui,ui_font_t font,ui_weight_t weight)
 {
-    static const uint8_t *const regular[] = {
-        u8g2_font_fur11_tf, u8g2_font_fur14_tf, u8g2_font_fur17_tf,
-        u8g2_font_fur20_tf, u8g2_font_fur25_tf, u8g2_font_fur35_tf,
-    };
-    static const uint8_t *const bold[] = {
-        u8g2_font_fub11_tf, u8g2_font_fub14_tf, u8g2_font_fub17_tf,
-        u8g2_font_fub20_tf, u8g2_font_fub25_tf, u8g2_font_fub35_tf,
-    };
-    const int index = (int)font;
-    return weight == UI_BOLD ? bold[index] : regular[index];
+    const unsigned index=(unsigned)font<UI_FONT_COUNT?(unsigned)font:UI_TYPE_BODY;
+    const unsigned bold=weight==UI_BOLD;
+    return ui->scale==2?faces[index].compact[bold]:faces[index].native[bold];
 }
 
 bool ui_rect_contains(ui_rect_t rect, int x, int y)
@@ -89,31 +93,26 @@ void ui_set_scale(ui_t *ui, int scale)
     ui->scale = scale > 1 ? 2 : 1;
 }
 
-static int scaled(const ui_t *ui, int value)
+/* All virtual edges use the same quantizer. Adjacent rectangles stay
+ * adjacent after scale conversion, even for odd coordinates. */
+static int scaled(const ui_t *ui,int value)
 {
-    return ui->scale > 1 ? value / ui->scale : value;
+    const int scale=ui->scale==2?2:1;
+    return value>=0?value/scale:-((-value+scale-1)/scale);
 }
 
-static int scaled_thickness(const ui_t *ui, int value)
+static int scaled_thickness(const ui_t *ui,int value)
 {
-    const int result = scaled(ui, value);
-    return result > 0 ? result : 1;
+    if(value<=0)return 0;
+    const int result=scaled(ui,value);
+    return result>0?result:1;
 }
 
-static ui_rect_t scaled_rect(const ui_t *ui, ui_rect_t rect)
+ui_rect_t ui_raster_rect(const ui_t *ui,ui_rect_t rect)
 {
-    return ui_rect(scaled(ui, rect.x), scaled(ui, rect.y),
-                   scaled(ui, rect.w), scaled(ui, rect.h));
-}
-
-static ui_font_t mapped_font(const ui_t *ui, ui_font_t font)
-{
-    static const uint8_t readable[] = {0, 1, 2, 3, 4, 5};
-    /* Preserve distinct body, heading and display tiers on 400px panels.
-     * Small metadata stays at the legible 11px face rather than shrinking. */
-    static const uint8_t compact[] = {0, 0, 1, 1, 2, 3};
-    const int index = (int)font;
-    return (ui_font_t)(ui->scale > 1 ? compact[index] : readable[index]);
+    const int x=scaled(ui,rect.x),y=scaled(ui,rect.y);
+    return ui_rect(x,y,scaled(ui,(int)rect.x+rect.w)-x,
+                       scaled(ui,(int)rect.y+rect.h)-y);
 }
 
 void ui_clear(ui_t *ui)
@@ -125,50 +124,53 @@ void ui_clear(ui_t *ui)
 
 void ui_set_font(ui_t *ui, ui_font_t font, ui_weight_t weight)
 {
-    u8g2_SetFont(ui->g, font_data(mapped_font(ui, font), weight));
+    u8g2_SetFont(ui->g,font_data(ui,font,weight));
 }
 
-int ui_font_ascent(ui_t *ui, ui_font_t font, ui_weight_t weight)
-{
-    ui_set_font(ui, font, weight);
-    return u8g2_GetAscent(ui->g) * (ui->scale > 1 ? ui->scale : 1);
-}
-
-int ui_font_height(ui_t *ui, ui_font_t font, ui_weight_t weight)
-{
-    ui_set_font(ui, font, weight);
-    return (u8g2_GetAscent(ui->g) - u8g2_GetDescent(ui->g)) *
-        (ui->scale > 1 ? ui->scale : 1);
-}
-
-int ui_text_width(ui_t *ui, const char *text, ui_font_t font, ui_weight_t weight)
-{
-    ui_set_font(ui, font, weight);
-    return (int)u8g2_GetUTF8Width(ui->g, text != NULL ? text : "") *
-        (ui->scale > 1 ? ui->scale : 1);
-}
-
-static int baseline_for(const ui_t *ui, ui_rect_t rect, ui_font_t font, ui_weight_t weight)
-{
-    const int ascent = ui_font_ascent((ui_t *)ui, font, weight);
-    const int height = ui_font_height((ui_t *)ui, font, weight);
-    return rect.y + (rect.h - height) / 2 + ascent;
-}
-
-int ui_text_baseline(ui_t *ui, ui_rect_t rect, ui_font_t font, ui_weight_t weight)
-{
-    return baseline_for(ui, rect, font, weight);
-}
-
-/* Align the cap-height axis rather than the full ascent/descent envelope.
- * This keeps uppercase/lowercase headlines and icons on the same optical
- * center, allowing descenders to extend naturally below that axis. */
-int ui_text_cap_baseline(ui_t *ui,ui_rect_t rect,ui_font_t font,ui_weight_t weight)
+ui_font_metrics_t ui_font_metrics(ui_t *ui,ui_font_t font,ui_weight_t weight)
 {
     ui_set_font(ui,font,weight);
-    const int scale=ui->scale>1?ui->scale:1;
+    const int scale=ui->scale==2?2:1;
+    const int ascent=u8g2_GetAscent(ui->g)*scale;
+    const int descent=-u8g2_GetDescent(ui->g)*scale;
     const int cap=ui->g->font_info.ascent_A*scale;
-    return rect.y+(rect.h+cap)/2;
+    const int height=ascent+descent;
+    return (ui_font_metrics_t){ascent,descent,cap,height,height+UI_LINE_GAP};
+}
+
+int ui_font_ascent(ui_t *ui,ui_font_t font,ui_weight_t weight)
+{
+    return ui_font_metrics(ui,font,weight).ascent;
+}
+
+int ui_font_height(ui_t *ui,ui_font_t font,ui_weight_t weight)
+{
+    return ui_font_metrics(ui,font,weight).height;
+}
+
+int ui_text_width(ui_t *ui,const char *text,ui_font_t font,ui_weight_t weight)
+{
+    ui_set_font(ui,font,weight);
+    return (int)u8g2_GetUTF8Width(ui->g,text?text:"")*(ui->scale==2?2:1);
+}
+
+int ui_baseline(ui_t *ui,ui_rect_t rect,ui_font_t font,ui_weight_t weight,
+                ui_text_axis_t axis)
+{
+    const ui_font_metrics_t m=ui_font_metrics(ui,font,weight);
+    if(axis==UI_ALIGN_CAP_AXIS)
+        return rect.y+(rect.h+m.cap_height)/2;
+    return rect.y+(rect.h-m.height)/2+m.ascent;
+}
+
+static int baseline_for(ui_t *ui,ui_rect_t rect,ui_font_t font,ui_weight_t weight)
+{
+    return ui_baseline(ui,rect,font,weight,UI_ALIGN_FONT_BOX);
+}
+
+int ui_text_baseline(ui_t *ui,ui_rect_t rect,ui_font_t font,ui_weight_t weight)
+{
+    return ui_baseline(ui,rect,font,weight,UI_ALIGN_FONT_BOX);
 }
 
 void ui_text(ui_t *ui, int x, int baseline, const char *text, ui_font_t font,
@@ -260,14 +262,16 @@ void ui_text_fit_centered(ui_t *ui, ui_rect_t rect, const char *text, ui_font_t 
 void ui_fill(ui_t *ui, ui_rect_t rect)
 {
     u8g2_SetDrawColor(ui->g, 1);
-    rect = scaled_rect(ui, rect);
+    rect = ui_raster_rect(ui, rect);
+    if(rect.w<=0 || rect.h<=0){u8g2_SetDrawColor(ui->g,1);return;}
     u8g2_DrawBox(ui->g, rect.x, rect.y, rect.w, rect.h);
 }
 
 void ui_fill_white(ui_t *ui, ui_rect_t rect)
 {
     u8g2_SetDrawColor(ui->g, 0);
-    rect = scaled_rect(ui, rect);
+    rect = ui_raster_rect(ui, rect);
+    if(rect.w<=0 || rect.h<=0){u8g2_SetDrawColor(ui->g,1);return;}
     u8g2_DrawBox(ui->g, rect.x, rect.y, rect.w, rect.h);
     u8g2_SetDrawColor(ui->g, 1);
 }
@@ -275,8 +279,11 @@ void ui_fill_white(ui_t *ui, ui_rect_t rect)
 void ui_frame(ui_t *ui, ui_rect_t rect, int thickness)
 {
     u8g2_SetDrawColor(ui->g, 1);
-    rect = scaled_rect(ui, rect);
+    rect = ui_raster_rect(ui, rect);
+    if(rect.w<=0 || rect.h<=0)return;
     thickness = scaled_thickness(ui, thickness);
+    const int limit=(rect.w<rect.h?rect.w:rect.h)/2;
+    if(thickness>limit)thickness=limit;
     for (int i = 0; i < thickness; i++) {
         u8g2_DrawFrame(ui->g, rect.x + i, rect.y + i, rect.w - i * 2, rect.h - i * 2);
     }
@@ -285,17 +292,26 @@ void ui_frame(ui_t *ui, ui_rect_t rect, int thickness)
 void ui_fill_round(ui_t *ui, ui_rect_t rect, int radius)
 {
     u8g2_SetDrawColor(ui->g, 1);
-    rect = scaled_rect(ui, rect);
-    radius = scaled(ui, radius);
+    rect = ui_raster_rect(ui, rect);
+    if(rect.w<=0 || rect.h<=0){u8g2_SetDrawColor(ui->g,1);return;}
+    radius=scaled(ui,radius);
+    const int limit=(rect.w<rect.h?rect.w:rect.h)/2;
+    if(radius>limit)radius=limit;
+    if(radius<0)radius=0;
     u8g2_DrawRBox(ui->g, rect.x, rect.y, rect.w, rect.h, radius);
 }
 
 void ui_frame_round(ui_t *ui, ui_rect_t rect, int radius, int thickness)
 {
     u8g2_SetDrawColor(ui->g, 1);
-    rect = scaled_rect(ui, rect);
-    radius = scaled(ui, radius);
+    rect = ui_raster_rect(ui, rect);
+    if(rect.w<=0 || rect.h<=0){u8g2_SetDrawColor(ui->g,1);return;}
+    radius=scaled(ui,radius);
+    const int limit=(rect.w<rect.h?rect.w:rect.h)/2;
+    if(radius>limit)radius=limit;
+    if(radius<0)radius=0;
     thickness = scaled_thickness(ui, thickness);
+    if(thickness>limit)thickness=limit;
     for (int i = 0; i < thickness; i++) {
         const int inset = i;
         u8g2_DrawRFrame(ui->g, rect.x + inset, rect.y + inset,
@@ -307,9 +323,14 @@ void ui_frame_round(ui_t *ui, ui_rect_t rect, int radius, int thickness)
 void ui_inverted_frame_round(ui_t *ui, ui_rect_t rect, int radius, int thickness)
 {
     u8g2_SetDrawColor(ui->g, 0);
-    rect = scaled_rect(ui, rect);
-    radius = scaled(ui, radius);
+    rect = ui_raster_rect(ui, rect);
+    if(rect.w<=0 || rect.h<=0){u8g2_SetDrawColor(ui->g,1);return;}
+    radius=scaled(ui,radius);
+    const int limit=(rect.w<rect.h?rect.w:rect.h)/2;
+    if(radius>limit)radius=limit;
+    if(radius<0)radius=0;
     thickness = scaled_thickness(ui, thickness);
+    if(thickness>limit)thickness=limit;
     for (int i = 0; i < thickness; i++) {
         const int inset = i;
         u8g2_DrawRFrame(ui->g, rect.x + inset, rect.y + inset,
@@ -326,7 +347,8 @@ void ui_line(ui_t *ui, int x0, int y0, int x1, int y1, int thickness)
     x1 = scaled(ui, x1);
     y1 = scaled(ui, y1);
     thickness = scaled_thickness(ui, thickness);
-    if (thickness <= 1) {
+    if(thickness<=0)return;
+    if (thickness == 1) {
         u8g2_DrawLine(ui->g, x0, y0, x1, y1);
         return;
     }
@@ -339,8 +361,11 @@ void ui_line(ui_t *ui, int x0, int y0, int x1, int y1, int thickness)
         u8g2_DrawBox(ui->g, left, y0 < y1 ? y0 : y1, thickness,
                      (y0 < y1 ? y1 - y0 : y0 - y1) + 1);
     } else {
-        for (int offset = -thickness / 2; offset <= thickness / 2; offset++) {
-            u8g2_DrawLine(ui->g, x0 + offset, y0, x1 + offset, y1);
+        const int dx=x1>x0?x1-x0:x0-x1,dy=y1>y0?y1-y0:y0-y1;
+        for(int i=0;i<thickness;++i){
+            const int offset=i-thickness/2;
+            if(dx>=dy) u8g2_DrawLine(ui->g,x0,y0+offset,x1,y1+offset);
+            else u8g2_DrawLine(ui->g,x0+offset,y0,x1+offset,y1);
         }
     }
 }
@@ -348,7 +373,8 @@ void ui_line(ui_t *ui, int x0, int y0, int x1, int y1, int thickness)
 void ui_divider(ui_t *ui, int x, int y, int width)
 {
     u8g2_SetDrawColor(ui->g, 1);
-    u8g2_DrawHLine(ui->g, scaled(ui, x), scaled(ui, y), scaled(ui, width));
+    if(width<=0)return;
+    ui_fill(ui,ui_rect(x,y,width,UI_RULE));
 }
 
 void ui_inverted_text(ui_t *ui, int x, int baseline, const char *text,
@@ -365,9 +391,7 @@ void ui_inverted_text_centered(ui_t *ui, ui_rect_t rect, const char *text,
                                ui_font_t font, ui_weight_t weight)
 {
     const int width = ui_text_width(ui, text, font, weight);
-    const int height = ui_font_height(ui, font, weight);
-    const int ascent = ui_font_ascent(ui, font, weight);
-    const int y = rect.y + (rect.h - height) / 2 + ascent;
+    const int y = baseline_for(ui,rect,font,weight);
     ui_inverted_text(ui, rect.x + (rect.w - width) / 2, y, text, font, weight);
 }
 
@@ -401,6 +425,7 @@ static void draw_icon(ui_t *ui, ui_icon_t icon, ui_rect_t rect, bool inverted)
     const int cx = rect.x + rect.w / 2;
     const int cy = rect.y + rect.h / 2;
     const int r = size / 2 - 2;
+    if(r<=0){u8g2_SetDrawColor(ui->g,1);return;}
     switch (icon) {
     case UI_ICON_PLUS:
         ui_line(ui, cx - r, cy, cx + r, cy, thickness);
@@ -511,12 +536,12 @@ void ui_icon(ui_t *ui, ui_icon_t icon, ui_rect_t rect, bool inverted)
 {
     ui_t raw = *ui;
     raw.scale = 1;
-    draw_icon(&raw, icon, scaled_rect(ui, rect), inverted);
+    draw_icon(&raw, icon, ui_raster_rect(ui, rect), inverted);
 }
 
 void ui_icon_tile(ui_t *ui, ui_rect_t rect, ui_icon_t icon, bool badge)
 {
-    ui_frame_round(ui, rect, 14, 2);
+    ui_frame_round(ui, rect, UI_TILE_RADIUS, UI_RULE);
     const int inset = rect.w / 6;
     const ui_rect_t inner = ui_rect(rect.x + inset, rect.y + inset,
                                     rect.w - inset * 2, rect.h - inset * 2);
@@ -565,14 +590,14 @@ static void fit_centered_state(ui_t *ui, ui_rect_t rect, const char *text,
 
 void ui_button(ui_t *ui, ui_rect_t rect, const char *label, ui_button_style_t style)
 {
-    ui_font_t font = rect.h >= 56 ? UI_FONT_20 : UI_FONT_16;
+    ui_font_t font = rect.h >= UI_CONTROL_H ? UI_TYPE_BODY_STRONG : UI_TYPE_BODY;
     while (font > UI_FONT_12 && ui_text_width(ui,label,font,UI_BOLD)>rect.w-12)
         font=(ui_font_t)(font-1);
     if (style == UI_BTN_PRIMARY) {
-        ui_fill_round(ui, rect, 4);
+        ui_fill_round(ui, rect, UI_RADIUS);
         fit_centered_state(ui, rect, label, font, UI_BOLD, true);
     } else if (style == UI_BTN_SECONDARY) {
-        ui_frame_round(ui, rect, 4, 1);
+        ui_frame_round(ui, rect, UI_RADIUS, UI_RULE);
         fit_centered_state(ui, rect, label, font, UI_BOLD, false);
     } else {
         fit_centered_state(ui, rect, label, font, UI_REGULAR, false);
@@ -582,9 +607,9 @@ void ui_button(ui_t *ui, ui_rect_t rect, const char *label, ui_button_style_t st
 void ui_icon_button(ui_t *ui, ui_rect_t rect, ui_icon_t icon, bool filled)
 {
     if (filled) {
-        ui_fill_round(ui, rect, 4);
+        ui_fill_round(ui, rect, UI_RADIUS);
     } else {
-        ui_frame_round(ui, rect, 4, 1);
+        ui_frame_round(ui, rect, UI_RADIUS, UI_RULE);
     }
     const int side=rect.w<rect.h?rect.w:rect.h;
     const int inset=side/5;
@@ -614,11 +639,11 @@ void ui_header(ui_t *ui, const char *title, bool back, bool action)
            ui_font_height(ui,font,UI_BOLD)>title_box.h))
         font=(ui_font_t)(font-1);
     /* Text and glyph use the same center of the Clay content row. */
-    ui_text_fit(ui,title_box.x,ui_text_cap_baseline(ui,title_box,font,UI_BOLD),
+    ui_text_fit(ui,title_box.x,ui_baseline(ui,title_box,font,UI_BOLD,UI_ALIGN_CAP_AXIS),
                 title_box.w,title,font,UI_BOLD);
     if(back){
         const ui_rect_t r=ui->header_back;
-        const int glyph=28;
+        const int glyph=UI_HEADER_GLYPH;
         ui_icon(ui,UI_ICON_BACK,ui_rect(r.x+(r.w-glyph)/2,r.y+(r.h-glyph)/2,
                                        glyph,glyph),false);
     }
@@ -629,7 +654,7 @@ void ui_text_wrap(ui_t *ui, ui_rect_t rect, const char *text, ui_font_t font,
                   ui_weight_t weight, bool centered)
 {
     if (!text || rect.w<=0 || rect.h<=0) return;
-    const int line_h=ui_font_height(ui,font,weight)+2;
+    const int line_h=ui_font_metrics(ui,font,weight).line_height;
     const int lines=rect.h/line_h;
     if (lines<1) {
         if(centered) ui_text_fit_centered(ui,rect,text,font,weight);
@@ -677,7 +702,7 @@ void ui_field(ui_t *ui, ui_rect_t rect, const char *label, const char *value,
     const ui_weight_t weight=placeholder?UI_REGULAR:UI_BOLD;
     ui_font_t font=placeholder?UI_FONT_16:UI_FONT_20;
     const int label_h=has_label?ui_font_height(ui,UI_FONT_12,UI_REGULAR):0;
-    const int line_h=(focused||invalid)?4:2;
+    const int line_h=(focused||invalid)?UI_RULE_STRONG:UI_RULE;
     const int width=rect.w-8;
     while(font>UI_FONT_12 &&
           (ui_text_width(ui,value,font,weight)>width ||
@@ -746,7 +771,7 @@ void ui_checkbox(ui_t *ui, ui_rect_t rect, const char *label, bool checked)
 void ui_segment(ui_t *ui, ui_rect_t rect, const char *left, const char *right,
                 int selected)
 {
-    ui_frame_round(ui, rect, 4, 1);
+    ui_frame_round(ui, rect, UI_RADIUS, UI_RULE);
     const int half = rect.w / 2;
     const ui_rect_t cells[2] = {
         ui_rect(rect.x + 2, rect.y + 2, half - 3, rect.h - 4),
@@ -758,7 +783,7 @@ void ui_segment(ui_t *ui, ui_rect_t rect, const char *left, const char *right,
         ui_font_t font=rect.h>=52?UI_FONT_20:UI_FONT_16;
         while(font>UI_FONT_12 && ui_text_width(ui,labels[i],font,weight)>cells[i].w-8)
             font=(ui_font_t)(font-1);
-        if(i==selected) ui_fill_round(ui,cells[i],2);
+        if(i==selected) ui_fill_round(ui,cells[i],UI_SMALL_RADIUS);
         fit_centered_state(ui,cells[i],labels[i],font,weight,i==selected);
     }
 }
@@ -766,14 +791,14 @@ void ui_segment(ui_t *ui, ui_rect_t rect, const char *left, const char *right,
 void ui_chip(ui_t *ui, int x, int y, const char *text, bool filled)
 {
     const ui_font_t font = UI_FONT_12;
-    const int width = ui_text_width(ui, text, font, UI_BOLD) + 18;
-    const ui_rect_t rect = ui_rect(x, y, width, 32);
+    const int width = ui_text_width(ui, text, font, UI_BOLD) + 2*UI_CHIP_PAD;
+    const ui_rect_t rect = ui_rect(x, y, width, UI_CHIP_H);
     if (filled) {
-        ui_fill_round(ui, rect, 12);
-        ui_inverted_text(ui,x+9,baseline_for(ui,rect,font,UI_BOLD),text,font,UI_BOLD);
+        ui_fill_round(ui, rect, UI_CHIP_RADIUS);
+        ui_inverted_text(ui,x+UI_CHIP_PAD,baseline_for(ui,rect,font,UI_BOLD),text,font,UI_BOLD);
     } else {
-        ui_frame_round(ui, rect, 12, 1);
-        ui_text(ui,x+9,baseline_for(ui,rect,font,UI_BOLD),text,font,UI_BOLD);
+        ui_frame_round(ui, rect, UI_CHIP_RADIUS, UI_RULE);
+        ui_text(ui,x+UI_CHIP_PAD,baseline_for(ui,rect,font,UI_BOLD),text,font,UI_BOLD);
     }
 }
 
@@ -883,7 +908,7 @@ void ui_page_footer(ui_t *ui, int page, int page_count, int count, int per_page)
     ui_rect_t slots[2];
     const int sizes[]={ui_font_height(ui,UI_FONT_20,UI_BOLD),
                        ui_font_height(ui,UI_FONT_12,UI_REGULAR)};
-    const int gap=4, height=sizes[0]+sizes[1]+gap;
+    const int gap=UI_SPACE_4, height=sizes[0]+sizes[1]+gap;
     const ui_rect_t area=ui_rect(x,y+(UI_PAGE_FOOTER_H-height)/2,w,height);
     if(!flux_clay_tracks(ui,area,true,0,gap,2,sizes,slots)){
         slots[0]=ui_rect(area.x,area.y,area.w,sizes[0]);
