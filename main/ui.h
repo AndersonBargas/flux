@@ -136,5 +136,5 @@ static inline int ui_page_capacity(int height, int top, int stride)
     const int count = (height - UI_PAGE_FOOTER_H - top) / stride;
     return count > 0 ? count : 1;
 }
-ui_rect_t ui_page_button_rect(const ui_t *ui, bool next);
+ui_rect_t ui_page_button_rect(ui_t *ui, bool next);
 void ui_page_footer(ui_t *ui, int page, int page_count, int count, int per_page);
