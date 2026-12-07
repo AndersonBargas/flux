@@ -1254,7 +1254,7 @@ static void app_change_page(flux_app_t *app, int delta)
         page = &app->timeline_page;
     } else if (app->screen == FLUX_SCREEN_BALANCE) {
         count = app->book.account_count;
-        per_page = ui_page_capacity(app->height, 198, app->height>app->width?90:64);
+        per_page = ui_page_capacity(app->height, 198, app->height>app->width?90:78);
         page = &app->balance_page;
     } else if (app->screen == FLUX_SCREEN_REMINDERS) {
         count = app->reminder_count;
