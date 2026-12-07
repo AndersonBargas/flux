@@ -216,29 +216,33 @@ static void draw_keypad(flux_app_t *app)
     ui_t *ui = &app->ui;
     modal_blocker(app);
     const bool portrait=ui->height>ui->width;
-    const ui_rect_t card = ui_dialog_rect(ui, 540, portrait?470:400);
-    s_fill_white(ui, card);
-    ui_frame_round(ui, card, UI_RADIUS, UI_RULE);
-    ui_text_fit(ui, card.x + 24, card.y + 30, card.w - 48, app->edit_label,
-                UI_FONT_12, UI_BOLD);
-    if (app->edit_sign) {
-        const ui_rect_t sign = ui_rect(card.x + 24, card.y + 50, 58, 36);
-        ui_frame_round(ui, sign, UI_RADIUS, UI_RULE);
-        ui_text_centered(ui, sign, app->edit_text[0] == '-' ? "+" : "-", UI_FONT_16,
-                         UI_BOLD);
-        s_hit(app, sign, FLUX_ACT_KP_SIGN, 0U);
-    }
-    const int value_x = card.x + (app->edit_sign ? 90 : 24);
-    draw_amount_value(app, ui_rect(value_x, card.y + 34,
-                                  card.x + card.w - 24 - value_x, 54));
-    ui_divider(ui, card.x + 24, card.y + 92, card.w - 48);
+    const ui_rect_t card=ui_dialog_rect(ui,540,portrait?540:424);
+    s_fill_white(ui,card);
+    ui_frame_round(ui,card,UI_RADIUS,UI_RULE);
+    const int label_h=ui_font_height(ui,UI_TYPE_CAPTION,UI_BOLD);
+    const ui_layout_node_t nodes[]={
+        {.parent=-1,.vertical=true,.pad_x=UI_SPACE_16,.pad_y=UI_SPACE_12,.gap=UI_SPACE_6},
+        {.parent=0,.height=label_h},
+        {.parent=0,.height=portrait?72:54,.gap=UI_SPACE_8,.center_y=true},
+        {.parent=2},
+        {.parent=0,.height=UI_RULE},
+        {.parent=0},
+        {.parent=0,.height=48,.gap=UI_SPACE_8},
+        {.parent=6},
+        {.parent=6},
+        {.parent=6},
+        {.parent=2,.width=56,.height=44}
+    };
+    ui_rect_t b[11];
+    if(!ui_component_layout(ui,card,nodes,app->edit_sign?11:10,b))return;
+    ui_label_box(ui,b[1],app->edit_label,UI_TYPE_CAPTION,UI_BOLD,false,false,false);
+    draw_amount_value(app,b[3]);
+    if(app->edit_sign)
+        key_button(app,b[10],app->edit_text[0]=='-'?"+":"-",FLUX_ACT_KP_SIGN,0U,false,false);
+    ui_fill(ui,b[4]);
     ui_rect_t keys[15];
-    if(portrait){
-        s_layout(ui,ui_rect(card.x+24,card.y+108,card.w-48,240),4,3,NULL,8,keys);
-        s_layout(ui,ui_rect(card.x+24,card.y+356,card.w-48,44),1,2,NULL,8,keys+12);
-        s_layout(ui,ui_rect(card.x+24,card.y+408,card.w-48,46),1,1,NULL,0,keys+14);
-    }else s_layout(ui,ui_rect(card.x+24,card.y+108,card.w-48,card.h-126),
-             5,3,NULL,8,keys);
+    s_layout(ui,b[5],4,3,NULL,UI_SPACE_6,keys);
+    keys[12]=b[7];keys[13]=b[8];keys[14]=b[9];
     for (int row = 0; row < 4; row++) {
         for (int col = 0; col < 3; col++) {
             const ui_rect_t key = keys[row*3+col];
@@ -278,45 +282,46 @@ static void draw_date_picker(flux_app_t *app)
     ui_t *ui = &app->ui;
     modal_blocker(app);
     const bool portrait=ui->height>ui->width;
-    const ui_rect_t card = ui_dialog_rect(ui, 640, portrait?500:400);
-    s_fill_white(ui, card);
-    ui_frame_round(ui, card, UI_RADIUS, UI_RULE);
-    ui_text_centered(ui, ui_rect(card.x, card.y + 14, card.w, 28),
-                     flux_i18n(app->settings.lang, STR_CHOOSE_DATE), UI_FONT_20,
-                     UI_BOLD);
-    ui_rect_t nav[4];
-    s_layout(ui,ui_rect(card.x+20,card.y+50,card.w-40,36),1,4,NULL,8,nav);
-    const ui_rect_t prev_year=nav[0],prev_month=nav[1],next_month=nav[2],next_year=nav[3];
-    ui_frame_round(ui, prev_year, 8, 2);
-    ui_text_centered(ui, prev_year, "<<", UI_FONT_16, UI_BOLD);
-    ui_icon_button(ui, prev_month, UI_ICON_LEFT, false);
-    ui_icon_button(ui, next_month, UI_ICON_RIGHT, false);
-    ui_frame_round(ui, next_year, 8, 2);
-    ui_text_centered(ui, next_year, ">>", UI_FONT_16, UI_BOLD);
-    s_hit(app, prev_year, FLUX_ACT_DATE_PREV_YEAR, 0U);
-    s_hit(app, prev_month, FLUX_ACT_DATE_PREV_MONTH, 0U);
-    s_hit(app, next_month, FLUX_ACT_DATE_NEXT_MONTH, 0U);
-    s_hit(app, next_year, FLUX_ACT_DATE_NEXT_YEAR, 0U);
-    char year[8];
-    s_int_text(app->date_view.year, year, sizeof(year));
-    char month[48];
-    s_join3(month, sizeof(month),
-            flux_i18n_month_long(app->settings.lang, app->date_view.month), " ", year);
-    const ui_rect_t month_rect=ui_rect(card.x+20,card.y+88,card.w-40,32);
-    ui_font_t month_font=UI_FONT_20;
-    while(month_font>UI_FONT_12 && ui_text_width(ui,month,month_font,UI_BOLD)>month_rect.w-4)
-        month_font=(ui_font_t)(month_font-1);
-    ui_text_fit_centered(ui,month_rect,month,month_font,UI_BOLD);
-
-    ui_rect_t cells[49];
-    s_layout(ui,ui_rect(card.x+20,card.y+124,card.w-40,card.h-192),
-             7,7,NULL,4,cells);
-    for (int weekday = 0; weekday < 7; weekday++) {
-        const char *name=flux_i18n_weekday_short(app->settings.lang,weekday);
-        char initial[2]={name[0],0};
-        ui_text_fit_centered(ui,cells[weekday],portrait?initial:name,
-                             UI_FONT_12,UI_BOLD);
-    }
+    const ui_rect_t card=ui_dialog_rect(ui,704,portrait?620:424);
+    s_fill_white(ui,card);
+    ui_frame_round(ui,card,UI_RADIUS,UI_RULE);
+    const int pad=portrait?UI_SPACE_12:UI_SPACE_20;
+    const int title_h=ui_font_height(ui,UI_TYPE_BODY_STRONG,UI_BOLD);
+    const int weekday_h=ui_font_height(ui,UI_TYPE_CAPTION,UI_BOLD);
+    const ui_layout_node_t nodes[]={
+        {.parent=-1,.vertical=true,.pad_x=pad,.pad_y=UI_SPACE_12,.gap=UI_SPACE_6},
+        {.parent=0,.height=title_h},
+        {.parent=0,.height=UI_HEADER_ACTION_SIZE,.gap=UI_SPACE_4,.center_y=true},
+        {.parent=2,.width=44},
+        {.parent=2,.width=44},
+        {.parent=2},
+        {.parent=2,.width=44},
+        {.parent=2,.width=44},
+        {.parent=0,.height=weekday_h},
+        {.parent=0},
+        {.parent=0,.height=48,.gap=UI_GAP},
+        {.parent=10},
+        {.parent=10}
+    };
+    ui_rect_t b[13];
+    if(!ui_component_layout(ui,card,nodes,13,b))return;
+    ui_label_box(ui,b[1],s_tr(app,STR_CHOOSE_DATE),UI_TYPE_BODY_STRONG,UI_BOLD,false,true,false);
+    key_button(app,b[3],"<<",FLUX_ACT_DATE_PREV_YEAR,0U,false,false);
+    ui_icon_button(ui,b[4],UI_ICON_LEFT,false);s_hit(app,b[4],FLUX_ACT_DATE_PREV_MONTH,0U);
+    ui_icon_button(ui,b[6],UI_ICON_RIGHT,false);s_hit(app,b[6],FLUX_ACT_DATE_NEXT_MONTH,0U);
+    key_button(app,b[7],">>",FLUX_ACT_DATE_NEXT_YEAR,0U,false,false);
+    char year[8],month[48];
+    s_int_text(app->date_view.year,year,sizeof(year));
+    s_join3(month,sizeof(month),flux_i18n_month_long(app->settings.lang,app->date_view.month)," ",year);
+    ui_control_label(ui,b[5],month,UI_TYPE_BODY_STRONG,UI_BOLD,false);
+    ui_rect_t weekdays[7],cells[42];
+    s_layout(ui,b[8],1,7,NULL,UI_SPACE_2,weekdays);
+    s_layout(ui,b[9],6,7,NULL,UI_SPACE_2,cells);
+    const char *en[]={"Su","Mo","Tu","We","Th","Fr","Sa"};
+    const char *pt[]={"Do","Se","Te","Qa","Qi","Sx","Sa"};
+    for(int weekday=0;weekday<7;++weekday)
+        ui_label_box(ui,weekdays[weekday],app->settings.lang==FLUX_LANG_PT?pt[weekday]:en[weekday],
+                     UI_TYPE_CAPTION,UI_BOLD,false,true,false);
     const flux_date_t first = flux_date_make(app->date_view.year, app->date_view.month, 1);
     const int first_weekday = flux_date_weekday(first);
     const int days = flux_days_in_month(app->date_view.year, app->date_view.month);
@@ -324,7 +329,7 @@ static void draw_date_picker(flux_app_t *app)
         const int slot = first_weekday + day - 1;
         const int col = slot % 7;
         const int row = slot / 7;
-        const ui_rect_t cell = cells[7+row*7+col];
+        const ui_rect_t cell = cells[row*7+col];
         const flux_date_t date = flux_date_make(app->date_view.year,
                                                 app->date_view.month, day);
         const bool selected = flux_date_same(date, app->date_value);
@@ -342,9 +347,7 @@ static void draw_date_picker(flux_app_t *app)
         }
         s_hit(app, cell, FLUX_ACT_DATE_DAY, (uint16_t)day);
     }
-    ui_rect_t buttons[2];
-    s_layout(ui,ui_rect(card.x+24,card.y+card.h-58,card.w-48,44),1,2,NULL,12,buttons);
-    const ui_rect_t today_button=buttons[0], cancel=buttons[1];
+    const ui_rect_t today_button=b[11],cancel=b[12];
     ui_button(ui, today_button, flux_i18n(app->settings.lang, STR_TODAY),
               UI_BTN_SECONDARY);
     ui_button(ui, cancel, flux_i18n(app->settings.lang, STR_CANCEL), UI_BTN_SECONDARY);
