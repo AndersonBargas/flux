@@ -594,17 +594,17 @@ static void draw_new_txn(flux_app_t *app)
     ui_t *ui = &app->ui;
     s_header(app, flux_i18n(app->settings.lang, STR_NEW_ENTRY), true);
     ui_rect_t slots[8];
-    const bool editorial = flux_clay_txn_layout(app, slots);
-    if(editorial) ++ui->clay_layouts; else ++ui->clay_fallbacks;
-    const ui_rect_t flow = editorial ? slots[0] : ui_rect(UI_MARGIN, 74, ui->width - UI_MARGIN * 2, 46);
+    if(!flux_clay_txn_layout(app,slots)){++ui->clay_fallbacks;return;}
+    ++ui->clay_layouts;
+    const ui_rect_t flow=slots[0];
     s_segment(app,flow,s_tr(app,STR_INCOME),s_tr(app,STR_EXPENSE),
               app->txn_form.flow==(uint8_t)FLUX_FLOW_IN?0:1,
               FLUX_ACT_SEG_IN,FLUX_ACT_SEG_OUT);
-    const ui_rect_t source = editorial ? slots[1] : ui_rect(UI_MARGIN, 128, ui->width - UI_MARGIN * 2, 46);
+    const ui_rect_t source = slots[1];
     s_segment(app,source,s_tr(app,STR_TXN_KNOWN),s_tr(app,STR_ONE_OFF),
               app->txn_form.known?0:1,FLUX_ACT_SEG_KNOWN,FLUX_ACT_SEG_ONE_OFF);
 
-    const ui_rect_t name_rect = editorial ? slots[2] : ui_rect(UI_MARGIN, 184, ui->width - UI_MARGIN * 2, 56);
+    const ui_rect_t name_rect = slots[2];
     if (app->txn_form.known) {
         const flux_entry_t *entry = flux_book_entry_const(&app->book,
                                                           app->txn_form.entry_id);
@@ -621,37 +621,33 @@ static void draw_new_txn(flux_app_t *app)
     }
     char date[40];
     flux_i18n_date_full(app->settings.lang, app->txn_form.date, date, sizeof(date));
-    form_field(app, editorial ? slots[3] : ui_rect(UI_MARGIN, 248, 356, 60),
-               flux_i18n(app->settings.lang, STR_DATE), date, false, FLUX_FIELD_TXN_DATE);
+    form_field(app, slots[3];
     char amount[48];
     if (app->txn_form.amount_text[0] != '\0') {
         s_money_text(app, app->txn_form.amount_cents, false, amount, sizeof(amount));
     } else {
         amount[0] = '\0';
     }
-    const ui_rect_t amount_rect = editorial ? slots[4] : ui_rect(396, 248, ui->width - 396 - UI_MARGIN, 60);
+    const ui_rect_t amount_rect = slots[4];
     amount_field(app,amount_rect,s_tr(app,STR_AMOUNT),
                  amount[0]?amount:s_tr(app,STR_TAP_TO_TYPE),!amount[0],
                  FLUX_FIELD_TXN_AMOUNT,amount[0]!=0);
     const flux_account_t *account = flux_book_account_const(&app->book,
                                                             app->txn_form.account_id);
-    const ui_rect_t account_rect = editorial ? slots[5] : ui_rect(UI_MARGIN, 316, 496, 56);
+    const ui_rect_t account_rect = slots[5];
     ui_field(ui, account_rect, flux_i18n(app->settings.lang, STR_ACCOUNT),
              account != NULL ? account->name :
              flux_i18n(app->settings.lang, STR_CHOOSE_ACCOUNT), account == NULL, false,
              app->error_field == FLUX_FIELD_TXN_ACCOUNT);
     s_hit(app, account_rect, FLUX_ACT_PICK_ACCOUNT_TXN, 0U);
-    const ui_rect_t settled_rect = editorial ? slots[6] : ui_rect(536, 316, ui->width - 536 - UI_MARGIN, 56);
+    const ui_rect_t settled_rect = slots[6];
     ui_checkbox(ui, settled_rect,
                 flux_i18n(app->settings.lang,
                           app->txn_form.flow == (uint8_t)FLUX_FLOW_IN ?
                           STR_ALREADY_RECEIVED : STR_ALREADY_PAID),
                 app->txn_form.settled);
     s_hit(app, settled_rect, FLUX_ACT_CHK_SETTLED, 0U);
-    if (editorial) {
-        ui_button(ui, slots[7], s_tr(app, STR_SAVE_TXN), UI_BTN_PRIMARY);
-        s_hit(app, slots[7], FLUX_ACT_SAVE_TXN, 0U);
-    } else form_save(app,ui_rect(UI_MARGIN,ui->height-80,ui->width-2*UI_MARGIN,UI_CONTROL_H),s_tr(app,STR_SAVE_TXN),FLUX_ACT_SAVE_TXN);
+    form_save(app,slots[7],s_tr(app,STR_SAVE_TXN),FLUX_ACT_SAVE_TXN);
     if (app->book.account_count == 0U) {
         ui_text_centered(ui, ui_rect(0, ui->height - 26, ui->width, 22),
                          flux_i18n(app->settings.lang, STR_NEED_ACCOUNT), UI_FONT_12,
