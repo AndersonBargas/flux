@@ -164,6 +164,18 @@ typedef struct { ui_rect_t hit, label, value, rule; ui_font_t value_font; } ui_f
 typedef struct { ui_rect_t hit, content, mark, label; } ui_checkbox_geometry_t;
 typedef struct { ui_rect_t hit, label, glyph; } ui_button_geometry_t;
 typedef struct { ui_rect_t prev, next, page, range; } ui_pagination_geometry_t;
+typedef struct { ui_rect_t back, glyph, title, action, rule; } ui_header_geometry_t;
+typedef struct { ui_rect_t minus, plus, value, rule; } ui_stepper_geometry_t;
+typedef struct { ui_rect_t label, value, action, rule; } ui_editor_geometry_t;
+typedef struct { ui_rect_t title, message, cancel, confirm; ui_font_t title_font; } ui_dialog_geometry_t;
+bool ui_layout_header(ui_t *ui, bool back, bool action, ui_header_geometry_t *out);
+bool ui_layout_stepper(ui_t *ui, ui_rect_t area, ui_stepper_geometry_t *out);
+bool ui_layout_editor(ui_t *ui, ui_rect_t area, bool action, ui_editor_geometry_t *out);
+bool ui_layout_confirmation(ui_t *ui, ui_rect_t card, const char *title, ui_dialog_geometry_t *out);
+ui_segment_geometry_t ui_settings_section(ui_t *ui, ui_rect_t area, const char *title,
+                                         const char *hint, const char *left,
+                                         const char *right, int selected);
+
 
 bool ui_layout_button(ui_t *ui, ui_rect_t rect, const char *label,
                       ui_font_t font, ui_weight_t weight, bool icon,
