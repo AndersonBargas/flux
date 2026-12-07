@@ -7,6 +7,42 @@
 #include "i18n.h"
 #include "money.h"
 
+bool flux_clay_grid(ui_t *ui, ui_rect_t area, int rows, int columns,
+                    const int *heights, int gap, ui_rect_t *out);
+
+/* A bounded fallback keeps input usable if Clay exhausts its arena. */
+static inline void s_layout(ui_t *ui, ui_rect_t area, int rows, int columns,
+                           const int *heights, int gap, ui_rect_t *out)
+{
+    if (flux_clay_grid(ui, area, rows, columns, heights, gap, out)) return;
+    int fixed = 0, flexible = 0, y = area.y;
+    for (int i=0; i<rows; ++i) {
+        if (heights && heights[i]>0) fixed += heights[i];
+        else ++flexible;
+    }
+    const int remaining = area.h - fixed - (rows-1)*gap;
+    const int grow = flexible && remaining>0 ? remaining/flexible : 1;
+    for (int i=0; i<rows; ++i) {
+        const int h = heights && heights[i]>0 ? heights[i] : grow;
+        const int width = area.w - (columns-1)*gap;
+        for (int j=0; j<columns; ++j) {
+            const int left = j*width/columns;
+            const int right = (j+1)*width/columns;
+            out[i*columns+j]=ui_rect(area.x+left+j*gap,y,right-left,h);
+        }
+        y += h+gap;
+    }
+}
+
+static inline void s_list_layout(ui_t *ui, int top, int stride, int count,
+                                ui_rect_t *rows)
+{
+    int heights[32];
+    for (int i=0; i<count; ++i) heights[i]=stride-6;
+    s_layout(ui, ui_rect(UI_MARGIN,top,ui->width-2*UI_MARGIN,
+                         count*stride-6), count,1,heights,6,rows);
+}
+
 static inline const char *s_tr(const flux_app_t *app, flux_str_t id)
 {
     return flux_i18n(app->settings.lang, id);
