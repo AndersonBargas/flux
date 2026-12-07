@@ -446,7 +446,7 @@ static void draw_confirm(flux_app_t *app)
 {
     ui_t *ui = &app->ui;
     modal_blocker(app);
-    const ui_rect_t card = ui_dialog_rect(ui, 560, 240);
+    const ui_rect_t card = ui_dialog_rect(ui,560,ui->height>ui->width?300:264);
     s_fill_white(ui, card);
     ui_frame_round(ui, card, 4, 2);
     const char *title = "";
@@ -469,42 +469,16 @@ static void draw_confirm(flux_app_t *app)
         hint = flux_i18n(app->settings.lang, STR_TXN_DELETE_HINT);
         break;
     }
-    const ui_rect_t title_rect=ui_rect(card.x+24,card.y+20,card.w-48,44);
+    ui_rect_t slots[3],buttons[2];
+    const int heights[]={72,0,52};
+    s_layout(ui,ui_rect(card.x+24,card.y+16,card.w-48,card.h-32),
+             3,1,heights,12,slots);
     ui_font_t title_font=UI_FONT_24;
-    while(title_font>UI_FONT_12 && ui_text_width(ui,title,title_font,UI_BOLD)>title_rect.w)
+    while(title_font>UI_FONT_12 && ui_text_width(ui,title,title_font,UI_BOLD)>slots[0].w)
         title_font=(ui_font_t)(title_font-1);
-    ui_text_fit_centered(ui,title_rect,title,title_font,UI_BOLD);
-    /* Keep the explanation readable across two lines without splitting UTF-8. */
-    const int hint_width = card.w - 48;
-    if (ui_text_width(ui, hint, UI_FONT_16, UI_REGULAR) <= hint_width) {
-        ui_text_fit_centered(ui, ui_rect(card.x + 24, card.y + 76, hint_width, 52),
-                             hint, UI_FONT_16, UI_REGULAR);
-    } else {
-        char first[192];
-        size_t split = 0;
-        for (size_t i = 0; hint[i] && i < sizeof(first) - 1; ++i) {
-            first[i] = hint[i];
-            if (hint[i] == ' ') {
-                first[i] = '\0';
-                if (ui_text_width(ui, first, UI_FONT_16, UI_REGULAR) > hint_width)
-                    break;
-                split = i;
-                first[i] = ' ';
-            }
-        }
-        if (split > 0) {
-            first[split] = '\0';
-            ui_text_fit_centered(ui, ui_rect(card.x + 24, card.y + 76, hint_width, 28),
-                                 first, UI_FONT_16, UI_REGULAR);
-            ui_text_fit_centered(ui, ui_rect(card.x + 24, card.y + 108, hint_width, 28),
-                                 hint + split + 1, UI_FONT_16, UI_REGULAR);
-        } else {
-            ui_text_fit_centered(ui, ui_rect(card.x + 24, card.y + 76, hint_width, 52),
-                                 hint, UI_FONT_16, UI_REGULAR);
-        }
-    }
-    ui_rect_t buttons[2];
-    s_layout(ui,ui_rect(card.x+24,card.y+166,card.w-48,52),1,2,NULL,12,buttons);
+    ui_text_wrap(ui,slots[0],title,title_font,UI_BOLD,true);
+    ui_text_wrap(ui,slots[1],hint,UI_FONT_16,UI_REGULAR,true);
+    s_layout(ui,slots[2],1,2,NULL,12,buttons);
     const ui_rect_t cancel=buttons[0],confirm=buttons[1];
     ui_button(ui, cancel, flux_i18n(app->settings.lang, STR_CANCEL), UI_BTN_SECONDARY);
     ui_button(ui, confirm, flux_i18n(app->settings.lang, STR_DELETE), UI_BTN_PRIMARY);
