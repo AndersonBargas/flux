@@ -551,7 +551,9 @@ static void fit_centered_state(ui_t *ui, ui_rect_t rect, const char *text,
 
 void ui_button(ui_t *ui, ui_rect_t rect, const char *label, ui_button_style_t style)
 {
-    const ui_font_t font = rect.h >= 56 ? UI_FONT_20 : UI_FONT_16;
+    ui_font_t font = rect.h >= 56 ? UI_FONT_20 : UI_FONT_16;
+    while (font > UI_FONT_12 && ui_text_width(ui,label,font,UI_BOLD)>rect.w-12)
+        font=(ui_font_t)(font-1);
     if (style == UI_BTN_PRIMARY) {
         ui_fill_round(ui, rect, 4);
         fit_centered_state(ui, rect, label, font, UI_BOLD, true);
@@ -582,9 +584,13 @@ void ui_header(ui_t *ui, const char *title, bool back)
     }
     const int ascent = ui_font_ascent(ui, UI_FONT_24, UI_BOLD);
     const int height = ui_font_height(ui, UI_FONT_24, UI_BOLD);
-    const int baseline = (UI_HEADER_H - height) / 2 + ascent - 4;
-    const int x = back ? 80 : UI_MARGIN;
-    ui_text_fit(ui, x, baseline, ui->width - x - 84, title, UI_FONT_24, UI_BOLD);
+    (void)ascent; (void)height;
+    const int x = back ? 64 : UI_MARGIN;
+    ui_font_t font=UI_FONT_24;
+    while (font>UI_FONT_12 && ui_text_width(ui,title,font,UI_BOLD)>ui->width-x-72)
+        font=(ui_font_t)(font-1);
+    ui_text_fit(ui,x,baseline_for(ui,ui_rect(x,0,ui->width-x-72,UI_HEADER_H-8),
+                                  font,UI_BOLD),ui->width-x-72,title,font,UI_BOLD);
     ui_divider(ui, UI_MARGIN, UI_HEADER_H - 4, ui->width - UI_MARGIN * 2);
 }
 
@@ -593,26 +599,18 @@ void ui_field(ui_t *ui, ui_rect_t rect, const char *label, const char *value,
 {
     ui_line(ui, rect.x, rect.y + rect.h - 2, rect.x + rect.w - 1,
             rect.y + rect.h - 2, (focused || invalid) ? 4 : 1);
-    const bool has_label = label != NULL && label[0] != '\0';
-    const int label_top = rect.y + 2;
-    const int label_height = ui_font_height(ui, UI_FONT_12, UI_REGULAR);
-    const int value_top = has_label ? label_top + label_height + 2 : label_top;
-    const int value_bottom = rect.y + rect.h - 6;
+    const bool has_label = label && label[0];
     const ui_weight_t weight = placeholder ? UI_REGULAR : UI_BOLD;
     ui_font_t font = placeholder ? UI_FONT_16 : UI_FONT_20;
-    while (font > UI_FONT_12 &&
-           ui_font_height(ui, font, weight) > value_bottom - value_top)
-        font = (ui_font_t)(font - 1);
+    const int bottom = rect.y + rect.h - 8;
     if (has_label) {
-        ui_text_fit(ui, rect.x + 4,
-                    label_top + ui_font_ascent(ui, UI_FONT_12, UI_REGULAR),
-                    rect.w - 12, label, UI_FONT_12, UI_REGULAR);
+        ui_text_fit(ui, rect.x+4, rect.y+20, rect.w-12,
+                    label, UI_FONT_12, UI_REGULAR);
+        if (rect.h < 68) font = UI_FONT_12;
     }
-    if (ui_font_height(ui, font, weight) <= value_bottom - value_top) {
-        const int baseline = value_bottom - ui_font_height(ui, font, weight)
-                             + ui_font_ascent(ui, font, weight);
-        ui_text_fit(ui, rect.x + 4, baseline, rect.w - 12, value, font, weight);
-    }
+    while (font > UI_FONT_12 && ui_text_width(ui,value,font,weight)>rect.w-12)
+        font=(ui_font_t)(font-1);
+    ui_text_fit(ui,rect.x+4,bottom,rect.w-12,value,font,weight);
 }
 
 void ui_checkbox(ui_t *ui, ui_rect_t rect, const char *label, bool checked)
@@ -653,13 +651,13 @@ void ui_chip(ui_t *ui, int x, int y, const char *text, bool filled)
 {
     const ui_font_t font = UI_FONT_12;
     const int width = ui_text_width(ui, text, font, UI_BOLD) + 18;
-    const ui_rect_t rect = ui_rect(x, y, width, 24);
+    const ui_rect_t rect = ui_rect(x, y, width, 32);
     if (filled) {
         ui_fill_round(ui, rect, 12);
-        ui_inverted_text(ui, x + 9, y + 16, text, font, UI_BOLD);
+        ui_inverted_text(ui,x+9,baseline_for(ui,rect,font,UI_BOLD),text,font,UI_BOLD);
     } else {
         ui_frame_round(ui, rect, 12, 1);
-        ui_text(ui, x + 9, y + 16, text, font, UI_BOLD);
+        ui_text(ui,x+9,baseline_for(ui,rect,font,UI_BOLD),text,font,UI_BOLD);
     }
 }
 
