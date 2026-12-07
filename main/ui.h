@@ -129,4 +129,12 @@ void ui_money(ui_t *ui, ui_rect_t rect, int64_t cents, ui_font_t font,
 void ui_money_left(ui_t *ui, int x, int baseline, int64_t cents, ui_font_t font,
                    ui_weight_t weight, bool signed_amount);
 void ui_pill(ui_t *ui, ui_rect_t rect, const char *text, bool filled, ui_font_t font);
-void ui_page_footer(ui_t *ui, int page, int page_count);
+/* Shared geometry for rendering and navigation, in virtual pixels. */
+#define UI_PAGE_FOOTER_H 84
+static inline int ui_page_capacity(int height, int top, int stride)
+{
+    const int count = (height - UI_PAGE_FOOTER_H - top) / stride;
+    return count > 0 ? count : 1;
+}
+ui_rect_t ui_page_button_rect(const ui_t *ui, bool next);
+void ui_page_footer(ui_t *ui, int page, int page_count, int count, int per_page);
