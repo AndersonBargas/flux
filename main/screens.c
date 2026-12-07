@@ -171,7 +171,7 @@ static void draw_settings(flux_app_t *app)
     ui_t *ui = &app->ui;
     s_header(app, flux_i18n(app->settings.lang, STR_SETTINGS), true);
     ui_rect_t sections[4];
-    const int heights[]={120,120,120,24};
+    const int heights[]={118,118,118,24};
     s_layout(ui,ui_rect(UI_MARGIN,74,ui->width-2*UI_MARGIN,ui->height-84),
              4,1,heights,6,sections);
     const ui_rect_t language = settings_section(ui, sections[0].y,
@@ -376,14 +376,12 @@ static void draw_rules(flux_app_t *app, flux_flow_t flow)
                         STR_SHIFT_OUT_SHORT), "");
             }
         }
-        ui_text_fit(ui, row.x + 16, row.y + 56, row.w - 300, line, UI_FONT_12,
-                    UI_REGULAR);
         const flux_account_t *account = flux_book_account_const(&app->book,
                                                                 rule->account_id);
-        ui_text_right(ui, ui_rect(row.x + row.w - 300, row.y + 42, 284, 20),
-                      account != NULL ? account->name :
-                      flux_i18n(app->settings.lang, STR_AT_CONFIRMATION),
-                      UI_FONT_12, UI_REGULAR);
+        char subtitle[224];
+        s_join3(subtitle,sizeof(subtitle),line," · ",account ? account->name :
+                s_tr(app,STR_AT_CONFIRMATION));
+        ui_text_fit(ui,row.x+16,row.y+58,row.w-32,subtitle,UI_FONT_12,UI_REGULAR);
         s_hit(app, row, FLUX_ACT_ROW_RULE, rule->id);
     }
     s_page_controls(app, app->list_page, (uint8_t)pages, count, per_page, FLUX_ACT_PAGE_PREV,
@@ -728,7 +726,9 @@ static void draw_timeline(flux_app_t *app)
         const ui_rect_t row = rows[i];
         ui_divider(ui, row.x, row.y + row.h - 1, row.w);
         const int date_x = row.x + 10;
-        const int date_w = 76;
+        const int date_w = ui->width < 600 ? 44 : 76;
+        const int date_end = 18 + date_w;
+        const int name_offset = date_end + 12;
         char day[8];
         s_int_text(txn->date.day, day, sizeof(day));
         ui_text_centered(ui, ui_rect(date_x, row.y + 12, date_w, 32), day, UI_FONT_28,
@@ -736,11 +736,11 @@ static void draw_timeline(flux_app_t *app)
         ui_text_centered(ui, ui_rect(date_x, row.y + 44, date_w, 20),
                          flux_i18n_month_short(app->settings.lang, txn->date.month),
                          UI_FONT_12, UI_BOLD);
-        ui_line(ui, row.x + 94, row.y + 14, row.x + 94, row.y + row.h - 14, 1);
+        ui_line(ui, row.x + date_end, row.y + 14, row.x + date_end, row.y + row.h - 14, 1);
         char amount[48];
         s_money_text(app, txn->flow == (uint8_t)FLUX_FLOW_IN ? txn->amount_cents :
                      -txn->amount_cents, true, amount, sizeof(amount));
-        const ui_font_t amount_font = amount_font_for(ui, amount, row.w / 2, UI_FONT_20);
+        const ui_font_t amount_font = amount_font_for(ui, amount, row.w / 2 - 20, UI_FONT_20);
         const char *status = txn->settled ? flux_i18n(app->settings.lang,
             txn->flow == (uint8_t)FLUX_FLOW_IN ? STR_RECEIVED : STR_PAID) :
             flux_i18n(app->settings.lang, STR_PENDING);
@@ -748,8 +748,8 @@ static void draw_timeline(flux_app_t *app)
         const int status_width = ui_text_width(ui, status, UI_FONT_12, UI_BOLD);
         if (status_width > right_width) right_width = status_width;
         const int right_x = row.x + row.w - 12 - right_width;
-        const int name_width = right_x - row.x - 108 - 16;
-        ui_text_fit(ui, row.x + 108, row.y + 30, name_width, txn->name, UI_FONT_20,
+        const int name_width = right_x - row.x - name_offset - 12;
+        ui_text_fit(ui, row.x + name_offset, row.y + 30, name_width, txn->name, UI_FONT_20,
                     UI_BOLD);
         const flux_account_t *account = flux_book_account_const(&app->book,
                                                                 txn->account_id);
@@ -758,7 +758,7 @@ static void draw_timeline(flux_app_t *app)
                 flux_i18n(app->settings.lang, STR_NO_ACCOUNT), " · ",
                 txn->rule_id != 0U ? flux_i18n(app->settings.lang, STR_RECURRING) :
                 flux_i18n_flow(app->settings.lang, (flux_flow_t)txn->flow));
-        ui_text_fit(ui, row.x + 108, row.y + 56, name_width, detail, UI_FONT_12,
+        ui_text_fit(ui, row.x + name_offset, row.y + 56, name_width, detail, UI_FONT_12,
                     UI_REGULAR);
         ui_text(ui, row.x + row.w - 12 - ui_text_width(ui, amount, amount_font, UI_BOLD),
                 row.y + 30, amount, amount_font, UI_BOLD);
@@ -789,8 +789,10 @@ static void draw_balance(flux_app_t *app)
                      UI_FONT_16, UI_REGULAR);
     char total[48];
     s_money_text(app, flux_book_total_balance(&app->book), false, total, sizeof(total));
-    ui_text(ui, total_card.x, total_card.y + 82, total,
-                     UI_FONT_40, UI_BOLD);
+    ui_font_t total_font=UI_FONT_40;
+    while(total_font>UI_FONT_12 && ui_text_width(ui,total,total_font,UI_BOLD)>total_card.w)
+        total_font=(ui_font_t)(total_font-1);
+    ui_text(ui,total_card.x,total_card.y+82,total,total_font,UI_BOLD);
     char count[48];
     s_int_text(app->book.account_count, count, sizeof(count));
     char count_line[48];
@@ -799,7 +801,7 @@ static void draw_balance(flux_app_t *app)
                       app->book.account_count == 1U ? STR_ACCOUNT_ONE : STR_ACCOUNT_COUNT));
     const int count_width = ui_text_width(ui, count_line, UI_FONT_12, UI_BOLD);
     ui_text(ui, total_card.x + total_card.w - count_width,
-                     total_card.y + 82, count_line, UI_FONT_12, UI_BOLD);
+                     total_card.y + 30, count_line, UI_FONT_12, UI_BOLD);
     const int per_page = ui_page_capacity(ui->height, 198, 58);
     const int pages = (app->book.account_count + per_page - 1) / per_page;
     if (app->balance_page >= pages) {
@@ -830,7 +832,7 @@ static void draw_balance(flux_app_t *app)
     s_page_controls(app, app->balance_page, (uint8_t)pages, app->book.account_count, per_page, FLUX_ACT_PAGE_PREV,
                     FLUX_ACT_PAGE_NEXT);
     if (pages <= 1) {
-        ui_text_centered(ui, ui_rect(0, 442, ui->width, 24),
+        ui_text_fit_centered(ui, ui_rect(UI_MARGIN, ui->height-38, ui->width-2*UI_MARGIN, 30),
                          flux_i18n(app->settings.lang, STR_BALANCE_HINT), UI_FONT_12,
                          UI_REGULAR);
     }
@@ -896,15 +898,15 @@ static void draw_reminders(flux_app_t *app)
                           reminder->flow == (uint8_t)FLUX_FLOW_IN ?
                           STR_RULE_SHIFT_IN : STR_RULE_SHIFT_OUT) :
                 flux_i18n_flow(app->settings.lang, (flux_flow_t)reminder->flow));
-        ui_text_fit(ui, row.x, row.y + 66, row.w - 184, detail, UI_FONT_12,
+        ui_text_fit(ui, row.x, row.y + 66, row.w - (ui->width<600?184:204), detail, UI_FONT_12,
                     UI_REGULAR);
         if (reminder->has_amount)
             ui_text(ui, row.x + row.w - amount_width, row.y + 32, amount,
                     amount_font, UI_BOLD);
-        const ui_rect_t done = ui_rect(row.x + row.w - 166, row.y + row.h - 56, 150, 42);
+        const ui_rect_t done = ui_rect(row.x + row.w - 184, row.y + row.h - 48, 184, 42);
         ui_button(ui, done, flux_i18n(app->settings.lang, STR_MARK_DONE), UI_BTN_PRIMARY);
         s_hit(app, done, FLUX_ACT_ROW_REMINDER, reminder->rule_id);
-        s_hit(app, ui_rect(row.x, row.y, row.w - 176, row.h), FLUX_ACT_ROW_REMINDER,
+        s_hit(app, ui_rect(row.x, row.y, row.w - 194, row.h), FLUX_ACT_ROW_REMINDER,
               reminder->rule_id);
     }
     s_page_controls(app, app->reminder_page, (uint8_t)pages, app->reminder_count, per_page, FLUX_ACT_PAGE_PREV,
