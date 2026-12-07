@@ -321,9 +321,15 @@ static void draw_date_picker(flux_app_t *app)
     s_layout(ui,b[9],6,7,NULL,UI_SPACE_2,cells);
     const char *en[]={"Sun","Mon","Tue","Wed","Thu","Fri","Sat"};
     const char *pt[]={"Dom","Seg","Ter","Qua","Qui","Sex","Sáb"};
-    for(int weekday=0;weekday<7;++weekday)
-        ui_label_box(ui,weekdays[weekday],app->settings.lang==FLUX_LANG_PT?pt[weekday]:en[weekday],
-                     UI_TYPE_CAPTION,UI_BOLD,false,true,false);
+    const char *en_short[]={"Su","Mo","Tu","We","Th","Fr","Sa"};
+    const char *pt_short[]={"Do","2ª","3ª","4ª","5ª","6ª","Sá"};
+    for(int weekday=0;weekday<7;++weekday){
+        const bool portuguese=app->settings.lang==FLUX_LANG_PT;
+        const char *name=portuguese?pt[weekday]:en[weekday];
+        if(ui_text_width(ui,name,UI_TYPE_CAPTION,UI_BOLD)>weekdays[weekday].w)
+            name=portuguese?pt_short[weekday]:en_short[weekday];
+        ui_label_box(ui,weekdays[weekday],name,UI_TYPE_CAPTION,UI_BOLD,false,true,false);
+    }
     const flux_date_t first = flux_date_make(app->date_view.year, app->date_view.month, 1);
     const int first_weekday = flux_date_weekday(first);
     const int days = flux_days_in_month(app->date_view.year, app->date_view.month);
