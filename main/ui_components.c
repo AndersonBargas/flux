@@ -183,3 +183,112 @@ ui_rect_t ui_empty_state(ui_t *ui,ui_rect_t area,ui_icon_t icon,
     if(action){ui_button(ui,b[5],cta,UI_BTN_PRIMARY);return b[5];}
     return ui_rect(0,0,0,0);
 }
+
+bool ui_layout_header(ui_t *ui,bool back,bool action,ui_header_geometry_t *out)
+{
+    *out=(ui_header_geometry_t){0};
+    ui_layout_node_t nodes[7]={
+        {.parent=-1,.vertical=true,.pad_x=UI_MARGIN},
+        {.parent=0,.gap=UI_GAP,.center_y=true},
+        {.parent=0,.height=UI_RULE}
+    };
+    int count=3,bi=-1,gi=-1,ai=-1;
+    if(back){
+        bi=count++;
+        nodes[bi]=(ui_layout_node_t){.parent=1,.width=UI_HEADER_BACK_W,
+            .height=UI_HEADER_ACTION_SIZE,.center_x=true,.center_y=true};
+        gi=count++;
+        nodes[gi]=(ui_layout_node_t){.parent=bi,.width=UI_HEADER_GLYPH,.height=UI_HEADER_GLYPH};
+    }
+    const int ti=count++;
+    nodes[ti]=(ui_layout_node_t){.parent=1};
+    if(action){
+        ai=count++;
+        nodes[ai]=(ui_layout_node_t){.parent=1,.width=UI_HEADER_ACTION_SIZE,.height=UI_HEADER_ACTION_SIZE};
+    }
+    ui_rect_t b[7];
+    if(!ui_component_layout(ui,ui_rect(0,0,ui->width,UI_HEADER_H),nodes,count,b))return false;
+    if(back){out->back=b[bi];out->glyph=b[gi];}
+    if(action)out->action=b[ai];
+    out->title=b[ti];out->rule=b[2];
+    return true;
+}
+
+bool ui_layout_stepper(ui_t *ui,ui_rect_t area,ui_stepper_geometry_t *out)
+{
+    *out=(ui_stepper_geometry_t){0};
+    const ui_layout_node_t nodes[]={
+        {.parent=-1,.gap=UI_GAP},
+        {.parent=0,.width=UI_HEADER_H},
+        {.parent=0,.vertical=true,.gap=UI_SPACE_6},
+        {.parent=2},
+        {.parent=2,.height=UI_RULE},
+        {.parent=0,.width=UI_HEADER_H}
+    };
+    ui_rect_t b[N(nodes)];
+    if(!ui_component_layout(ui,area,nodes,N(nodes),b))return false;
+    *out=(ui_stepper_geometry_t){b[1],b[5],b[3],b[4]};
+    return true;
+}
+
+bool ui_layout_editor(ui_t *ui,ui_rect_t area,bool action,ui_editor_geometry_t *out)
+{
+    *out=(ui_editor_geometry_t){0};
+    const int label_h=ui_font_height(ui,UI_TYPE_CAPTION,UI_BOLD);
+    const int value_h=ui_font_height(ui,UI_TYPE_BODY_STRONG,UI_BOLD);
+    const int group_h=label_h+value_h+UI_SPACE_4;
+    const ui_layout_node_t nodes[]={
+        {.parent=-1,.vertical=true,.gap=UI_SPACE_4},
+        {.parent=0,.gap=UI_GAP,.center_y=true},
+        {.parent=1,.height=group_h,.vertical=true,.gap=UI_SPACE_4},
+        {.parent=2,.height=label_h},
+        {.parent=2,.height=value_h},
+        {.parent=0,.height=UI_RULE},
+        {.parent=1,.width=140,.height=UI_HEADER_ACTION_SIZE}
+    };
+    ui_rect_t b[N(nodes)];
+    if(!ui_component_layout(ui,area,nodes,action?N(nodes):N(nodes)-1,b))return false;
+    out->label=b[3];out->value=b[4];out->rule=b[5];
+    if(action)out->action=b[6];
+    return true;
+}
+
+bool ui_layout_confirmation(ui_t *ui,ui_rect_t card,const char *title,ui_dialog_geometry_t *out)
+{
+    *out=(ui_dialog_geometry_t){0};
+    const ui_font_t font=ui_fit_font(ui,ui_rect(0,0,card.w-2*UI_MARGIN,72),title,UI_TYPE_TITLE,UI_BOLD);
+    const int title_h=ui_font_height(ui,font,UI_BOLD);
+    const ui_layout_node_t nodes[]={
+        {.parent=-1,.vertical=true,.pad_x=UI_MARGIN,.pad_y=UI_SPACE_16,.gap=UI_GAP},
+        {.parent=0,.height=title_h},
+        {.parent=0},
+        {.parent=0,.height=UI_CONTROL_H,.gap=UI_GAP},
+        {.parent=3},
+        {.parent=3}
+    };
+    ui_rect_t b[N(nodes)];
+    if(!ui_component_layout(ui,card,nodes,N(nodes),b))return false;
+    *out=(ui_dialog_geometry_t){b[1],b[2],b[4],b[5],font};
+    return true;
+}
+
+ui_segment_geometry_t ui_settings_section(ui_t *ui,ui_rect_t area,const char *title,
+                                         const char *hint,const char *left,const char *right,int selected)
+{
+    const int title_h=ui_font_height(ui,UI_TYPE_BODY_STRONG,UI_BOLD);
+    const int control_h=area.h>140?UI_CONTROL_H:44;
+    const ui_layout_node_t nodes[]={
+        {.parent=-1,.vertical=true,.gap=UI_SPACE_6},
+        {.parent=0,.height=title_h},
+        {.parent=0},
+        {.parent=0,.height=control_h},
+        {.parent=0,.height=UI_RULE}
+    };
+    ui_rect_t b[N(nodes)];
+    if(!ui_component_layout(ui,area,nodes,N(nodes),b))return (ui_segment_geometry_t){0};
+    ui_label_box(ui,b[1],title,UI_TYPE_BODY_STRONG,UI_BOLD,false,false,false);
+    ui_text_wrap(ui,b[2],hint,UI_TYPE_CAPTION,UI_REGULAR,false);
+    const ui_segment_geometry_t g=ui_segment(ui,b[3],left,right,selected);
+    ui_fill(ui,b[4]);
+    return g;
+}
