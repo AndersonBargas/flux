@@ -153,21 +153,13 @@ static void draw_registrations(flux_app_t *app)
                       FLUX_ACT_OPEN_RULES_IN);
 }
 
-static ui_segment_geometry_t settings_section(ui_t *ui, int y, const char *title,
-                                  const char *hint, const char *left,
-                                  const char *right, int selected)
+static ui_segment_geometry_t settings_section(ui_t *ui,int y,const char *title,
+                                    const char *hint,const char *left,
+                                    const char *right,int selected)
 {
-    const bool portrait=ui->height>ui->width;
-    const int height=portrait?172:118;
-    const int sizes[]={ui_font_height(ui,UI_FONT_20,UI_BOLD),0,portrait?56:44,2};
-    ui_rect_t slots[4];
-    s_tracks(ui,ui_rect(UI_MARGIN,y,ui->width-2*UI_MARGIN,height),
-             true,0,6,4,sizes,slots);
-    s_cell_text(ui,slots[0],title,UI_FONT_20,UI_BOLD,false);
-    ui_text_wrap(ui,slots[1],hint,UI_FONT_12,UI_REGULAR,false);
-    const ui_segment_geometry_t g=ui_segment(ui,slots[2],left,right,selected);
-    ui_fill(ui,slots[3]);
-    return g;
+    const int height=ui->height>ui->width?172:118;
+    return ui_settings_section(ui,ui_rect(UI_MARGIN,y,ui->width-2*UI_MARGIN,height),
+                               title,hint,left,right,selected);
 }
 
 static void draw_settings(flux_app_t *app)
@@ -518,22 +510,19 @@ static int rule_day(const flux_rule_form_t *form)
     return 1;
 }
 
-static void draw_day_stepper(flux_app_t *app, int y)
+static void draw_day_stepper(flux_app_t *app,int y)
 {
-    ui_t *ui = &app->ui;
-    ui_rect_t slots[3],center[2];
-    const int sizes[]={64,0,64};
-    s_tracks(ui,ui_rect(UI_MARGIN,y,ui->width-2*UI_MARGIN,56),false,0,UI_GAP,3,sizes,slots);
-    ui_button(ui,slots[0],"-",UI_BTN_SECONDARY);
-    ui_button(ui,slots[2],"+",UI_BTN_SECONDARY);
-    s_hit(app,slots[0],FLUX_ACT_DAY_DEC,0U);
-    s_hit(app,slots[2],FLUX_ACT_DAY_INC,0U);
-    const int center_sizes[]={0,2};
-    s_tracks(ui,slots[1],true,0,6,2,center_sizes,center);
+    ui_t *ui=&app->ui;
+    ui_stepper_geometry_t g;
+    if(!ui_layout_stepper(ui,ui_rect(UI_MARGIN,y,ui->width-2*UI_MARGIN,UI_CONTROL_H),&g))return;
+    ui_button(ui,g.minus,"-",UI_BTN_SECONDARY);
+    ui_button(ui,g.plus,"+",UI_BTN_SECONDARY);
+    s_hit(app,g.minus,FLUX_ACT_DAY_DEC,0U);
+    s_hit(app,g.plus,FLUX_ACT_DAY_INC,0U);
     char text[4];
     s_int_text(rule_day(&app->rule_form),text,sizeof(text));
-    ui_text_centered(ui,center[0],text,UI_FONT_28,UI_BOLD);
-    ui_fill(ui,center[1]);
+    ui_label_box(ui,g.value,text,UI_TYPE_HEADLINE,UI_BOLD,false,true,false);
+    ui_fill(ui,g.rule);
 }
 
 static void draw_rule_form(flux_app_t *app)
