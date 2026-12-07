@@ -5,11 +5,7 @@
 
 #include "common.h"
 #include "u8g2.h"
-
-#define UI_MARGIN 24
-#define UI_HEADER_H 64
-#define UI_GAP 12
-#define UI_RADIUS 10
+#include "ui_tokens.h"
 
 typedef enum {
     UI_FONT_12 = 0,
@@ -18,12 +14,34 @@ typedef enum {
     UI_FONT_24,
     UI_FONT_28,
     UI_FONT_40,
+    UI_FONT_COUNT,
 } ui_font_t;
 
 typedef enum {
     UI_REGULAR = 0,
     UI_BOLD = 1,
 } ui_weight_t;
+
+/* Semantic roles are stable even when a bitmap face changes. */
+#define UI_TYPE_CAPTION UI_FONT_12
+#define UI_TYPE_BODY UI_FONT_16
+#define UI_TYPE_BODY_STRONG UI_FONT_20
+#define UI_TYPE_TITLE UI_FONT_24
+#define UI_TYPE_HEADLINE UI_FONT_28
+#define UI_TYPE_DISPLAY UI_FONT_40
+
+typedef struct {
+    int ascent;
+    int descent; /* positive distance below baseline */
+    int cap_height;
+    int height;
+    int line_height;
+} ui_font_metrics_t;
+
+typedef enum {
+    UI_ALIGN_FONT_BOX,
+    UI_ALIGN_CAP_AXIS,
+} ui_text_axis_t;
 
 typedef enum {
     UI_BTN_PRIMARY = 0,
@@ -85,8 +103,13 @@ ui_rect_t ui_header_action_rect(const ui_t *ui);
 ui_rect_t ui_sheet_rect(const ui_t *ui, int height);
 ui_rect_t ui_dialog_rect(const ui_t *ui, int width, int height);
 
+/* Rasterize shared edges, never independently round positions and lengths. */
+ui_rect_t ui_raster_rect(const ui_t *ui, ui_rect_t rect);
 void ui_clear(ui_t *ui);
 void ui_set_font(ui_t *ui, ui_font_t font, ui_weight_t weight);
+ui_font_metrics_t ui_font_metrics(ui_t *ui, ui_font_t font, ui_weight_t weight);
+int ui_baseline(ui_t *ui, ui_rect_t rect, ui_font_t font, ui_weight_t weight,
+                ui_text_axis_t axis);
 int ui_font_ascent(ui_t *ui, ui_font_t font, ui_weight_t weight);
 int ui_font_height(ui_t *ui, ui_font_t font, ui_weight_t weight);
 int ui_text_baseline(ui_t *ui, ui_rect_t rect, ui_font_t font, ui_weight_t weight);
@@ -138,7 +161,6 @@ void ui_money_left(ui_t *ui, int x, int baseline, int64_t cents, ui_font_t font,
                    ui_weight_t weight, bool signed_amount);
 void ui_pill(ui_t *ui, ui_rect_t rect, const char *text, bool filled, ui_font_t font);
 /* Shared geometry for rendering and navigation, in virtual pixels. */
-#define UI_PAGE_FOOTER_H 84
 static inline int ui_page_capacity(int height, int top, int stride)
 {
     const int count = (height - UI_PAGE_FOOTER_H - top) / stride;
