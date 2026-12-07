@@ -50,7 +50,7 @@ static void draw_keyboard(flux_app_t *app)
     ui_t *ui = &app->ui;
     modal_blocker(app);
     const bool portrait=ui->height>ui->width;
-    const int sheet_h = portrait?460:316;
+    const int sheet_h = portrait?520:316;
     const ui_rect_t sheet = ui_sheet_rect(ui, sheet_h);
     s_fill_white(ui, sheet);
     ui_line(ui, 0, sheet.y, ui->width, sheet.y, 3);
@@ -62,9 +62,9 @@ static void draw_keyboard(flux_app_t *app)
                s_tr(app, STR_DONE), FLUX_ACT_KB_DONE, 0U, true, false);
     ui_divider(ui, 24, sheet.y + 72, ui->width - 48);
 
-    ui_rect_t rows[7], keys0[10], keys1[10], keys2[10], actions[5];
+    ui_rect_t rows[8], keys0[10], keys1[10], keys2[10], actions[5];
     s_layout(ui,ui_rect(10,sheet.y+82,ui->width-20,sheet.h-100),
-             portrait?7:4,1,NULL,8,rows);
+             portrait?8:4,1,NULL,8,rows);
     const int n0=app->keyboard_page==FLUX_KEYBOARD_ACCENTS?7:10;
     const int n1=app->keyboard_page==FLUX_KEYBOARD_ACCENTS?7:9;
     const int n2=app->keyboard_page==FLUX_KEYBOARD_LETTERS?9:
@@ -82,8 +82,11 @@ static void draw_keyboard(flux_app_t *app)
         s_layout(ui,rows[1],1,n1,NULL,6,keys1);
         s_layout(ui,rows[2],1,n2,NULL,6,keys2);
     }
-    s_layout(ui,rows[portrait?6:3],1,app->keyboard_page==FLUX_KEYBOARD_LETTERS?4:5,
-             NULL,6,actions);
+    const int action_count=app->keyboard_page==FLUX_KEYBOARD_LETTERS?4:5;
+    if(portrait){
+        s_layout(ui,rows[6],1,2,NULL,6,actions);
+        s_layout(ui,rows[7],1,action_count-2,NULL,6,actions+2);
+    }else s_layout(ui,rows[3],1,action_count,NULL,6,actions);
     if (app->keyboard_page == FLUX_KEYBOARD_LETTERS) {
         const char *row0 = "qwertyuiop";
         const char *row1 = "asdfghjkl";
@@ -105,7 +108,7 @@ static void draw_keyboard(flux_app_t *app)
                        FLUX_ACT_KB_CHAR, (uint16_t)(unsigned char)text[0], false, false);
         }
         key_button(app, keys2[0],
-                   flux_i18n(app->settings.lang, STR_SHIFT), FLUX_ACT_KB_SHIFT, 0U,
+                   "Aa", FLUX_ACT_KB_SHIFT, 0U,
                    false, app->edit_shift);
         for (int i = 0; i < 7; i++) {
             char text[2] = {row2[i], '\0'};
@@ -186,7 +189,7 @@ static void draw_keyboard(flux_app_t *app)
         key_button(app, actions[0], "ABC", FLUX_ACT_KB_LAYOUT,
                    FLUX_KEYBOARD_LETTERS, false, false);
         key_button(app, actions[1],
-                   flux_i18n(app->settings.lang, STR_SHIFT), FLUX_ACT_KB_SHIFT, 0U,
+                   "Aa", FLUX_ACT_KB_SHIFT, 0U,
                    false, app->edit_shift);
         key_button(app, actions[2],
                    flux_i18n(app->settings.lang, STR_SPACE), FLUX_ACT_KB_SPACE, 0U,
@@ -292,15 +295,16 @@ static void draw_date_picker(flux_app_t *app)
 {
     ui_t *ui = &app->ui;
     modal_blocker(app);
-    const ui_rect_t card = ui_dialog_rect(ui, 640, 400);
+    const bool portrait=ui->height>ui->width;
+    const ui_rect_t card = ui_dialog_rect(ui, 640, portrait?500:400);
     s_fill_white(ui, card);
     ui_frame_round(ui, card, 4, 2);
     ui_text_centered(ui, ui_rect(card.x, card.y + 14, card.w, 28),
                      flux_i18n(app->settings.lang, STR_CHOOSE_DATE), UI_FONT_20,
                      UI_BOLD);
-    ui_rect_t nav[6];
-    s_layout(ui,ui_rect(card.x+20,card.y+50,card.w-40,36),1,6,NULL,4,nav);
-    const ui_rect_t prev_year=nav[0],prev_month=nav[1],next_month=nav[4],next_year=nav[5];
+    ui_rect_t nav[4];
+    s_layout(ui,ui_rect(card.x+20,card.y+50,card.w-40,36),1,4,NULL,8,nav);
+    const ui_rect_t prev_year=nav[0],prev_month=nav[1],next_month=nav[2],next_year=nav[3];
     ui_frame_round(ui, prev_year, 8, 2);
     ui_text_centered(ui, prev_year, "<<", UI_FONT_16, UI_BOLD);
     ui_icon_button(ui, prev_month, UI_ICON_LEFT, false);
@@ -316,20 +320,20 @@ static void draw_date_picker(flux_app_t *app)
     char month[48];
     s_join3(month, sizeof(month),
             flux_i18n_month_long(app->settings.lang, app->date_view.month), " ", year);
-    const ui_rect_t month_rect=ui_rect(nav[2].x,nav[2].y,
-        nav[3].x+nav[3].w-nav[2].x,nav[2].h);
+    const ui_rect_t month_rect=ui_rect(card.x+20,card.y+88,card.w-40,32);
     ui_font_t month_font=UI_FONT_20;
     while(month_font>UI_FONT_12 && ui_text_width(ui,month,month_font,UI_BOLD)>month_rect.w-4)
         month_font=(ui_font_t)(month_font-1);
     ui_text_fit_centered(ui,month_rect,month,month_font,UI_BOLD);
 
     ui_rect_t cells[49];
-    s_layout(ui,ui_rect(card.x+20,card.y+96,card.w-40,card.h-164),
+    s_layout(ui,ui_rect(card.x+20,card.y+124,card.w-40,card.h-192),
              7,7,NULL,4,cells);
     for (int weekday = 0; weekday < 7; weekday++) {
-        ui_text_centered(ui, cells[weekday],
-                         flux_i18n_weekday_short(app->settings.lang, weekday),
-                         UI_FONT_12, UI_BOLD);
+        const char *name=flux_i18n_weekday_short(app->settings.lang,weekday);
+        char initial[2]={name[0],0};
+        ui_text_fit_centered(ui,cells[weekday],portrait?initial:name,
+                             UI_FONT_12,UI_BOLD);
     }
     const flux_date_t first = flux_date_make(app->date_view.year, app->date_view.month, 1);
     const int first_weekday = flux_date_weekday(first);
@@ -376,8 +380,14 @@ static void draw_picker(flux_app_t *app)
         app->picker_kind == FLUX_PICK_ACCOUNT_RULE ?
         flux_i18n(app->settings.lang, STR_CHOOSE_ACCOUNT) :
         flux_i18n(app->settings.lang, STR_CHOOSE_ENTRY);
-    ui_header(ui, title, false);
     const ui_rect_t cancel = ui_rect(ui->width - 144, 12, 120, 40);
+    const ui_rect_t heading=ui_rect(UI_MARGIN,0,cancel.x-UI_MARGIN-12,56);
+    ui_font_t font=UI_FONT_24;
+    while(font>UI_FONT_12 && ui_text_width(ui,title,font,UI_BOLD)>heading.w)
+        font=(ui_font_t)(font-1);
+    ui_text_fit(ui,heading.x,ui_text_baseline(ui,heading,font,UI_BOLD),heading.w,
+                title,font,UI_BOLD);
+    ui_divider(ui,UI_MARGIN,UI_HEADER_H-4,ui->width-2*UI_MARGIN);
     ui_button(ui, cancel, flux_i18n(app->settings.lang, STR_CANCEL), UI_BTN_SECONDARY);
     s_hit(app, cancel, FLUX_ACT_PICK_CANCEL, 0U);
     if (app->picker_count == 0) {
