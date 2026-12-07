@@ -293,11 +293,11 @@ static void draw_entries(flux_app_t *app)
         ui_rect_t slots[3],head[2];
         s_row_layout(ui,row,1,slots);
         const char *flow=flux_i18n_flow(app->settings.lang,(flux_flow_t)entry->flow);
-        const int chip_w=ui_text_width(ui,flow,UI_FONT_12,UI_BOLD)+18;
+        const int chip_w=ui_text_width(ui,flow,UI_FONT_12,UI_BOLD)+2*UI_CHIP_PAD;
         const int widths[]={0,chip_w};
         s_tracks(ui,slots[0],false,0,UI_GAP,2,widths,head);
         s_cell_text(ui,head[0],entry->name,UI_FONT_20,UI_BOLD,false);
-        ui_chip(ui,head[1].x,head[1].y+(head[1].h-32)/2,flow,entry->flow==(uint8_t)FLUX_FLOW_IN);
+        ui_chip(ui,head[1].x,head[1].y+(head[1].h-UI_CHIP_H)/2,flow,entry->flow==(uint8_t)FLUX_FLOW_IN);
         char amount[48];
         if(entry->has_amount) s_money_text(app,entry->amount_cents,false,amount,sizeof(amount));
         else flux_str_copy(amount,sizeof(amount),s_tr(app,STR_NO_AMOUNT));
@@ -414,7 +414,7 @@ static void clear_button(flux_app_t *app, ui_rect_t field)
 {
     const ui_rect_t rect = ui_rect(field.x + field.w - 50, field.y + (field.h - 40) / 2,
                                    40, 40);
-    ui_frame_round(&app->ui, rect, 4, 1);
+    ui_frame_round(&app->ui, rect, UI_RADIUS, UI_RULE);
     ui_line(&app->ui, rect.x + 13, rect.y + 13, rect.x + 27, rect.y + 27, 2);
     ui_line(&app->ui, rect.x + 27, rect.y + 13, rect.x + 13, rect.y + 27, 2);
     s_hit(app, rect, FLUX_ACT_CLEAR_AMOUNT, 0U);
@@ -935,7 +935,7 @@ static void draw_txn_detail(flux_app_t *app)
                  -txn->amount_cents, true, amount, sizeof(amount));
     ui_text(ui, UI_MARGIN, 122, amount, UI_FONT_40, UI_BOLD);
     const char *flow = flux_i18n_flow(app->settings.lang, (flux_flow_t)txn->flow);
-    const int chip_w = ui_text_width(ui, flow, UI_FONT_12, UI_BOLD) + 18;
+    const int chip_w = ui_text_width(ui, flow, UI_FONT_12, UI_BOLD) + 2*UI_CHIP_PAD;
     ui_chip(ui, ui->width - UI_MARGIN - chip_w, 94, flow,
             txn->flow == (uint8_t)FLUX_FLOW_IN);
     ui_text_fit(ui, UI_MARGIN, 160, ui->width - UI_MARGIN * 2, txn->name, UI_FONT_24,
@@ -999,7 +999,7 @@ static void draw_settle(flux_app_t *app)
              5,1,heights,portrait?20:12,fields);
     const char *flow = flux_i18n_flow(app->settings.lang,
                                       (flux_flow_t)app->settle_form.flow);
-    const int chip_w = ui_text_width(ui, flow, UI_FONT_12, UI_BOLD) + 18;
+    const int chip_w = ui_text_width(ui, flow, UI_FONT_12, UI_BOLD) + 2*UI_CHIP_PAD;
     ui_text_fit(ui, UI_MARGIN, fields[0].y+36, ui->width - UI_MARGIN * 2 - chip_w - 16,
                 app->settle_form.name, UI_FONT_28, UI_BOLD);
     ui_chip(ui, ui->width - UI_MARGIN - chip_w, fields[0].y+8, flow,
