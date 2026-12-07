@@ -183,21 +183,18 @@ static void draw_amount_value(flux_app_t *app, ui_rect_t area)
 {
     ui_t *ui = &app->ui;
     char text[64];
-    const char *symbol = flux_money_symbol(app->settings.currency);
-    size_t used = 0U;
-    const char *raw = app->edit_text[0] != '\0' ? app->edit_text : "0";
-    if (*raw == '-') {
-        text[used++] = '-';
-        raw++;
+    int64_t cents = 0;
+    (void)flux_money_parse(app->edit_text,
+                          flux_money_decimal_separator(app->settings.lang), &cents);
+    flux_money_format(cents, app->settings.lang, app->settings.currency,
+                      text, sizeof(text));
+    if (cents == 0 && app->edit_text[0] == '-') {
+        const size_t len = flux_str_len(text);
+        if (len + 1 < sizeof(text)) {
+            for (size_t i = len + 1; i > 0; --i) text[i] = text[i - 1];
+            text[0] = '-';
+        }
     }
-    while (*symbol != '\0' && used + 2U < sizeof(text)) {
-        text[used++] = *symbol++;
-    }
-    text[used++] = ' ';
-    while (*raw != '\0' && used + 1U < sizeof(text)) {
-        text[used++] = *raw++;
-    }
-    text[used] = '\0';
     ui_font_t font = UI_FONT_40;
     while(font > UI_FONT_12 && (ui_text_width(ui, text, font, UI_BOLD)>area.w - 8 ||
                                 ui_font_height(ui, font, UI_BOLD)>area.h))
@@ -250,8 +247,7 @@ static void draw_keypad(flux_app_t *app)
                 label[1] = '\0';
                 id = (uint16_t)(unsigned char)label[0];
             } else if (col == 0) {
-                label[0] = flux_money_decimal_separator(app->settings.lang);
-                label[1] = '\0';
+                flux_str_copy(label, sizeof(label), "00");
                 action = FLUX_ACT_KP_DECIMAL;
             } else if (col == 1) {
                 flux_str_copy(label, sizeof(label), "0");
