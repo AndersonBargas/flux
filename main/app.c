@@ -940,6 +940,14 @@ void flux_app_amount_edit(flux_app_t *app, flux_field_t field)
     flux_str_copy(app->edit_text, sizeof(app->edit_text), value);
     app->edit_length = (uint8_t)flux_str_len(app->edit_text);
     app->edit_max = sizeof(app->edit_text) - 1U;
+    /* Canonical two-decimal representation; an empty optional value stays unset. */
+    int64_t cents = 0;
+    if (flux_money_parse(app->edit_text,
+                         flux_money_decimal_separator(app->settings.lang), &cents)) {
+        flux_money_edit_text(cents, flux_money_decimal_separator(app->settings.lang),
+                             app->edit_text, sizeof(app->edit_text));
+        app->edit_length = (uint8_t)flux_str_len(app->edit_text);
+    }
     app->edit_sign = sign;
     app->os_text_active = false;
     app->request_screen_keyboard_hide = true;
@@ -1050,7 +1058,8 @@ static void app_apply_amount(flux_app_t *app)
         app->dirty = true;
         return;
     }
-    if (!flux_money_parse(app->edit_text, flux_money_decimal_separator(app->settings.lang),
+    if (!(app->field == FLUX_FIELD_ACCOUNT_INITIAL && app->edit_text[0] == '\0') &&
+        !flux_money_parse(app->edit_text, flux_money_decimal_separator(app->settings.lang),
                           &cents)) {
         flux_app_toast(app, flux_i18n(app->settings.lang, STR_ERR_AMOUNT), true, app->now_us);
         return;
@@ -1059,6 +1068,9 @@ static void app_apply_amount(flux_app_t *app)
         flux_app_toast(app, flux_i18n(app->settings.lang, STR_ERR_AMOUNT), true, app->now_us);
         return;
     }
+    flux_money_edit_text(cents, flux_money_decimal_separator(app->settings.lang),
+                         app->edit_text, sizeof(app->edit_text));
+    app->edit_length = (uint8_t)flux_str_len(app->edit_text);
     switch (app->field) {
     case FLUX_FIELD_ACCOUNT_INITIAL:
         app->account_form.initial_cents = cents;
@@ -1190,24 +1202,42 @@ static void app_keyboard_backspace(flux_app_t *app)
     app->dirty = true;
 }
 
+/* Keep the editing buffer canonical, with digits entering from the cents end.
+ * A separate negative-zero representation preserves the sign before typing. */
+static void app_keypad_set_cents(flux_app_t *app, int64_t cents, bool negative)
+{
+    const char decimal = flux_money_decimal_separator(app->settings.lang);
+    if (cents == 0 && negative) {
+        app->edit_text[0] = '-';
+        flux_money_edit_text(0, decimal, app->edit_text + 1, sizeof(app->edit_text) - 1);
+    } else {
+        flux_money_edit_text(cents, decimal, app->edit_text, sizeof(app->edit_text));
+    }
+    app->edit_length = (uint8_t)flux_str_len(app->edit_text);
+    app->dirty = true;
+}
+
 static void app_keypad_insert(flux_app_t *app, char ch)
 {
-    if (app->edit_length + 1U >= app->edit_max) {
-        return;
-    }
-    app->edit_text[app->edit_length++] = ch;
-    app->edit_text[app->edit_length] = '\0';
-    app->dirty = true;
+    if (ch < '0' || ch > '9') return;
+    int64_t cents = 0;
+    const bool negative = app->edit_text[0] == '-';
+    (void)flux_money_parse(app->edit_text,
+                          flux_money_decimal_separator(app->settings.lang), &cents);
+    const int64_t absolute = cents < 0 ? -cents : cents;
+    const int digit = ch - '0';
+    if (absolute > (FLUX_MONEY_CENTS_MAX - digit) / 10) return;
+    const int64_t next = absolute * 10 + digit;
+    app_keypad_set_cents(app, negative ? -next : next, negative);
 }
 
 static void app_keypad_backspace(flux_app_t *app)
 {
-    if (app->edit_length == 0U) {
-        return;
-    }
-    app->edit_length--;
-    app->edit_text[app->edit_length] = '\0';
-    app->dirty = true;
+    if (!app->edit_length) return;
+    int64_t cents = 0;
+    (void)flux_money_parse(app->edit_text,
+                          flux_money_decimal_separator(app->settings.lang), &cents);
+    app_keypad_set_cents(app, cents / 10, app->edit_text[0] == '-');
 }
 
 static void app_change_page(flux_app_t *app, int delta)
@@ -1537,17 +1567,7 @@ static void app_activate(flux_app_t *app, flux_action_t action, uint16_t id)
         app_keypad_insert(app, (char)id);
         break;
     case FLUX_ACT_KP_DECIMAL:
-        if (app->edit_text[0] != '\0') {
-            bool has_separator = false;
-            for (size_t i = 0U; i < app->edit_length; i++) {
-                if (app->edit_text[i] == '.' || app->edit_text[i] == ',') {
-                    has_separator = true;
-                }
-            }
-            if (!has_separator) {
-                app_keypad_insert(app, flux_money_decimal_separator(app->settings.lang));
-            }
-        }
+        /* Separator is automatic in cents-first entry. */
         break;
     case FLUX_ACT_KP_BACKSPACE:
         app_keypad_backspace(app);
@@ -1559,20 +1579,10 @@ static void app_activate(flux_app_t *app, flux_action_t action, uint16_t id)
         break;
     case FLUX_ACT_KP_SIGN:
         if (app->edit_sign) {
-            if (app->edit_text[0] == '-') {
-                for (size_t i = 0U; i < app->edit_length; i++) {
-                    app->edit_text[i] = app->edit_text[i + 1U];
-                }
-                app->edit_length--;
-            } else if (app->edit_length + 1U < app->edit_max) {
-                for (size_t i = app->edit_length; i > 0U; i--) {
-                    app->edit_text[i] = app->edit_text[i - 1U];
-                }
-                app->edit_text[0] = '-';
-                app->edit_length++;
-                app->edit_text[app->edit_length] = '\0';
-            }
-            app->dirty = true;
+            int64_t cents = 0;
+            (void)flux_money_parse(app->edit_text,
+                                  flux_money_decimal_separator(app->settings.lang), &cents);
+            app_keypad_set_cents(app, -cents, app->edit_text[0] != '-');
         }
         break;
     case FLUX_ACT_KP_CANCEL:
