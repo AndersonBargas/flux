@@ -591,15 +591,26 @@ void ui_field(ui_t *ui, ui_rect_t rect, const char *label, const char *value,
 {
     ui_line(ui, rect.x, rect.y + rect.h - 2, rect.x + rect.w - 1,
             rect.y + rect.h - 2, (focused || invalid) ? 4 : 1);
-    if (label != NULL && label[0] != '\0') {
-        ui_text_fit(ui, rect.x + 4, rect.y + 21, rect.w - 12, label, UI_FONT_12,
-                    UI_REGULAR);
+    const bool has_label = label != NULL && label[0] != '\0';
+    const int label_top = rect.y + 2;
+    const int label_height = ui_font_height(ui, UI_FONT_12, UI_REGULAR);
+    const int value_top = has_label ? label_top + label_height + 2 : label_top;
+    const int value_bottom = rect.y + rect.h - 6;
+    const ui_weight_t weight = placeholder ? UI_REGULAR : UI_BOLD;
+    ui_font_t font = placeholder ? UI_FONT_16 : UI_FONT_20;
+    while (font > UI_FONT_12 &&
+           ui_font_height(ui, font, weight) > value_bottom - value_top)
+        font = (ui_font_t)(font - 1);
+    if (has_label) {
+        ui_text_fit(ui, rect.x + 4,
+                    label_top + ui_font_ascent(ui, UI_FONT_12, UI_REGULAR),
+                    rect.w - 12, label, UI_FONT_12, UI_REGULAR);
     }
-    const ui_font_t font = placeholder ? UI_FONT_16 : UI_FONT_20;
-    ui_set_font(ui, font, placeholder ? UI_REGULAR : UI_BOLD);
-    const int baseline = rect.y + rect.h - 12;
-    ui_text_fit(ui, rect.x + 4, baseline, rect.w - 12, value, font,
-                placeholder ? UI_REGULAR : UI_BOLD);
+    if (ui_font_height(ui, font, weight) <= value_bottom - value_top) {
+        const int baseline = value_bottom - ui_font_height(ui, font, weight)
+                             + ui_font_ascent(ui, font, weight);
+        ui_text_fit(ui, rect.x + 4, baseline, rect.w - 12, value, font, weight);
+    }
 }
 
 void ui_checkbox(ui_t *ui, ui_rect_t rect, const char *label, bool checked)
