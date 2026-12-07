@@ -447,7 +447,7 @@ static void draw_account_form(flux_app_t *app)
                flux_i18n(app->settings.lang, STR_OPENING_BALANCE), initial, false,
                FLUX_FIELD_ACCOUNT_INITIAL);
     form_save(app, flux_i18n(app->settings.lang, STR_SAVE), FLUX_ACT_SAVE_ACCOUNT);
-    ui_text_centered(ui, ui_rect(0, ui->height-28, ui->width, 22),
+    ui_text_fit_centered(ui, ui_rect(UI_MARGIN, ui->height-28, ui->width-2*UI_MARGIN, 22),
                      flux_i18n(app->settings.lang, STR_ACCOUNT_REQUIRED_HINT),
                      UI_FONT_12, UI_REGULAR);
 }
@@ -498,14 +498,14 @@ static void draw_entry_form(flux_app_t *app)
         clear_button(app, amount_rect);
     }
     if (editing) {
-        ui_text_fit(ui, UI_MARGIN, fields[3].y + 18, ui->width - UI_MARGIN * 2,
+        ui_text_fit(ui, UI_MARGIN, fields[3].y + 24, ui->width - UI_MARGIN * 2,
                     flux_i18n(app->settings.lang, STR_TYPE_LOCKED), UI_FONT_12,
                     UI_BOLD);
-        ui_text_fit(ui, UI_MARGIN, fields[3].y + 40, ui->width - UI_MARGIN * 2,
+        ui_text_fit(ui, UI_MARGIN, fields[3].y + 54, ui->width - UI_MARGIN * 2,
                     flux_i18n(app->settings.lang, STR_ENTRY_AMOUNT_HINT), UI_FONT_12,
                     UI_REGULAR);
     } else {
-        ui_text_fit(ui, UI_MARGIN, fields[3].y + 18, ui->width - UI_MARGIN * 2,
+        ui_text_fit(ui, UI_MARGIN, fields[3].y + 24, ui->width - UI_MARGIN * 2,
                     flux_i18n(app->settings.lang, STR_ENTRY_AMOUNT_HINT), UI_FONT_12,
                     UI_REGULAR);
     }
