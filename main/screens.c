@@ -455,13 +455,7 @@ static void draw_account_form(flux_app_t *app)
     form_field(app, fields[3],
                flux_i18n(app->settings.lang, STR_OPENING_BALANCE), initial, false,
                FLUX_FIELD_ACCOUNT_INITIAL);
-    const ui_rect_t save=ui_rect(UI_MARGIN,ui->height-(portrait?136:96),ui->width-2*UI_MARGIN,56);
-    ui_button(ui,save,s_tr(app,STR_SAVE),UI_BTN_PRIMARY);
-    s_hit(app,save,FLUX_ACT_SAVE_ACCOUNT,0U);
-    const ui_rect_t hint=ui_rect(UI_MARGIN,ui->height-(portrait?64:28),
-                                 ui->width-2*UI_MARGIN,portrait?60:22);
-    if(portrait) ui_text_wrap(ui,hint,s_tr(app,STR_ACCOUNT_REQUIRED_HINT),UI_FONT_12,UI_REGULAR,true);
-    else ui_text_fit_centered(ui,hint,s_tr(app,STR_ACCOUNT_REQUIRED_HINT),UI_FONT_12,UI_REGULAR);
+    form_save(app, s_tr(app, STR_SAVE), FLUX_ACT_SAVE_ACCOUNT);
 }
 
 static void draw_entry_form(flux_app_t *app)
