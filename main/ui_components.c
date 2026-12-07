@@ -171,7 +171,14 @@ bool ui_layout_row(ui_t *ui,ui_rect_t row,int metadata_rows,ui_rect_t *slots)
 {
     if(metadata_rows<0||metadata_rows>3)return false;
     const int meta=ui_font_height(ui,UI_TYPE_CAPTION,UI_REGULAR);
-    const int gap=row.h>=meta*metadata_rows+48?UI_SPACE_6:UI_SPACE_4;
+    const int min_head=ui_font_height(ui,UI_TYPE_CAPTION,UI_BOLD);
+    int gap=row.h>=meta*metadata_rows+48?UI_SPACE_6:UI_SPACE_4;
+    while(gap>UI_SPACE_2 && row.h<min_head+meta*metadata_rows+UI_RULE+(metadata_rows+1)*gap)
+        gap-=UI_SPACE_2;
+    if(row.h<min_head+meta*metadata_rows+UI_RULE+(metadata_rows+1)*gap){
+        ++ui->clay_fallbacks;
+        return false;
+    }
     ui_layout_node_t nodes[7]={
         {.parent=-1,.vertical=true,.gap=gap},
         {.parent=0,.vertical=true,.pad_x=UI_SPACE_12,.gap=gap},
