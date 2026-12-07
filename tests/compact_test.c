@@ -67,6 +67,16 @@ int main(void)
     ui_t ui;
     ui_init(&ui, &canvas, 800, 480, app.settings.lang, app.settings.currency);
     ui_set_scale(&ui, 2);
+    /* Compact typography must retain distinct semantic tiers. */
+    for (int weight = UI_REGULAR; weight <= UI_BOLD; ++weight) {
+        const ui_weight_t w = (ui_weight_t)weight;
+        assert(ui_font_height(&ui, UI_FONT_12, w) <
+               ui_font_height(&ui, UI_FONT_20, w));
+        assert(ui_font_height(&ui, UI_FONT_20, w) <
+               ui_font_height(&ui, UI_FONT_28, w));
+        assert(ui_font_height(&ui, UI_FONT_28, w) <
+               ui_font_height(&ui, UI_FONT_40, w));
+    }
     char long_label[401];
     for (size_t i = 0; i < sizeof(long_label) - 1; i += 2) {
         long_label[i] = (char)0xc3;
