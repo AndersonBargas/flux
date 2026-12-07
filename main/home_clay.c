@@ -100,7 +100,7 @@ static void render(ui_t *ui,Clay_RenderCommandArray commands)
             char text[256];copy_text(text,t.stringContents);
             ui_font_t f=(ui_font_t)(t.fontId/2);
             ui_weight_t weight=(ui_weight_t)(t.fontId%2);
-            int baseline=r.y+ui_font_ascent(ui,f,weight);
+            int baseline=ui_text_baseline(ui,r,f,weight);
             if(t.textColor.r>128) ui_inverted_text(ui,r.x,baseline,text,f,weight);
             else ui_text(ui,r.x,baseline,text,f,weight);
             break;}
@@ -336,4 +336,55 @@ bool flux_clay_grid(ui_t *ui, ui_rect_t area, int rows, int columns,
     const bool ok=grid_impl(ui,area,rows,columns,heights,gap,out);
     if(ok) ++ui->clay_layouts; else ++ui->clay_fallbacks;
     return ok;
+}
+
+/* Component-level layout. Tracks are measured or fixed by the component;
+ * Clay owns padding, gaps, alignment and distribution of remaining space.
+ * Zero means GROW. All returned boxes are relative to the original viewport. */
+bool flux_clay_tracks(ui_t *ui, ui_rect_t area, bool vertical, int padding,
+                      int gap, int count, const int *sizes, ui_rect_t *out)
+{
+    if(count<1 || count>32 || area.w<=2*padding || area.h<=2*padding) {
+        ++ui->clay_fallbacks;
+        return false;
+    }
+    layout_error=false;
+    if(!context){
+        Clay_SetMaxElementCount(128);
+        if(Clay_MinMemorySize()>sizeof(arena_memory)) {
+            ++ui->clay_fallbacks; return false;
+        }
+        context=Clay_Initialize(Clay_CreateArenaWithCapacityAndMemory(
+            sizeof(arena_memory),arena_memory),(Clay_Dimensions){area.w,area.h},
+            (Clay_ErrorHandler){.errorHandlerFunction=clay_error});
+    }
+    if(!context || layout_error){++ui->clay_fallbacks;return false;}
+    Clay_SetCurrentContext(context);
+    Clay_SetLayoutDimensions((Clay_Dimensions){area.w,area.h});
+    Clay_SetMeasureTextFunction(measure,ui);
+    Clay_BeginLayout();
+    CLAY(CLAY_ID("TracksRoot"),{.layout={
+        .sizing={.width=FIX(area.w),.height=FIX(area.h)},
+        .padding=CLAY_PADDING_ALL(padding),.childGap=gap,
+        .layoutDirection=vertical?CLAY_TOP_TO_BOTTOM:CLAY_LEFT_TO_RIGHT,
+        .childAlignment={.x=CLAY_ALIGN_X_CENTER,.y=CLAY_ALIGN_Y_CENTER}}}){
+        for(int i=0;i<count;++i){
+            CLAY(CLAY_IDI("Track",i),{.layout={.sizing={
+                .width=vertical?GROW:(sizes[i]>0?FIX(sizes[i]):GROW),
+                .height=vertical?(sizes[i]>0?FIX(sizes[i]):GROW):GROW}}}){}
+        }
+    }
+    Clay_EndLayout(0);
+    if(layout_error){++ui->clay_fallbacks;return false;}
+    for(int i=0;i<count;++i){
+        Clay_ElementData e=Clay_GetElementData(CLAY_IDI("Track",i));
+        ui_rect_t r=bounds(e.boundingBox);
+        if(!e.found || r.w<=0 || r.h<=0 || r.x<0 || r.y<0 ||
+           r.x+r.w>area.w || r.y+r.h>area.h){
+            ++ui->clay_fallbacks;return false;
+        }
+        out[i]=ui_rect(area.x+r.x,area.y+r.y,r.w,r.h);
+    }
+    ++ui->clay_layouts;
+    return true;
 }
