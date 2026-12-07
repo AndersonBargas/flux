@@ -706,49 +706,52 @@ void ui_money_left(ui_t *ui, int x, int baseline, int64_t cents, ui_font_t font,
     ui_text(ui, x, baseline, buffer, font, weight);
 }
 
-void ui_page_footer(ui_t *ui, int page, int page_count)
+ui_rect_t ui_page_button_rect(const ui_t *ui, bool next)
 {
-    if (page_count <= 1) {
-        return;
-    }
-    const int y = ui->height - 46;
-    const ui_rect_t prev = ui_rect(UI_MARGIN, y, 52, 36);
-    const ui_rect_t next = ui_rect(ui->width - UI_MARGIN - 52, y, 52, 36);
-    if (page > 0) {
-        ui_icon_button(ui, prev, UI_ICON_LEFT, false);
-    } else {
-        ui_frame_round(ui, prev, 10, 1);
-        ui_icon(ui, UI_ICON_LEFT, ui_rect(prev.x + 12, prev.y + 9, prev.w - 24,
-                                         prev.h - 18), false);
-    }
-    if (page + 1 < page_count) {
-        ui_icon_button(ui, next, UI_ICON_RIGHT, false);
-    } else {
-        ui_frame_round(ui, next, 10, 1);
-        ui_icon(ui, UI_ICON_RIGHT, ui_rect(next.x + 12, next.y + 9, next.w - 24,
-                                          next.h - 18), false);
-    }
-    char text[24];
-    text[0] = (char)('0' + (page + 1) % 10);
-    if (page + 1 >= 10) {
-        text[0] = (char)('0' + (page + 1) / 10);
-        text[1] = (char)('0' + (page + 1) % 10);
-        text[2] = '\0';
-    } else {
-        text[1] = '\0';
-    }
-    char full[32];
-    size_t used = 0U;
-    for (size_t i = 0U; text[i] != '\0'; i++) {
-        full[used++] = text[i];
-    }
-    full[used++] = '/';
-    full[used++] = ' ';
-    if (page_count >= 10) {
-        full[used++] = (char)('0' + (page_count / 10) % 10);
-    }
-    full[used++] = (char)('0' + page_count % 10);
-    full[used] = '\0';
-    ui_text_centered(ui, ui_rect(ui->width / 2 - 60, y, 120, 36), full, UI_FONT_12,
-                     UI_BOLD);
+    const int w = (ui->width - 2 * UI_MARGIN) / 4;
+    return ui_rect(next ? ui->width - UI_MARGIN - w : UI_MARGIN,
+                   ui->height - UI_PAGE_FOOTER_H + 10, w, 64);
+}
+
+static void page_append_number(char *out, size_t *used, int value)
+{
+    char digits[12];
+    int n = 0;
+    do { digits[n++] = (char)('0' + value % 10); value /= 10; } while (value);
+    while (n) out[(*used)++] = digits[--n];
+    out[*used] = '\0';
+}
+
+void ui_page_footer(ui_t *ui, int page, int page_count, int count, int per_page)
+{
+    if (page_count <= 1) return;
+    const int y = ui->height - UI_PAGE_FOOTER_H;
+    ui_fill_white(ui, ui_rect(0, y, ui->width, UI_PAGE_FOOTER_H));
+    ui_divider(ui, UI_MARGIN, y, ui->width - 2 * UI_MARGIN);
+    const ui_rect_t prev = ui_page_button_rect(ui, false);
+    const ui_rect_t next = ui_page_button_rect(ui, true);
+    if (page > 0)
+        ui_button(ui, prev, ui->lang == FLUX_LANG_PT ? "< Anterior" : "< Previous",
+                  UI_BTN_SECONDARY);
+    if (page + 1 < page_count)
+        ui_button(ui, next, ui->lang == FLUX_LANG_PT ? "Próxima >" : "Next >",
+                  UI_BTN_PRIMARY);
+
+    char label[32], range[40];
+    size_t used = 0;
+    page_append_number(label, &used, page + 1);
+    label[used++] = ' '; label[used++] = '/'; label[used++] = ' ';
+    page_append_number(label, &used, page_count);
+    used = 0;
+    page_append_number(range, &used, page * per_page + 1);
+    range[used++] = '-';
+    const int end = (page + 1) * per_page;
+    page_append_number(range, &used, end < count ? end : count);
+    const char *sep = ui->lang == FLUX_LANG_PT ? " de " : " of ";
+    while (*sep) range[used++] = *sep++;
+    page_append_number(range, &used, count);
+    const int x = prev.x + prev.w + 8;
+    const int w = next.x - x - 8;
+    ui_text_fit_centered(ui, ui_rect(x, y + 6, w, 36), label, UI_FONT_20, UI_BOLD);
+    ui_text_fit_centered(ui, ui_rect(x, y + 42, w, 30), range, UI_FONT_12, UI_REGULAR);
 }
