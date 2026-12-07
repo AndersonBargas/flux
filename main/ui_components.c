@@ -25,16 +25,21 @@ bool ui_layout_button(ui_t *ui,ui_rect_t rect,const char *label,
     const int side=minimum(rect.w,rect.h);
     const int pad=minimum(UI_SPACE_6,(side-1)/2);
     const int glyph=side-2*(side/5);
+    const int py=minimum(UI_SPACE_2,pad);
+    const ui_rect_t available=ui_rect(0,0,rect.w-2*pad,rect.h-2*py);
+    const ui_font_t fitted=ui_fit_font(ui,available,label,font,weight);
+    const int text_w=minimum(available.w,ui_text_width(ui,label,fitted,weight));
+    const int text_h=minimum(available.h,ui_font_height(ui,fitted,weight));
     const ui_layout_node_t nodes[]={
-        {.parent=-1,.pad_x=icon?0:pad,.pad_y=icon?0:minimum(UI_SPACE_2,pad),
+        {.parent=-1,.pad_x=icon?0:pad,.pad_y=icon?0:py,
          .center_x=true,.center_y=true},
-        {.parent=0,.width=icon?glyph:0,.height=icon?glyph:0}
+        {.parent=0,.width=icon?glyph:(text_w>0?text_w:0),
+                   .height=icon?glyph:text_h}
     };
     ui_rect_t b[N(nodes)];
     if(!ui_component_layout(ui,rect,nodes,N(nodes),b))return false;
     out->hit=b[0];
     if(icon)out->glyph=b[1];else out->label=b[1];
-    (void)label;(void)font;(void)weight;
     return true;
 }
 
