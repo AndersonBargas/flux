@@ -216,11 +216,11 @@ static void draw_keypad(flux_app_t *app)
     ui_t *ui = &app->ui;
     modal_blocker(app);
     const bool portrait=ui->height>ui->width;
-    const ui_rect_t card=ui_dialog_rect(ui,540,portrait?540:424);
+    const ui_rect_t card=ui_dialog_rect(ui,540,portrait?596:424);
     s_fill_white(ui,card);
     ui_frame_round(ui,card,UI_RADIUS,UI_RULE);
     const int label_h=ui_font_height(ui,UI_TYPE_CAPTION,UI_BOLD);
-    const ui_layout_node_t nodes[]={
+    ui_layout_node_t nodes[12]={
         {.parent=-1,.vertical=true,.pad_x=UI_SPACE_16,.pad_y=UI_SPACE_12,.gap=UI_SPACE_6},
         {.parent=0,.height=label_h},
         {.parent=0,.height=portrait?72:54,.gap=UI_SPACE_8,.center_y=true},
@@ -230,11 +230,13 @@ static void draw_keypad(flux_app_t *app)
         {.parent=0,.height=48,.gap=UI_SPACE_8},
         {.parent=6},
         {.parent=6},
-        {.parent=6},
-        {.parent=2,.width=56,.height=44}
+        {.parent=6}
     };
-    ui_rect_t b[11];
-    if(!ui_component_layout(ui,card,nodes,app->edit_sign?11:10,b))return;
+    if(portrait)nodes[9]=(ui_layout_node_t){.parent=0,.height=56};
+    int count=10;
+    if(app->edit_sign)nodes[count++]=(ui_layout_node_t){.parent=2,.width=56,.height=44};
+    ui_rect_t b[12];
+    if(!ui_component_layout(ui,card,nodes,count,b))return;
     ui_label_box(ui,b[1],app->edit_label,UI_TYPE_CAPTION,UI_BOLD,false,false,false);
     draw_amount_value(app,b[3]);
     if(app->edit_sign)
@@ -291,12 +293,12 @@ static void draw_date_picker(flux_app_t *app)
     const ui_layout_node_t nodes[]={
         {.parent=-1,.vertical=true,.pad_x=pad,.pad_y=UI_SPACE_12,.gap=UI_SPACE_6},
         {.parent=0,.height=title_h},
-        {.parent=0,.height=UI_HEADER_ACTION_SIZE,.gap=UI_SPACE_4,.center_y=true},
-        {.parent=2,.width=44},
-        {.parent=2,.width=44},
+        {.parent=0,.height=40,.gap=UI_SPACE_8,.center_y=true},
         {.parent=2},
-        {.parent=2,.width=44},
-        {.parent=2,.width=44},
+        {.parent=2},
+        {.parent=0,.height=title_h},
+        {.parent=2},
+        {.parent=2},
         {.parent=0,.height=weekday_h},
         {.parent=0},
         {.parent=0,.height=48,.gap=UI_GAP},
@@ -317,8 +319,8 @@ static void draw_date_picker(flux_app_t *app)
     ui_rect_t weekdays[7],cells[42];
     s_layout(ui,b[8],1,7,NULL,UI_SPACE_2,weekdays);
     s_layout(ui,b[9],6,7,NULL,UI_SPACE_2,cells);
-    const char *en[]={"Su","Mo","Tu","We","Th","Fr","Sa"};
-    const char *pt[]={"Do","Se","Te","Qa","Qi","Sx","Sa"};
+    const char *en[]={"Sun","Mon","Tue","Wed","Thu","Fri","Sat"};
+    const char *pt[]={"Dom","Seg","Ter","Qua","Qui","Sex","Sáb"};
     for(int weekday=0;weekday<7;++weekday)
         ui_label_box(ui,weekdays[weekday],app->settings.lang==FLUX_LANG_PT?pt[weekday]:en[weekday],
                      UI_TYPE_CAPTION,UI_BOLD,false,true,false);
