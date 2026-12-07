@@ -175,10 +175,40 @@ static void test_graphic_foundation(void)
     }
 }
 
+/* A Clay separator must survive scale quantization, including the Home
+ * header where the previous one-logical-pixel rule could vanish. */
+static void test_home_rule(void)
+{
+    static uint8_t pixels[800*480/8];
+    static flux_app_t app;
+    u8g2_t g;
+    const flux_io_t io={missing_read,ignored_write,NULL};
+    const int modes[][3]={{800,480,1},{400,240,2},{480,800,1},{240,400,2}};
+    for(unsigned i=0;i<sizeof(modes)/sizeof(modes[0]);++i){
+        const int w=modes[i][0],h=modes[i][1],scale=modes[i][2];
+        flux_canvas_setup(&g,pixels,w,h);
+        flux_app_init(&app,&io,"/tmp/flux-foundation-test.tsv",
+                      flux_date_make(2026,12,20),w*scale,h*scale,0);
+        flux_app_set_ui_scale(&app,scale);
+        flux_app_render(&app,&g);
+        assert(app.ui.clay_fallbacks==0);
+        const int stride=flux_canvas_stride(w);
+        bool found=false;
+        for(int y=48/scale;y<80/scale;++y){
+            bool full=true;
+            for(int x=UI_HOME_MARGIN/scale;x<w-UI_HOME_MARGIN/scale;++x)
+                if(!(pixels[y*stride+x/8]&(1U<<(x%8)))){full=false;break;}
+            if(full){found=true;break;}
+        }
+        assert(found);
+    }
+}
+
 int main(void)
 {
     test_graphic_foundation();
     test_header_geometry();
+    test_home_rule();
     flux_app_t app;
     u8g2_t canvas;
     const flux_io_t io = {missing_read, ignored_write, NULL};
