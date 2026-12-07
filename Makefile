@@ -8,9 +8,9 @@ APP_SRCS := main/app.c main/book.c main/canvas.c main/dates.c main/i18n.c main/m
 U8G2_SRCS := $(wildcard main/vendor/u8g2/*.c)
 FONT_SRCS := $(wildcard main/fonts/*.c)
 
-.PHONY: all test ui-test compact-test device-test preview tokens-check loader-check elf-check clean
+.PHONY: all test ui-test compact-test device-test preview gallery tokens-check loader-check elf-check clean
 
-all: test ui-test compact-test device-test preview
+all: test ui-test compact-test device-test preview gallery
 
 $(BUILD):
 	mkdir -p $(BUILD)
@@ -37,6 +37,12 @@ device-test: | $(BUILD)
 preview: | $(BUILD)
 	$(CC) $(CFLAGS) tools/preview.c $(APP_SRCS) $(U8G2_SRCS) $(FONT_SRCS) -o $(BUILD)/preview
 	$(BUILD)/preview $(BUILD)/screens
+
+gallery: tokens-check | $(BUILD)
+	$(CC) $(CFLAGS) tools/gallery.c $(APP_SRCS) $(U8G2_SRCS) $(FONT_SRCS) -o $(BUILD)/gallery-render
+	mkdir -p $(BUILD)/gallery
+	$(BUILD)/gallery-render $(BUILD)/gallery
+	python3 scripts/build_gallery.py $(BUILD)/gallery
 
 # Run after `idf.py elf` and from a checkout where ../src/services is SolarOS.
 loader-check: | $(BUILD)
