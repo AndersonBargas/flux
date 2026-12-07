@@ -592,7 +592,7 @@ static void app_save_account(flux_app_t *app)
     app->storage_dirty = true;
     const bool saved = app_save(app);
     app_refresh_reminders(app);
-    flux_app_go_accounts(app);
+    app_set_screen(app, FLUX_SCREEN_ACCOUNTS, FLUX_SCREEN_REGISTRATIONS);
     if (saved) {
         app->toast_active = false;
         flux_app_toast(app, flux_i18n(app->settings.lang, STR_SAVED), false, app->now_us);
@@ -637,7 +637,7 @@ static void app_save_entry(flux_app_t *app)
     app->storage_dirty = true;
     const bool saved = app_save(app);
     app_refresh_reminders(app);
-    flux_app_go_entries(app);
+    app_set_screen(app, FLUX_SCREEN_ENTRIES, FLUX_SCREEN_REGISTRATIONS);
     if (saved) {
         app->toast_active = false;
         flux_app_toast(app, flux_i18n(app->settings.lang, STR_SAVED), false, app->now_us);
@@ -674,7 +674,7 @@ static void app_save_rule(flux_app_t *app)
     app->storage_dirty = true;
     const bool saved = app_save(app);
     app_refresh_reminders(app);
-    flux_app_go_rules(app, (flux_flow_t)app->rule_form.flow);
+    app_set_screen(app, app->rule_form.flow == FLUX_FLOW_IN ? FLUX_SCREEN_RULES_IN : FLUX_SCREEN_RULES_OUT, FLUX_SCREEN_REGISTRATIONS);
     if (saved) {
         app->toast_active = false;
         flux_app_toast(app, flux_i18n(app->settings.lang, STR_SAVED), false, app->now_us);
@@ -790,7 +790,7 @@ static void app_save_settle(flux_app_t *app)
     app->storage_dirty = true;
     const bool saved = app_save(app);
     app_refresh_reminders(app);
-    flux_app_go_reminders(app);
+    app_set_screen(app, FLUX_SCREEN_REMINDERS, FLUX_SCREEN_HOME);
     if (saved) {
         app->toast_active = false;
         flux_app_toast(app, flux_i18n(app->settings.lang, STR_REMINDER_DONE), false,
@@ -833,13 +833,13 @@ static void app_delete_current(flux_app_t *app)
     const bool saved = app_save(app);
     app_refresh_reminders(app);
     if (app->confirm == FLUX_CONFIRM_DELETE_ACCOUNT) {
-        flux_app_go_accounts(app);
+        app_set_screen(app, FLUX_SCREEN_ACCOUNTS, FLUX_SCREEN_REGISTRATIONS);
     } else if (app->confirm == FLUX_CONFIRM_DELETE_ENTRY) {
-        flux_app_go_entries(app);
+        app_set_screen(app, FLUX_SCREEN_ENTRIES, FLUX_SCREEN_REGISTRATIONS);
     } else if (app->confirm == FLUX_CONFIRM_DELETE_RULE) {
-        flux_app_go_rules(app, (flux_flow_t)app->rule_form.flow);
+        app_set_screen(app, app->rule_form.flow == FLUX_FLOW_IN ? FLUX_SCREEN_RULES_IN : FLUX_SCREEN_RULES_OUT, FLUX_SCREEN_REGISTRATIONS);
     } else {
-        flux_app_go_timeline(app);
+        app_set_screen(app, FLUX_SCREEN_TIMELINE, FLUX_SCREEN_HOME);
     }
     if (saved) {
         app->toast_active = false;
