@@ -572,9 +572,11 @@ void ui_icon_button(ui_t *ui, ui_rect_t rect, ui_icon_t icon, bool filled)
     } else {
         ui_frame_round(ui, rect, 4, 1);
     }
-    const int inset = rect.w >= 48 ? 12 : 9;
-    ui_icon(ui, icon, ui_rect(rect.x + inset, rect.y + inset,
-                              rect.w - inset * 2, rect.h - inset * 2), filled);
+    const int side=rect.w<rect.h?rect.w:rect.h;
+    const int inset=side/5;
+    const int glyph=side-2*inset;
+    ui_icon(ui,icon,ui_rect(rect.x+(rect.w-glyph)/2,rect.y+(rect.h-glyph)/2,
+                           glyph,glyph),filled);
 }
 
 void ui_header(ui_t *ui, const char *title, bool back)
@@ -638,12 +640,14 @@ void ui_segment(ui_t *ui, ui_rect_t rect, const char *left, const char *right,
         ui_rect(rect.x + 2, rect.y + 2, half - 3, rect.h - 4),
         ui_rect(rect.x + half + 1, rect.y + 2, rect.w - half - 3, rect.h - 4)
     };
-    const ui_font_t font = rect.h >= 52 ? UI_FONT_20 : UI_FONT_16;
     const char *labels[2] = {left,right};
     for(int i=0;i<2;i++){
+        const ui_weight_t weight=i==selected?UI_BOLD:UI_REGULAR;
+        ui_font_t font=rect.h>=52?UI_FONT_20:UI_FONT_16;
+        while(font>UI_FONT_12 && ui_text_width(ui,labels[i],font,weight)>cells[i].w-8)
+            font=(ui_font_t)(font-1);
         if(i==selected) ui_fill_round(ui,cells[i],2);
-        fit_centered_state(ui,cells[i],labels[i],font,
-                           i==selected?UI_BOLD:UI_REGULAR,i==selected);
+        fit_centered_state(ui,cells[i],labels[i],font,weight,i==selected);
     }
 }
 
@@ -736,12 +740,18 @@ void ui_page_footer(ui_t *ui, int page, int page_count, int count, int per_page)
     ui_divider(ui, UI_MARGIN, y, ui->width - 2 * UI_MARGIN);
     const ui_rect_t prev = ui_page_button_rect(ui, false);
     const ui_rect_t next = ui_page_button_rect(ui, true);
-    if (page > 0)
-        ui_button(ui, prev, ui->lang == FLUX_LANG_PT ? "< Anterior" : "< Previous",
-                  UI_BTN_SECONDARY);
-    if (page + 1 < page_count)
-        ui_button(ui, next, ui->lang == FLUX_LANG_PT ? "Próxima >" : "Next >",
-                  UI_BTN_PRIMARY);
+    const char *previous=ui->lang==FLUX_LANG_PT?"< Anterior":"< Previous";
+    const char *following=ui->lang==FLUX_LANG_PT?"Próxima >":"Next >";
+    if (page > 0) {
+        if(ui_text_width(ui,previous,UI_FONT_12,UI_BOLD)>prev.w-12)
+            ui_icon_button(ui,prev,UI_ICON_LEFT,false);
+        else ui_button(ui,prev,previous,UI_BTN_SECONDARY);
+    }
+    if (page + 1 < page_count) {
+        if(ui_text_width(ui,following,UI_FONT_12,UI_BOLD)>next.w-12)
+            ui_icon_button(ui,next,UI_ICON_RIGHT,true);
+        else ui_button(ui,next,following,UI_BTN_PRIMARY);
+    }
 
     char label[32], range[40];
     size_t used = 0;
