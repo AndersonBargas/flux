@@ -110,21 +110,30 @@ static void draw_home(flux_app_t *app)
     } else ++app->ui.clay_layouts;
 }
 
-static void registration_card(flux_app_t *app, ui_rect_t rect, ui_icon_t icon,
-                              const char *title, const char *hint,
-                              flux_action_t action)
+static void registration_card(flux_app_t *app,ui_rect_t rect,ui_icon_t icon,
+                              const char *title,const char *hint,flux_action_t action)
 {
-    ui_t *ui = &app->ui;
-    ui_rect_t slots[3],head[2];
-    const int sizes[]={56,0,2};
-    s_tracks(ui,rect,true,0,8,3,sizes,slots);
-    const int widths[]={40,0};
-    s_tracks(ui,slots[0],false,0,UI_GAP,2,widths,head);
-    ui_icon(ui,icon,ui_rect(head[0].x,head[0].y+(head[0].h-36)/2,36,36),false);
-    s_cell_text(ui,head[1],title,UI_FONT_20,UI_BOLD,false);
-    ui_text_wrap(ui,slots[1],hint,UI_FONT_12,UI_REGULAR,false);
-    ui_fill(ui,slots[2]);
-    s_hit(app, rect, action, 0U);
+    ui_t *ui=&app->ui;
+    const int title_h=ui_font_height(ui,UI_TYPE_BODY_STRONG,UI_BOLD);
+    const int hint_h=2*ui_font_metrics(ui,UI_TYPE_CAPTION,UI_REGULAR).line_height;
+    const ui_layout_node_t nodes[]={
+        {.parent=-1,.vertical=true,.gap=UI_SPACE_6},
+        {.parent=0,.gap=UI_SPACE_12,.center_y=true},
+        {.parent=1,.width=40,.height=40},
+        {.parent=1,.height=title_h+hint_h+UI_SPACE_4,.vertical=true,.gap=UI_SPACE_4},
+        {.parent=3,.height=title_h},
+        {.parent=3,.height=hint_h},
+        {.parent=1,.width=24,.height=24},
+        {.parent=0,.height=UI_RULE}
+    };
+    ui_rect_t b[8];
+    if(!ui_component_layout(ui,rect,nodes,8,b))return;
+    ui_icon(ui,icon,b[2],false);
+    ui_label_box(ui,b[4],title,UI_TYPE_BODY_STRONG,UI_BOLD,false,false,false);
+    ui_text_wrap(ui,b[5],hint,UI_TYPE_CAPTION,UI_REGULAR,false);
+    ui_icon(ui,UI_ICON_RIGHT,b[6],false);
+    ui_fill(ui,b[7]);
+    s_hit(app,b[0],action,0U);
 }
 
 static void draw_registrations(flux_app_t *app)
@@ -153,15 +162,6 @@ static void draw_registrations(flux_app_t *app)
                       FLUX_ACT_OPEN_RULES_IN);
 }
 
-static ui_segment_geometry_t settings_section(ui_t *ui,int y,const char *title,
-                                    const char *hint,const char *left,
-                                    const char *right,int selected)
-{
-    const int height=ui->height>ui->width?172:118;
-    return ui_settings_section(ui,ui_rect(UI_MARGIN,y,ui->width-2*UI_MARGIN,height),
-                               title,hint,left,right,selected);
-}
-
 static void draw_settings(flux_app_t *app)
 {
     ui_t *ui = &app->ui;
@@ -172,19 +172,19 @@ static void draw_settings(flux_app_t *app)
     const int heights[]={section_h,section_h,section_h,24};
     s_layout(ui,ui_rect(UI_MARGIN,74,ui->width-2*UI_MARGIN,ui->height-84),
              4,1,heights,portrait?16:6,sections);
-    const ui_segment_geometry_t language = settings_section(ui, sections[0].y,
+    const ui_segment_geometry_t language = ui_settings_section(ui,sections[0],
         s_tr(app, STR_LANGUAGE), s_tr(app, STR_LANG_HINT),
         "EN-US", "PT-BR", app->settings.lang == FLUX_LANG_PT ? 1 : 0);
     s_hit(app,language.hit[0],FLUX_ACT_LANG_EN,0U);
     s_hit(app,language.hit[1],FLUX_ACT_LANG_PT,0U);
 
-    const ui_segment_geometry_t currency = settings_section(ui, sections[1].y,
+    const ui_segment_geometry_t currency = ui_settings_section(ui,sections[1],
         s_tr(app, STR_CURRENCY), s_tr(app, STR_CURRENCY_HINT),
         "$", "R$", app->settings.currency == FLUX_CURRENCY_REAL ? 1 : 0);
     s_hit(app,currency.hit[0],FLUX_ACT_CUR_DOLLAR,0U);
     s_hit(app,currency.hit[1],FLUX_ACT_CUR_REAL,0U);
 
-    const ui_segment_geometry_t keyboard = settings_section(ui, sections[2].y,
+    const ui_segment_geometry_t keyboard = ui_settings_section(ui,sections[2],
         s_tr(app, STR_FLUX_KEYBOARD), s_tr(app, STR_FLUX_KEYBOARD_HINT),
         s_tr(app, STR_OFF), s_tr(app, STR_ON), app->settings.flux_keyboard ? 1 : 0);
     s_hit(app,keyboard.hit[0],FLUX_ACT_FLUX_KB_OFF,0U);
@@ -192,8 +192,7 @@ static void draw_settings(flux_app_t *app)
 
     char version[64];
     s_join3(version, sizeof(version), s_tr(app, STR_VERSION), " ", FLUX_VERSION);
-    ui_text_fit(ui, UI_MARGIN, sections[3].y + 16, ui->width - 2 * UI_MARGIN,
-                version, UI_FONT_12, UI_REGULAR);
+    ui_label_box(ui,sections[3],version,UI_TYPE_CAPTION,UI_REGULAR,false,false,false);
 }
 
 static void draw_list_empty(flux_app_t *app, ui_icon_t icon, const char *title,
@@ -787,26 +786,28 @@ static void draw_balance(flux_app_t *app)
                       FLUX_ACT_ADD_ACCOUNT);
         return;
     }
-    const ui_rect_t total_card = ui_rect(UI_MARGIN, 80, ui->width - UI_MARGIN * 2, 104);
-    ui_divider(ui, total_card.x, total_card.y + total_card.h, total_card.w);
-    ui_text(ui, total_card.x, total_card.y + 30,
-                     flux_i18n(app->settings.lang, STR_TOTAL_BALANCE),
-                     UI_FONT_16, UI_REGULAR);
-    char total[48];
-    s_money_text(app, flux_book_total_balance(&app->book), false, total, sizeof(total));
-    ui_font_t total_font=UI_FONT_40;
-    while(total_font>UI_FONT_12 && ui_text_width(ui,total,total_font,UI_BOLD)>total_card.w)
-        total_font=(ui_font_t)(total_font-1);
-    ui_text(ui,total_card.x,total_card.y+82,total,total_font,UI_BOLD);
-    char count[48];
-    s_int_text(app->book.account_count, count, sizeof(count));
-    char count_line[48];
-    s_join3(count_line, sizeof(count_line), count, " ",
-            flux_i18n(app->settings.lang,
-                      app->book.account_count == 1U ? STR_ACCOUNT_ONE : STR_ACCOUNT_COUNT));
-    const int count_width = ui_text_width(ui, count_line, UI_FONT_12, UI_BOLD);
-    ui_text(ui, total_card.x + total_card.w - count_width,
-                     total_card.y + 30, count_line, UI_FONT_12, UI_BOLD);
+    const ui_rect_t total_card=ui_rect(UI_MARGIN,UI_HEADER_H+UI_SPACE_12,
+                                     ui->width-2*UI_MARGIN,110);
+    char total[48],count[16],count_line[48];
+    s_money_text(app,flux_book_total_balance(&app->book),false,total,sizeof(total));
+    s_int_text(app->book.account_count,count,sizeof(count));
+    s_join3(count_line,sizeof(count_line),count," ",s_tr(app,
+        app->book.account_count==1U?STR_ACCOUNT_ONE:STR_ACCOUNT_COUNT));
+    const int count_w=ui_text_width(ui,count_line,UI_TYPE_CAPTION,UI_BOLD);
+    const ui_layout_node_t nodes[]={
+        {.parent=-1,.vertical=true,.gap=UI_SPACE_6},
+        {.parent=0,.height=ui_font_height(ui,UI_TYPE_BODY,UI_REGULAR),.gap=UI_GAP,.center_y=true},
+        {.parent=1},
+        {.parent=1,.width=count_w},
+        {.parent=0},
+        {.parent=0,.height=UI_RULE}
+    };
+    ui_rect_t hero[6];
+    if(!ui_component_layout(ui,total_card,nodes,6,hero))return;
+    ui_label_box(ui,hero[2],s_tr(app,STR_TOTAL_BALANCE),UI_TYPE_BODY,UI_REGULAR,false,false,false);
+    ui_label_box(ui,hero[3],count_line,UI_TYPE_CAPTION,UI_BOLD,true,false,false);
+    ui_label_box(ui,hero[4],total,UI_TYPE_DISPLAY,UI_BOLD,false,false,false);
+    ui_fill(ui,hero[5]);
     const int stride=ui->height>ui->width?90:78;
     const int per_page=ui_page_capacity(ui->height,198,stride);
     const int pages = (app->book.account_count + per_page - 1) / per_page;
@@ -867,8 +868,8 @@ static void draw_reminders(flux_app_t *app)
                       FLUX_ACT_HOME_REGISTRATIONS);
         return;
     }
-    ui_text_fit(ui, UI_MARGIN, 86, ui->width - UI_MARGIN * 2, summary,
-                UI_FONT_16, UI_BOLD);
+    ui_label_box(ui,ui_rect(UI_MARGIN,UI_HEADER_H+UI_SPACE_4,ui->width-2*UI_MARGIN,28),
+                 summary,UI_TYPE_BODY,UI_BOLD,false,false,false);
     const int per_page = ui_page_capacity(ui->height, 96, 108);
     const int pages = (app->reminder_count + per_page - 1) / per_page;
     if (app->reminder_page >= pages) {
