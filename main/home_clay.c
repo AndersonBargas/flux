@@ -137,7 +137,7 @@ bool flux_clay_home(flux_app_t *app)
     int header_h=44;
     int balance_h=portrait?142:134;
     int reminder_h=portrait?80:78;
-    int action_h=portrait?112:140;
+    int action_h=portrait?168:140;
     layout_error=false;
     if(!context){
         Clay_SetMaxElementCount(128);
