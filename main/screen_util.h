@@ -58,8 +58,8 @@ static inline void s_row_layout(ui_t *ui,ui_rect_t row,int metadata_rows,ui_rect
     const int meta=ui_font_height(ui,UI_FONT_12,UI_REGULAR);
     int sizes[5]={0,0,0,0,0};
     for(int i=1;i<=metadata_rows;++i)sizes[i]=meta;
-    sizes[metadata_rows+1]=2;
-    const int gap=row.h>=meta*metadata_rows+48?6:4;
+    sizes[metadata_rows+1]=UI_RULE;
+    const int gap=row.h>=meta*metadata_rows+48?UI_SPACE_6:UI_SPACE_4;
     s_tracks(ui,row,true,0,gap,metadata_rows+2,sizes,slots);
     ui_fill(ui,slots[metadata_rows+1]);
     for(int i=0;i<=metadata_rows;++i){slots[i].x+=12;slots[i].w-=24;}
@@ -81,9 +81,9 @@ static inline void s_list_layout(ui_t *ui, int top, int stride, int count,
                                 ui_rect_t *rows)
 {
     int heights[32];
-    for (int i=0; i<count; ++i) heights[i]=stride-6;
+    for (int i=0; i<count; ++i) heights[i]=stride-UI_SPACE_6;
     s_layout(ui, ui_rect(UI_MARGIN,top,ui->width-2*UI_MARGIN,
-                         count*stride-6), count,1,heights,6,rows);
+                         count*stride-UI_SPACE_6), count,1,heights,UI_SPACE_6,rows);
 }
 
 static inline const char *s_tr(const flux_app_t *app, flux_str_t id)
