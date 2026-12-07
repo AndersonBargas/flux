@@ -153,7 +153,7 @@ static void draw_registrations(flux_app_t *app)
                       FLUX_ACT_OPEN_RULES_IN);
 }
 
-static ui_rect_t settings_section(ui_t *ui, int y, const char *title,
+static ui_segment_geometry_t settings_section(ui_t *ui, int y, const char *title,
                                   const char *hint, const char *left,
                                   const char *right, int selected)
 {
@@ -165,9 +165,9 @@ static ui_rect_t settings_section(ui_t *ui, int y, const char *title,
              true,0,6,4,sizes,slots);
     s_cell_text(ui,slots[0],title,UI_FONT_20,UI_BOLD,false);
     ui_text_wrap(ui,slots[1],hint,UI_FONT_12,UI_REGULAR,false);
-    ui_segment(ui,slots[2],left,right,selected);
+    const ui_segment_geometry_t g=ui_segment(ui,slots[2],left,right,selected);
     ui_fill(ui,slots[3]);
-    return slots[2];
+    return g;
 }
 
 static void draw_settings(flux_app_t *app)
@@ -180,29 +180,23 @@ static void draw_settings(flux_app_t *app)
     const int heights[]={section_h,section_h,section_h,24};
     s_layout(ui,ui_rect(UI_MARGIN,74,ui->width-2*UI_MARGIN,ui->height-84),
              4,1,heights,portrait?16:6,sections);
-    const ui_rect_t language = settings_section(ui, sections[0].y,
+    const ui_segment_geometry_t language = settings_section(ui, sections[0].y,
         s_tr(app, STR_LANGUAGE), s_tr(app, STR_LANG_HINT),
         "EN-US", "PT-BR", app->settings.lang == FLUX_LANG_PT ? 1 : 0);
-    s_hit(app, ui_rect(language.x, language.y, language.w / 2, language.h),
-          FLUX_ACT_LANG_EN, 0U);
-    s_hit(app, ui_rect(language.x + language.w / 2, language.y, language.w / 2,
-                       language.h), FLUX_ACT_LANG_PT, 0U);
+    s_hit(app,language.hit[0],FLUX_ACT_LANG_EN,0U);
+    s_hit(app,language.hit[1],FLUX_ACT_LANG_PT,0U);
 
-    const ui_rect_t currency = settings_section(ui, sections[1].y,
+    const ui_segment_geometry_t currency = settings_section(ui, sections[1].y,
         s_tr(app, STR_CURRENCY), s_tr(app, STR_CURRENCY_HINT),
         "$", "R$", app->settings.currency == FLUX_CURRENCY_REAL ? 1 : 0);
-    s_hit(app, ui_rect(currency.x, currency.y, currency.w / 2, currency.h),
-          FLUX_ACT_CUR_DOLLAR, 0U);
-    s_hit(app, ui_rect(currency.x + currency.w / 2, currency.y, currency.w / 2,
-                       currency.h), FLUX_ACT_CUR_REAL, 0U);
+    s_hit(app,currency.hit[0],FLUX_ACT_CUR_DOLLAR,0U);
+    s_hit(app,currency.hit[1],FLUX_ACT_CUR_REAL,0U);
 
-    const ui_rect_t keyboard = settings_section(ui, sections[2].y,
+    const ui_segment_geometry_t keyboard = settings_section(ui, sections[2].y,
         s_tr(app, STR_FLUX_KEYBOARD), s_tr(app, STR_FLUX_KEYBOARD_HINT),
         s_tr(app, STR_OFF), s_tr(app, STR_ON), app->settings.flux_keyboard ? 1 : 0);
-    s_hit(app, ui_rect(keyboard.x, keyboard.y, keyboard.w / 2, keyboard.h),
-          FLUX_ACT_FLUX_KB_OFF, 0U);
-    s_hit(app, ui_rect(keyboard.x + keyboard.w / 2, keyboard.y, keyboard.w / 2,
-                       keyboard.h), FLUX_ACT_FLUX_KB_ON, 0U);
+    s_hit(app,keyboard.hit[0],FLUX_ACT_FLUX_KB_OFF,0U);
+    s_hit(app,keyboard.hit[1],FLUX_ACT_FLUX_KB_ON,0U);
 
     char version[64];
     s_join3(version, sizeof(version), s_tr(app, STR_VERSION), " ", FLUX_VERSION);
@@ -479,12 +473,9 @@ static void draw_entry_form(flux_app_t *app)
                  false, false, false);
     } else {
         const ui_rect_t type = fields[0];
-        ui_segment(ui, type, flux_i18n(app->settings.lang, STR_INCOME),
-                   flux_i18n(app->settings.lang, STR_EXPENSE),
-                   app->entry_form.flow == (uint8_t)FLUX_FLOW_IN ? 0 : 1);
-        s_hit(app, ui_rect(type.x, type.y, type.w / 2, type.h), FLUX_ACT_SEG_IN, 0U);
-        s_hit(app, ui_rect(type.x + type.w / 2, type.y, type.w / 2, type.h),
-              FLUX_ACT_SEG_OUT, 0U);
+        s_segment(app,type,s_tr(app,STR_INCOME),s_tr(app,STR_EXPENSE),
+                  app->entry_form.flow==(uint8_t)FLUX_FLOW_IN?0:1,
+                  FLUX_ACT_SEG_IN,FLUX_ACT_SEG_OUT);
     }
     form_field(app, fields[1],
                flux_i18n(app->settings.lang, STR_ENTRY_NAME),
@@ -600,19 +591,12 @@ static void draw_new_txn(flux_app_t *app)
     const bool editorial = flux_clay_txn_layout(app, slots);
     if(editorial) ++ui->clay_layouts; else ++ui->clay_fallbacks;
     const ui_rect_t flow = editorial ? slots[0] : ui_rect(UI_MARGIN, 74, ui->width - UI_MARGIN * 2, 46);
-    ui_segment(ui, flow, flux_i18n(app->settings.lang, STR_INCOME),
-               flux_i18n(app->settings.lang, STR_EXPENSE),
-               app->txn_form.flow == (uint8_t)FLUX_FLOW_IN ? 0 : 1);
-    s_hit(app, ui_rect(flow.x, flow.y, flow.w / 2, flow.h), FLUX_ACT_SEG_IN, 0U);
-    s_hit(app, ui_rect(flow.x + flow.w / 2, flow.y, flow.w / 2, flow.h),
-          FLUX_ACT_SEG_OUT, 0U);
+    s_segment(app,flow,s_tr(app,STR_INCOME),s_tr(app,STR_EXPENSE),
+              app->txn_form.flow==(uint8_t)FLUX_FLOW_IN?0:1,
+              FLUX_ACT_SEG_IN,FLUX_ACT_SEG_OUT);
     const ui_rect_t source = editorial ? slots[1] : ui_rect(UI_MARGIN, 128, ui->width - UI_MARGIN * 2, 46);
-    ui_segment(ui, source, flux_i18n(app->settings.lang, STR_TXN_KNOWN),
-               flux_i18n(app->settings.lang, STR_ONE_OFF), app->txn_form.known ? 0 : 1);
-    s_hit(app, ui_rect(source.x, source.y, source.w / 2, source.h), FLUX_ACT_SEG_KNOWN,
-          0U);
-    s_hit(app, ui_rect(source.x + source.w / 2, source.y, source.w / 2, source.h),
-          FLUX_ACT_SEG_ONE_OFF, 0U);
+    s_segment(app,source,s_tr(app,STR_TXN_KNOWN),s_tr(app,STR_ONE_OFF),
+              app->txn_form.known?0:1,FLUX_ACT_SEG_KNOWN,FLUX_ACT_SEG_ONE_OFF);
 
     const ui_rect_t name_rect = editorial ? slots[2] : ui_rect(UI_MARGIN, 184, ui->width - UI_MARGIN * 2, 56);
     if (app->txn_form.known) {
