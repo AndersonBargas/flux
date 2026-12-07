@@ -568,54 +568,42 @@ void ui_icon_tile(ui_t *ui, ui_rect_t rect, ui_icon_t icon, bool badge)
     }
 }
 
-/* Shared bounded text fitting for normal and inverted controls. */
-static void fit_centered_state(ui_t *ui, ui_rect_t rect, const char *text,
-                               ui_font_t font, ui_weight_t weight, bool inverse)
+/* Native rasterization consumes component geometry. Never recompute child
+ * boxes here; only the final baseline and glyph raster are renderer concerns. */
+void ui_label_box(ui_t *ui,ui_rect_t rect,const char *text,ui_font_t preferred,
+                  ui_weight_t weight,bool right,bool centered,bool inverse)
 {
-    const int max_width = rect.w - 12;
-    if (!text || max_width <= 0) return;
-    while (font > UI_FONT_12 &&
-           ui_text_width(ui, text, font, weight) > max_width)
-        font = (ui_font_t)(font - 1);
+    if(!text||rect.w<=0||rect.h<=0)return;
+    const ui_font_t font=ui_fit_font(ui,rect,text,preferred,weight);
+    if(ui_font_height(ui,font,weight)>rect.h)return;
     char buffer[192];
-    const char *shown = fit_text(ui, text, max_width, font, weight,
-                                 buffer, sizeof(buffer));
-    if (!shown) return;
+    const char *shown=fit_text(ui,text,rect.w,font,weight,buffer,sizeof(buffer));
+    if(!shown)return;
     const int width=ui_text_width(ui,shown,font,weight);
-    const int x=rect.x+(rect.w-width)/2;
-    const int y=baseline_for(ui,rect,font,weight);
-    if(inverse) ui_inverted_text(ui,x,y,shown,font,weight);
+    const int x=right?rect.x+rect.w-width:centered?rect.x+(rect.w-width)/2:rect.x;
+    const int y=ui_baseline(ui,rect,font,weight,UI_ALIGN_FONT_BOX);
+    if(inverse)ui_inverted_text(ui,x,y,shown,font,weight);
     else ui_text(ui,x,y,shown,font,weight);
 }
 
-void ui_button(ui_t *ui, ui_rect_t rect, const char *label, ui_button_style_t style)
+void ui_button(ui_t *ui,ui_rect_t rect,const char *label,ui_button_style_t style)
 {
-    ui_font_t font = rect.h >= UI_CONTROL_H ? UI_TYPE_BODY_STRONG : UI_TYPE_BODY;
-    while (font > UI_FONT_12 && ui_text_width(ui,label,font,UI_BOLD)>rect.w-12)
-        font=(ui_font_t)(font-1);
-    if (style == UI_BTN_PRIMARY) {
-        ui_fill_round(ui, rect, UI_RADIUS);
-        fit_centered_state(ui, rect, label, font, UI_BOLD, true);
-    } else if (style == UI_BTN_SECONDARY) {
-        ui_frame_round(ui, rect, UI_RADIUS, UI_RULE);
-        fit_centered_state(ui, rect, label, font, UI_BOLD, false);
-    } else {
-        fit_centered_state(ui, rect, label, font, UI_REGULAR, false);
-    }
+    const ui_font_t font=rect.h>=UI_CONTROL_H?UI_TYPE_BODY_STRONG:UI_TYPE_BODY;
+    const ui_weight_t weight=style==UI_BTN_GHOST?UI_REGULAR:UI_BOLD;
+    ui_button_geometry_t g;
+    if(!ui_layout_button(ui,rect,label,font,weight,false,&g))return;
+    if(style==UI_BTN_PRIMARY)ui_fill_round(ui,g.hit,UI_RADIUS);
+    else if(style==UI_BTN_SECONDARY)ui_frame_round(ui,g.hit,UI_RADIUS,UI_RULE);
+    ui_label_box(ui,g.label,label,font,weight,false,true,style==UI_BTN_PRIMARY);
 }
 
-void ui_icon_button(ui_t *ui, ui_rect_t rect, ui_icon_t icon, bool filled)
+void ui_icon_button(ui_t *ui,ui_rect_t rect,ui_icon_t icon,bool filled)
 {
-    if (filled) {
-        ui_fill_round(ui, rect, UI_RADIUS);
-    } else {
-        ui_frame_round(ui, rect, UI_RADIUS, UI_RULE);
-    }
-    const int side=rect.w<rect.h?rect.w:rect.h;
-    const int inset=side/5;
-    const int glyph=side-2*inset;
-    ui_icon(ui,icon,ui_rect(rect.x+(rect.w-glyph)/2,rect.y+(rect.h-glyph)/2,
-                           glyph,glyph),filled);
+    ui_button_geometry_t g;
+    if(!ui_layout_button(ui,rect,NULL,UI_TYPE_BODY,UI_REGULAR,true,&g))return;
+    if(filled)ui_fill_round(ui,g.hit,UI_RADIUS);
+    else ui_frame_round(ui,g.hit,UI_RADIUS,UI_RULE);
+    ui_icon(ui,icon,g.glyph,filled);
 }
 
 bool flux_clay_header(ui_t *ui,const char *title,bool back,bool action,
@@ -695,97 +683,49 @@ void ui_text_wrap(ui_t *ui, ui_rect_t rect, const char *text, ui_font_t font,
     }
 }
 
-void ui_field(ui_t *ui, ui_rect_t rect, const char *label, const char *value,
-              bool placeholder, bool focused, bool invalid)
+void ui_field(ui_t *ui,ui_rect_t rect,const char *label,const char *value,
+              bool placeholder,bool focused,bool invalid)
 {
-    const bool has_label=label && label[0];
-    const ui_weight_t weight=placeholder?UI_REGULAR:UI_BOLD;
-    ui_font_t font=placeholder?UI_FONT_16:UI_FONT_20;
-    const int label_h=has_label?ui_font_height(ui,UI_FONT_12,UI_REGULAR):0;
-    const int line_h=(focused||invalid)?UI_RULE_STRONG:UI_RULE;
-    const int width=rect.w-8;
-    while(font>UI_FONT_12 &&
-          (ui_text_width(ui,value,font,weight)>width ||
-           ui_font_height(ui,font,weight)+label_h+line_h+6>rect.h))
-        font=(ui_font_t)(font-1);
-    const int value_h=ui_font_height(ui,font,weight);
-    const int gap=rect.h>=label_h+value_h+line_h+12?6:2;
-    const int rule_gap=rect.h>=label_h+value_h+line_h+gap+8?8:2;
-    const int sizes[]={0,line_h};
-    ui_rect_t outer[2];
-    if(!flux_clay_tracks(ui,rect,true,0,rule_gap,2,sizes,outer)){
-        outer[0]=ui_rect(rect.x,rect.y,rect.w,rect.h-line_h-rule_gap);
-        outer[1]=ui_rect(rect.x,rect.y+rect.h-line_h,rect.w,line_h);
-    }
-    /* The label/value stack is centered as a group; the divider is an
-     * independent track, never painted through the content. */
-    const int group_h=label_h+value_h+(has_label?gap:0);
-    ui_rect_t group=ui_rect(rect.x+4,outer[0].y+(outer[0].h-group_h)/2,
-                            width,group_h);
-    if(group.y<outer[0].y) group.y=outer[0].y;
-    if(group.h>outer[0].h) group.h=outer[0].h;
-    ui_rect_t cells[2];
-    if(has_label){
-        const int text_sizes[]={label_h,0};
-        if(!flux_clay_tracks(ui,group,true,0,gap,2,text_sizes,cells)){
-            cells[0]=ui_rect(group.x,group.y,group.w,label_h);
-            cells[1]=ui_rect(group.x,group.y+label_h+gap,group.w,group.h-label_h-gap);
-        }
-        ui_text_fit(ui,cells[0].x,baseline_for(ui,cells[0],UI_FONT_12,UI_REGULAR),
-                    cells[0].w,label,UI_FONT_12,UI_REGULAR);
-    }else cells[1]=group;
-    ui_text_fit(ui,cells[1].x,baseline_for(ui,cells[1],font,weight),
-                cells[1].w,value,font,weight);
-    ui_fill(ui,outer[1]);
+    ui_field_geometry_t g;
+    if(!ui_layout_field(ui,rect,label,value,placeholder,focused||invalid,&g))return;
+    if(label&&label[0])ui_label_box(ui,g.label,label,UI_TYPE_CAPTION,UI_REGULAR,false,false,false);
+    ui_label_box(ui,g.value,value,g.value_font,placeholder?UI_REGULAR:UI_BOLD,false,false,false);
+    ui_fill(ui,g.rule);
 }
 
-void ui_checkbox(ui_t *ui, ui_rect_t rect, const char *label, bool checked)
+void ui_checkbox(ui_t *ui,ui_rect_t rect,const char *label,bool checked)
 {
-    const int box=30;
-    const int sizes[]={box,0};
-    ui_rect_t slots[2];
-    if(!flux_clay_tracks(ui,rect,false,0,UI_GAP,2,sizes,slots)){
-        slots[0]=ui_rect(rect.x,rect.y,box,rect.h);
-        slots[1]=ui_rect(rect.x+box+UI_GAP,rect.y,rect.w-box-UI_GAP,rect.h);
-    }
-    const int bx=slots[0].x;
-    const int by=slots[0].y+(slots[0].h-box)/2;
-    ui_frame_round(ui, ui_rect(bx, by, box, box), 2, 2);
-    if (checked) {
-        ui_fill_round(ui, ui_rect(bx, by, box, box), 2);
-        ui_icon(ui, UI_ICON_CHECK, ui_rect(bx + 4, by + 4, box - 8, box - 8), true);
-    }
-    const ui_rect_t label_rect=slots[1];
-    const ui_font_t font=UI_FONT_16;
-    if(ui_text_width(ui,label,font,UI_REGULAR)>label_rect.w && rect.h>=60)
-        ui_text_wrap(ui,label_rect,label,UI_FONT_12,UI_REGULAR,false);
-    else {
-        ui_font_t fitted=font;
-        while(fitted>UI_FONT_12 && ui_text_width(ui,label,fitted,UI_REGULAR)>label_rect.w)
-            fitted=(ui_font_t)(fitted-1);
-        ui_text_fit(ui,label_rect.x,baseline_for(ui,label_rect,fitted,UI_REGULAR),
-                    label_rect.w,label,fitted,UI_REGULAR);
-    }
+    ui_checkbox_geometry_t g;
+    if(!ui_layout_checkbox(ui,rect,&g))return;
+    if(checked){
+        ui_fill_round(ui,g.content,UI_SMALL_RADIUS);
+        ui_icon(ui,UI_ICON_CHECK,g.mark,true);
+    }else ui_frame_round(ui,g.content,UI_SMALL_RADIUS,UI_RULE);
+    if(ui_text_width(ui,label,UI_TYPE_BODY,UI_REGULAR)>g.label.w && g.label.h>=60)
+        ui_text_wrap(ui,g.label,label,UI_TYPE_CAPTION,UI_REGULAR,false);
+    else ui_label_box(ui,g.label,label,UI_TYPE_BODY,UI_REGULAR,false,false,false);
 }
 
-void ui_segment(ui_t *ui, ui_rect_t rect, const char *left, const char *right,
-                int selected)
+ui_segment_geometry_t ui_segment(ui_t *ui,ui_rect_t rect,const char *left,const char *right,
+                                 int selected)
 {
-    ui_frame_round(ui, rect, UI_RADIUS, UI_RULE);
-    const int half = rect.w / 2;
-    const ui_rect_t cells[2] = {
-        ui_rect(rect.x + 2, rect.y + 2, half - 3, rect.h - 4),
-        ui_rect(rect.x + half + 1, rect.y + 2, rect.w - half - 3, rect.h - 4)
-    };
-    const char *labels[2] = {left,right};
-    for(int i=0;i<2;i++){
-        const ui_weight_t weight=i==selected?UI_BOLD:UI_REGULAR;
-        ui_font_t font=rect.h>=52?UI_FONT_20:UI_FONT_16;
-        while(font>UI_FONT_12 && ui_text_width(ui,labels[i],font,weight)>cells[i].w-8)
-            font=(ui_font_t)(font-1);
-        if(i==selected) ui_fill_round(ui,cells[i],UI_SMALL_RADIUS);
-        fit_centered_state(ui,cells[i],labels[i],font,weight,i==selected);
+    ui_segment_geometry_t g;
+    if(!ui_layout_segment(ui,rect,&g))return g;
+    ui_frame_round(ui,rect,UI_RADIUS,UI_RULE);
+    const char *labels[]={left,right};
+    const ui_font_t preferred=rect.h>=52?UI_TYPE_BODY_STRONG:UI_TYPE_BODY;
+    /* Both options use the same size and weight; selected is expressed by fill,
+     * not by a change of text width or baseline. */
+    ui_font_t font=preferred;
+    for(int i=0;i<2;++i){
+        ui_font_t f=ui_fit_font(ui,g.label[i],labels[i],font,UI_BOLD);
+        if(f<font)font=f;
     }
+    for(int i=0;i<2;++i){
+        if(i==selected)ui_fill_round(ui,g.face[i],UI_SMALL_RADIUS);
+        ui_label_box(ui,g.label[i],labels[i],font,UI_BOLD,false,true,i==selected);
+    }
+    return g;
 }
 
 void ui_chip(ui_t *ui, int x, int y, const char *text, bool filled)
@@ -850,14 +790,11 @@ void ui_money_left(ui_t *ui, int x, int baseline, int64_t cents, ui_font_t font,
 bool flux_clay_grid(ui_t *ui, ui_rect_t area, int rows, int columns,
                     const int *heights, int gap, ui_rect_t *out);
 
-ui_rect_t ui_page_button_rect(ui_t *ui, bool next)
+ui_rect_t ui_page_button_rect(ui_t *ui,bool next)
 {
-    const ui_rect_t area = ui_rect(UI_MARGIN,ui->height-UI_PAGE_FOOTER_H+10,
-                                   ui->width-2*UI_MARGIN,64);
-    ui_rect_t slots[4];
-    if (flux_clay_grid(ui,area,1,4,NULL,0,slots)) return slots[next?3:0];
-    const int w=area.w/4;
-    return ui_rect(next?area.x+area.w-w:area.x,area.y,w,area.h);
+    ui_pagination_geometry_t g;
+    if(!ui_layout_pagination(ui,&g))return ui_rect(0,0,0,0);
+    return next?g.next:g.prev;
 }
 
 static void page_append_number(char *out, size_t *used, int value)
@@ -869,14 +806,14 @@ static void page_append_number(char *out, size_t *used, int value)
     out[*used] = '\0';
 }
 
-void ui_page_footer(ui_t *ui, int page, int page_count, int count, int per_page)
+ui_pagination_geometry_t ui_page_footer(ui_t *ui, int page, int page_count, int count, int per_page)
 {
-    if (page_count <= 1) return;
+    ui_pagination_geometry_t g={0};
+    if(page_count<=1||!ui_layout_pagination(ui,&g))return g;
     const int y = ui->height - UI_PAGE_FOOTER_H;
     ui_fill_white(ui, ui_rect(0, y, ui->width, UI_PAGE_FOOTER_H));
     /* The last visible list row already supplies the section divider. */
-    const ui_rect_t prev = ui_page_button_rect(ui, false);
-    const ui_rect_t next = ui_page_button_rect(ui, true);
+    const ui_rect_t prev=g.prev,next=g.next;
     const char *previous=ui->lang==FLUX_LANG_PT?"< Anterior":"< Previous";
     const char *following=ui->lang==FLUX_LANG_PT?"Próxima >":"Next >";
     if (page > 0) {
@@ -903,17 +840,7 @@ void ui_page_footer(ui_t *ui, int page, int page_count, int count, int per_page)
     const char *sep = ui->lang == FLUX_LANG_PT ? " de " : " of ";
     while (*sep) range[used++] = *sep++;
     page_append_number(range, &used, count);
-    const int x = prev.x + prev.w + 8;
-    const int w = next.x - x - 8;
-    ui_rect_t slots[2];
-    const int sizes[]={ui_font_height(ui,UI_FONT_20,UI_BOLD),
-                       ui_font_height(ui,UI_FONT_12,UI_REGULAR)};
-    const int gap=UI_SPACE_4, height=sizes[0]+sizes[1]+gap;
-    const ui_rect_t area=ui_rect(x,y+(UI_PAGE_FOOTER_H-height)/2,w,height);
-    if(!flux_clay_tracks(ui,area,true,0,gap,2,sizes,slots)){
-        slots[0]=ui_rect(area.x,area.y,area.w,sizes[0]);
-        slots[1]=ui_rect(area.x,area.y+sizes[0]+gap,area.w,sizes[1]);
-    }
-    ui_text_fit_centered(ui,slots[0],label,UI_FONT_20,UI_BOLD);
-    ui_text_fit_centered(ui,slots[1],range,UI_FONT_12,UI_REGULAR);
+    ui_label_box(ui,g.page,label,UI_TYPE_BODY_STRONG,UI_BOLD,false,true,false);
+    ui_label_box(ui,g.range,range,UI_TYPE_CAPTION,UI_REGULAR,false,true,false);
+    return g;
 }
