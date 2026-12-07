@@ -24,7 +24,7 @@ Quantize shared edges rather than positions and widths independently: for scale 
 | Headline | UI_FONT_28 | 25 | 17 |
 | Display | UI_FONT_40 | 35 | 20 |
 
-Regular and bold use the same role table. The numbers identify bitmap faces, not exact glyph heights. Use `ui_font_metrics()` for ascent, positive descent, cap height, height and line height in logical pixels. The same face must be used for measuring and rasterizing. Use `UI_ALIGN_FONT_BOX` for text blocks; use `UI_ALIGN_CAP_AXIS` for single-line headings sharing an icon axis. Accents and descenders may extend beyond the cap axis, so allow the font envelope when sizing. Do not use cap height for multiline layout.
+Regular and bold use the same role table. The numbers identify bitmap faces, not exact glyph heights. Use `ui_font_metrics()` for ascent, positive descent, cap height, height and line height in logical pixels. The same face must be used for measuring and rasterizing. Use `UI_ALIGN_FONT_BOX` for a full font envelope, `UI_ALIGN_ASCENT_AXIS` for optically centered controls (clamped to keep descenders inside the leaf), and `UI_ALIGN_CAP_AXIS` for headings sharing an icon axis. Native Clay single-line text reports logical ascent as its measured height and rasterizes at `box.y + ascent`; stacked labels reserve descent as bottom padding. Multiline controls retain the full line pitch to prevent collisions. Font reference and baseline mode are unchanged. At Scale 2, ascent and descent are converted to logical units before layout and converted back only at rasterization.
 
 ## Validation
 
