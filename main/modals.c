@@ -380,13 +380,18 @@ static void draw_picker(flux_app_t *app)
         const ui_rect_t row = ui_rect(UI_MARGIN, 80 + i * 80,
                                       ui->width - UI_MARGIN * 2, 72);
         ui_divider(ui, row.x, row.y + row.h - 1, row.w);
-        ui_text_fit(ui, row.x + 16, row.y + 30, row.w - 80, option->label, UI_FONT_20,
-                    UI_BOLD);
-        if (option->sub[0] != '\0') {
-            ui_text_fit(ui, row.x + 16, row.y + 54, row.w - 80, option->sub, UI_FONT_12,
-                        UI_REGULAR);
+        const bool selected = option->id == app->picker_selected;
+        const bool has_sub = option->sub[0] != '\0';
+        const int text_width = row.w - (selected ? 80 : 32);
+        const int title_baseline = has_sub ? row.y + 30 :
+            ui_text_baseline(ui, row, UI_FONT_20, UI_BOLD);
+        ui_text_fit(ui, row.x + 16, title_baseline, text_width, option->label,
+                    UI_FONT_20, UI_BOLD);
+        if (has_sub) {
+            ui_text_fit(ui, row.x + 16, row.y + 54, text_width, option->sub,
+                        UI_FONT_12, UI_REGULAR);
         }
-        if (option->id == app->picker_selected) {
+        if (selected) {
             ui_icon(ui, UI_ICON_CHECK, ui_rect(row.x + row.w - 46, row.y + 22, 26, 26),
                     false);
         }
@@ -423,10 +428,37 @@ static void draw_confirm(flux_app_t *app)
         hint = flux_i18n(app->settings.lang, STR_TXN_DELETE_HINT);
         break;
     }
-    ui_text_fit_centered(ui, ui_rect(card.x + 24, card.y + 28, card.w - 48, 34), title,
+    ui_text_fit_centered(ui, ui_rect(card.x + 24, card.y + 20, card.w - 48, 44), title,
                          UI_FONT_24, UI_BOLD);
-    ui_text_fit_centered(ui, ui_rect(card.x + 24, card.y + 76, card.w - 48, 24), hint,
-                         UI_FONT_16, UI_REGULAR);
+    /* Keep the explanation readable across two lines without splitting UTF-8. */
+    const int hint_width = card.w - 48;
+    if (ui_text_width(ui, hint, UI_FONT_16, UI_REGULAR) <= hint_width) {
+        ui_text_fit_centered(ui, ui_rect(card.x + 24, card.y + 76, hint_width, 52),
+                             hint, UI_FONT_16, UI_REGULAR);
+    } else {
+        char first[192];
+        size_t split = 0;
+        for (size_t i = 0; hint[i] && i < sizeof(first) - 1; ++i) {
+            first[i] = hint[i];
+            if (hint[i] == ' ') {
+                first[i] = '\0';
+                if (ui_text_width(ui, first, UI_FONT_16, UI_REGULAR) > hint_width)
+                    break;
+                split = i;
+                first[i] = ' ';
+            }
+        }
+        if (split > 0) {
+            first[split] = '\0';
+            ui_text_fit_centered(ui, ui_rect(card.x + 24, card.y + 76, hint_width, 28),
+                                 first, UI_FONT_16, UI_REGULAR);
+            ui_text_fit_centered(ui, ui_rect(card.x + 24, card.y + 108, hint_width, 28),
+                                 hint + split + 1, UI_FONT_16, UI_REGULAR);
+        } else {
+            ui_text_fit_centered(ui, ui_rect(card.x + 24, card.y + 76, hint_width, 52),
+                                 hint, UI_FONT_16, UI_REGULAR);
+        }
+    }
     const ui_rect_t cancel = ui_rect(card.x + 34, card.y + 166, 220, 52);
     const ui_rect_t confirm = ui_rect(card.x + card.w - 254, card.y + 166, 220, 52);
     ui_button(ui, cancel, flux_i18n(app->settings.lang, STR_CANCEL), UI_BTN_SECONDARY);
