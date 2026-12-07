@@ -61,10 +61,10 @@ static void nav_row(flux_app_t *app,int index,int width,const char *title,const 
 {
     ui_t *ui=&app->ui;
     CLAY(CLAY_IDI("HomeNavigation",index),{.layout={.sizing={.width=GROW,.height=GROW},
-        .childAlignment={.y=CLAY_ALIGN_Y_CENTER},.childGap=12,.padding={0,0,6,6},
+        .childAlignment={.y=CLAY_ALIGN_Y_CENTER},.childGap=UI_SPACE_12,.padding={0,0,6,6},
         .layoutDirection=CLAY_LEFT_TO_RIGHT},
-        .border={.color=ink,.width={.bottom=2}}}) {
-        CLAY(CLAY_IDI("NavigationText",index),{.layout={.sizing={.width=GROW,.height=FIT},.childGap=4,
+        .border={.color=ink,.width={.bottom=UI_RULE}}}) {
+        CLAY(CLAY_IDI("NavigationText",index),{.layout={.sizing={.width=GROW,.height=FIT},.childGap=UI_SPACE_4,
             .layoutDirection=CLAY_TOP_TO_BOTTOM}}) {
             label(ui,title,width-34,compact?UI_FONT_20:UI_FONT_28,UI_BOLD,false);
             label(ui,hint,width-34,compact?UI_FONT_12:UI_FONT_16,UI_REGULAR,false);
@@ -89,12 +89,14 @@ static void render(ui_t *ui,Clay_RenderCommandArray commands)
                 { int radius=(int)c->renderData.rectangle.cornerRadius.topLeft;
                     if(radius>0) ui_fill_round(ui,r,radius);
                     else if(r.w<=2) ui_line(ui,r.x,r.y,r.x,r.y+r.h-1,1);
-                    else if(r.h<=2) ui_divider(ui,r.x,r.y,r.w);
+                    else if(r.h<=UI_RULE) ui_fill(ui,r);
                     else ui_fill(ui,r); }
             break;
         case CLAY_RENDER_COMMAND_TYPE_BORDER:
-            if(c->renderData.border.width.bottom)
-                ui_divider(ui,r.x,r.y+r.h-1,r.w);
+            if(c->renderData.border.width.bottom){
+                const int thickness=c->renderData.border.width.bottom;
+                ui_fill(ui,ui_rect(r.x,r.y+r.h-thickness,r.w,thickness));
+            }
             break;
         case CLAY_RENDER_COMMAND_TYPE_TEXT:{
             Clay_TextRenderData t=c->renderData.text;
@@ -131,7 +133,7 @@ bool flux_clay_home(flux_app_t *app)
     int w=app->width,h=app->height;
     if(w<360||h<240) return false;
     bool portrait=h>w,compact=(w<600&&!portrait)||ui->scale>1;
-    int margin=20,gap=16;
+    int margin=UI_HOME_MARGIN,gap=UI_SPACE_16;
     int available=w-2*margin;
     int column=portrait?available:(available-2*gap-2)*48/100;
     int menu_width=portrait?available:available-column-2*gap-2;
@@ -163,12 +165,12 @@ bool flux_clay_home(flux_app_t *app)
     if(ui_text_width(ui,total,UI_FONT_12,UI_BOLD)>column) return false;
     Clay_BeginLayout();
     CLAY(CLAY_ID("HomeRoot"),{.layout={.sizing={.width=FIX(w),.height=FIX(h)},
-        .padding={margin,margin,12,margin},.childGap=8,.layoutDirection=CLAY_TOP_TO_BOTTOM}}){
+        .padding={margin,margin,12,margin},.childGap=UI_SPACE_8,.layoutDirection=CLAY_TOP_TO_BOTTOM}}){
         CLAY(CLAY_ID("HomeHeader"),{.layout={.sizing={.width=GROW,.height=FIX(header_h)},
             .layoutDirection=CLAY_LEFT_TO_RIGHT,.childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}){
             label(ui,"flux.",available/3,UI_FONT_40,UI_BOLD,false);
             CLAY(CLAY_ID("HomeHeaderSpacer"),{.layout={.sizing={.width=GROW,.height=FIX(1)}}}){}
-            CLAY(CLAY_ID("HomeDate"),{.layout={.sizing={.width=FIT,.height=FIT},.layoutDirection=CLAY_LEFT_TO_RIGHT,.childGap=8,.childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}){
+            CLAY(CLAY_ID("HomeDate"),{.layout={.sizing={.width=FIT,.height=FIT},.layoutDirection=CLAY_LEFT_TO_RIGHT,.childGap=UI_SPACE_8,.childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}){
                 label(ui,flux_i18n_weekday_short(lang,flux_date_weekday(app->today)),80,UI_FONT_16,UI_REGULAR,false);
                 label(ui,date,available/2,UI_FONT_20,UI_REGULAR,false);
             }
@@ -177,9 +179,9 @@ bool flux_clay_home(flux_app_t *app)
         CLAY(CLAY_ID("HomeBody"),{.layout={.sizing={.width=GROW,.height=GROW},.childGap=gap,
             .layoutDirection=portrait?CLAY_TOP_TO_BOTTOM:CLAY_LEFT_TO_RIGHT}}){
             CLAY(CLAY_ID("HomeSummary"),{.layout={.sizing={.width=portrait?GROW:FIX(column),.height=portrait?FIT:GROW},
-                .childGap=8,.layoutDirection=CLAY_TOP_TO_BOTTOM}}){
+                .childGap=UI_SPACE_8,.layoutDirection=CLAY_TOP_TO_BOTTOM}}){
                 CLAY(CLAY_ID("HomeBalance"),{.layout={.sizing={.width=GROW,.height=FIX(balance_h)},
-                    .childGap=8,.layoutDirection=CLAY_TOP_TO_BOTTOM,
+                    .childGap=UI_SPACE_8,.layoutDirection=CLAY_TOP_TO_BOTTOM,
                     .childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}){
                     label(ui,s_tr(app,STR_TOTAL_BALANCE),column,compact?UI_FONT_16:UI_FONT_20,UI_REGULAR,false);
                     label(ui,total,column,UI_FONT_40,UI_BOLD,false);
@@ -191,20 +193,20 @@ bool flux_clay_home(flux_app_t *app)
                 }
                 rule(false, 1);
                 CLAY(CLAY_ID("HomeReminderSummary"),{.layout={.sizing={.width=GROW,.height=FIX(reminder_h)},
-                    .childGap=4,.layoutDirection=CLAY_TOP_TO_BOTTOM,.childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}){
+                    .childGap=UI_SPACE_4,.layoutDirection=CLAY_TOP_TO_BOTTOM,.childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}){
                     label(ui,s_tr(app,STR_REMINDERS),column,UI_FONT_16,UI_REGULAR,false);
                     label(ui,status,column,UI_FONT_28,UI_BOLD,false);
                 }
                 CLAY(CLAY_ID("HomeNew"),{.layout={.sizing={.width=GROW,.height=portrait?FIX(action_h):GROW},
-                    .padding={18,18,12,12},.childGap=12,
+                    .padding={18,18,12,12},.childGap=UI_SPACE_12,
                     .layoutDirection=portrait?CLAY_LEFT_TO_RIGHT:CLAY_TOP_TO_BOTTOM,
                     .childAlignment={.y=portrait?CLAY_ALIGN_Y_CENTER:CLAY_ALIGN_Y_TOP}},
-                    .backgroundColor=ink,.cornerRadius=CLAY_CORNER_RADIUS(4)}){
+                    .backgroundColor=ink,.cornerRadius=CLAY_CORNER_RADIUS(UI_RADIUS)}){
                     CLAY(CLAY_ID("HomePlus"),{.layout={.sizing={.width=FIX(36),.height=FIX(36)}}}){}
                     if(!portrait) CLAY(CLAY_ID("HomeActionSpacer"),{.layout={
                         .sizing={.width=FIX(1),.height=GROW}}}){}
                     CLAY(CLAY_ID("HomeActionText"),{.layout={.sizing={.width=GROW,.height=FIT},
-                        .layoutDirection=CLAY_TOP_TO_BOTTOM,.childGap=6}}){
+                        .layoutDirection=CLAY_TOP_TO_BOTTOM,.childGap=UI_SPACE_6}}){
                         const int text_width=column-(portrait?84:36);
                         label(ui,s_tr(app,STR_NEW_ENTRY),text_width,UI_FONT_28,UI_BOLD,true);
                         label(ui,s_tr(app,STR_HOME_NEW_HINT),text_width,UI_FONT_16,UI_REGULAR,true);
@@ -256,18 +258,18 @@ bool flux_clay_txn_layout(flux_app_t *app, ui_rect_t *rects)
     Clay_ResetMeasureTextCache();
     Clay_BeginLayout();
     CLAY(CLAY_ID("TxnRoot"),{.layout={.sizing={.width=FIX(w),.height=FIX(h)},
-        .padding={24,24,74,32},.childGap=12,.layoutDirection=CLAY_TOP_TO_BOTTOM}}){
+        .padding={UI_MARGIN,UI_MARGIN,UI_HEADER_H+10,UI_SPACE_32},.childGap=UI_SPACE_12,.layoutDirection=CLAY_TOP_TO_BOTTOM}}){
         CLAY(CLAY_ID("TxnBody"),{.layout={.sizing={.width=GROW,.height=GROW},
-            .childGap=20,.layoutDirection=portrait?CLAY_TOP_TO_BOTTOM:CLAY_LEFT_TO_RIGHT}}){
+            .childGap=UI_SPACE_20,.layoutDirection=portrait?CLAY_TOP_TO_BOTTOM:CLAY_LEFT_TO_RIGHT}}){
             CLAY(CLAY_ID("TxnAmountColumn"),{.layout={.sizing={.width=GROW,.height=portrait?FIT:GROW},
-                .childGap=12,.layoutDirection=CLAY_TOP_TO_BOTTOM}}){
+                .childGap=UI_SPACE_12,.layoutDirection=CLAY_TOP_TO_BOTTOM}}){
                 CLAY(CLAY_IDI("TxnField",0),{.layout={.sizing={.width=GROW,.height=FIX(56)}}}){}
                 CLAY(CLAY_IDI("TxnField",4),{.layout={.sizing={.width=GROW,.height=portrait?FIX(112):GROW}}}){}
                 CLAY(CLAY_IDI("TxnField",6),{.layout={.sizing={.width=GROW,.height=FIX(56)}}}){}
             }
             if(!portrait) CLAY(CLAY_ID("TxnSeparator"),{.layout={.sizing={.width=FIX(1),.height=GROW}}}){}
             CLAY(CLAY_ID("TxnDetailColumn"),{.layout={.sizing={.width=GROW,.height=GROW},
-                .childGap=8,.layoutDirection=CLAY_TOP_TO_BOTTOM}}){
+                .childGap=UI_SPACE_8,.layoutDirection=CLAY_TOP_TO_BOTTOM}}){
                 CLAY(CLAY_IDI("TxnField",1),{.layout={.sizing={.width=GROW,.height=FIX(56)}}}){}
                 CLAY(CLAY_IDI("TxnField",2),{.layout={.sizing={.width=GROW,.height=GROW}}}){}
                 CLAY(CLAY_IDI("TxnField",5),{.layout={.sizing={.width=GROW,.height=GROW}}}){}
@@ -428,15 +430,15 @@ bool flux_clay_header(ui_t *ui,const char *title,bool back,bool action,
             .childAlignment={.y=CLAY_ALIGN_Y_CENTER},.childGap=UI_GAP,
             .layoutDirection=CLAY_LEFT_TO_RIGHT}}){
             if(back) CLAY(CLAY_ID("HeaderBack"),{.layout={
-                .sizing={.width=FIX(40),.height=FIX(48)}}}){}
+                .sizing={.width=FIX(UI_HEADER_BACK_W),.height=FIX(UI_HEADER_ACTION_SIZE)}}}){}
             CLAY(CLAY_ID("HeaderTitle"),{.layout={
                 .sizing={.width=GROW,.height=GROW},
                 .childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}){}
             if(action) CLAY(CLAY_ID("HeaderAction"),{.layout={
-                .sizing={.width=FIX(48),.height=FIX(48)}}}){}
+                .sizing={.width=FIX(UI_HEADER_ACTION_SIZE),.height=FIX(UI_HEADER_ACTION_SIZE)}}}){}
         }
         CLAY(CLAY_ID("HeaderDivider"),{.layout={
-            .sizing={.width=GROW,.height=FIX(2)}},
+            .sizing={.width=GROW,.height=FIX(UI_RULE)}},
             .backgroundColor=ink}){}
     }
     Clay_EndLayout(0);
