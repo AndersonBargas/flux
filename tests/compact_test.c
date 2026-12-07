@@ -204,9 +204,78 @@ static void test_home_rule(void)
     }
 }
 
+static bool encloses(ui_rect_t p,ui_rect_t c)
+{
+    return c.w>0&&c.h>0&&c.x>=p.x&&c.y>=p.y&&
+           c.x+c.w<=p.x+p.w&&c.y+c.h<=p.y+p.h;
+}
+
+static void test_component_contracts(void)
+{
+    static uint8_t pixels[800*480/8];
+    const int modes[][3]={{800,480,1},{400,240,2},{480,800,1},{240,400,2}};
+    u8g2_t g;
+    for(unsigned i=0;i<sizeof(modes)/sizeof(modes[0]);++i){
+        const int w=modes[i][0],h=modes[i][1],scale=modes[i][2];
+        flux_canvas_setup(&g,pixels,w,h);
+        ui_t ui;
+        ui_init(&ui,&g,w*scale,h*scale,FLUX_LANG_PT,FLUX_CURRENCY_REAL);
+        ui_set_scale(&ui,scale);
+        const ui_rect_t area=ui_rect(UI_MARGIN,80,ui.width-2*UI_MARGIN,88);
+        for(int state=0;state<4;++state){
+            ui_field_geometry_t f;
+            assert(ui_layout_field(&ui,area,"Titular","Maria da Conceição",
+                                   (state&1)!=0,(state&2)!=0,&f));
+            assert(encloses(area,f.label)&&encloses(area,f.value)&&encloses(area,f.rule));
+            assert(f.label.y+f.label.h<f.value.y);
+            assert(f.value.y+f.value.h<f.rule.y);
+            assert(f.rule.h==((state&2)?UI_RULE_STRONG:UI_RULE));
+            assert(f.rule.y+f.rule.h==area.y+area.h);
+            ui_clear(&ui);
+            ui_field(&ui,area,"Titular","Maria da Conceição",(state&1)!=0,(state&2)!=0,false);
+            int lo,hi;
+            ink_y_bounds(pixels,w,scale,f.label,&lo,&hi);
+            ink_y_bounds(pixels,w,scale,f.value,&lo,&hi);
+            assert(hi<f.rule.y/scale);
+        }
+        ui_segment_geometry_t s=ui_segment(&ui,area,"Receita","Despesa",0);
+        assert(encloses(area,s.hit[0])&&encloses(area,s.hit[1]));
+        assert(s.hit[0].x+s.hit[0].w==s.hit[1].x);
+        assert(s.hit[0].w+s.hit[1].w==area.w);
+        assert(s.label[0].y==s.label[1].y && s.label[0].h==s.label[1].h);
+        for(int j=0;j<2;++j)assert(encloses(s.hit[j],s.face[j])&&encloses(s.face[j],s.label[j]));
+        ui_segment_geometry_t selected=ui_segment(&ui,area,"Receita","Despesa",1);
+        assert(selected.hit[0].x==s.hit[0].x&&selected.hit[1].x==s.hit[1].x);
+        ui_button_geometry_t b;
+        assert(ui_layout_button(&ui,area,"Salvar lançamento",UI_TYPE_BODY_STRONG,UI_BOLD,false,&b));
+        assert(encloses(b.hit,b.label));
+        assert(2*b.label.x+b.label.w>=2*b.hit.x+b.hit.w-1);
+        assert(2*b.label.x+b.label.w<=2*b.hit.x+b.hit.w+1);
+        assert(ui_layout_button(&ui,area,NULL,UI_TYPE_BODY,UI_REGULAR,true,&b));
+        assert(b.glyph.w==b.glyph.h&&encloses(b.hit,b.glyph));
+        ui_checkbox_geometry_t c;
+        assert(ui_layout_checkbox(&ui,area,&c));
+        assert(encloses(c.hit,c.content)&&encloses(c.content,c.mark)&&encloses(c.hit,c.label));
+        assert(c.content.x+c.content.w+UI_GAP==c.label.x);
+        assert(2*c.content.y+c.content.h==2*c.label.y+c.label.h);
+        ui_rect_t rows[5];
+        assert(ui_layout_row(&ui,area,1,rows));
+        assert(rows[0].y+rows[0].h<rows[1].y);
+        assert(rows[1].y+rows[1].h<rows[2].y);
+        assert(rows[2].h==UI_RULE);
+        const ui_pagination_geometry_t page=ui_page_footer(&ui,1,3,12,4);
+        assert(page.prev.x+page.prev.w<page.page.x);
+        assert(page.page.x+page.page.w<page.next.x);
+        assert(page.page.y+page.page.h<page.range.y);
+        assert(page.prev.y==page.next.y&&page.prev.h==page.next.h);
+        assert(ui.clay_fallbacks==0);
+    }
+}
+
 int main(void)
 {
     test_graphic_foundation();
+    test_component_contracts();
     test_header_geometry();
     test_home_rule();
     flux_app_t app;
