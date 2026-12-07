@@ -425,7 +425,7 @@ static void draw_account_form(flux_app_t *app)
     }
     ui_rect_t fields[4];
     const bool portrait=ui->height>ui->width;
-    const int heights[]={portrait?88:60,portrait?88:60,portrait?88:60,portrait?88:60};
+    const int heights[]={portrait?88:64,portrait?88:64,portrait?88:64,portrait?88:64};
     const int gap=portrait?24:12;
     s_layout(ui,ui_rect(UI_MARGIN,80,ui->width-2*UI_MARGIN,4*heights[0]+3*gap),
              4,1,heights,gap,fields);
@@ -463,7 +463,7 @@ static void draw_entry_form(flux_app_t *app)
     }
     ui_rect_t fields[4];
     const bool portrait=ui->height>ui->width;
-    const int heights[]={portrait?76:52,portrait?88:60,portrait?88:60,0};
+    const int heights[]={portrait?76:64,portrait?88:64,portrait?88:64,0};
     s_layout(ui,ui_rect(UI_MARGIN,80,ui->width-2*UI_MARGIN,ui->height-188),
              4,1,heights,portrait?20:12,fields);
     if (editing) {
@@ -547,8 +547,8 @@ static void draw_rule_form(flux_app_t *app)
     }
     ui_rect_t fields[6];
     const bool portrait=ui->height>ui->width;
-    const int heights[]={portrait?76:56,portrait?100:84,portrait?60:28,
-                         portrait?64:36,portrait?76:56,0};
+    const int heights[]={portrait?76:64,portrait?100:84,portrait?60:28,
+                         portrait?64:36,portrait?76:64,0};
     s_layout(ui,ui_rect(UI_MARGIN,76,ui->width-2*UI_MARGIN,ui->height-96),
              6,1,heights,portrait?14:8,fields);
     const flux_entry_t *entry = flux_book_entry_const(&app->book,
@@ -978,7 +978,7 @@ static void draw_settle(flux_app_t *app)
     s_header(app, flux_i18n(app->settings.lang, STR_SETTLE_TITLE), true);
     ui_rect_t fields[5];
     const bool portrait=ui->height>ui->width;
-    const int heights[]={portrait?96:82,portrait?88:64,portrait?84:56,portrait?64:32,0};
+    const int heights[]={portrait?96:82,portrait?88:64,portrait?84:64,portrait?64:32,0};
     s_layout(ui,ui_rect(UI_MARGIN,80,ui->width-2*UI_MARGIN,ui->height-100),
              5,1,heights,portrait?20:12,fields);
     const char *flow = flux_i18n_flow(app->settings.lang,
