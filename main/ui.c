@@ -586,6 +586,38 @@ void ui_label_box(ui_t *ui,ui_rect_t rect,const char *text,ui_font_t preferred,
     else ui_text(ui,x,y,shown,font,weight);
 }
 
+void ui_control_label(ui_t *ui,ui_rect_t area,const char *text,ui_font_t preferred,
+                      ui_weight_t weight,bool inverse)
+{
+    const ui_control_text_t m=ui_measure_control_text(ui,area,text,preferred,weight);
+    if(!m.split){
+        ui_label_box(ui,area,text,m.font,weight,false,true,inverse);
+        return;
+    }
+    char line[192];
+    for(int i=0;i<m.split;++i)line[i]=text[i];
+    line[m.split]=0;
+    const int h=ui_font_height(ui,m.font,weight);
+    const int y=area.y+(area.h-m.height)/2;
+    ui_label_box(ui,ui_rect(area.x,y,area.w,h),line,m.font,weight,false,true,inverse);
+    ui_label_box(ui,ui_rect(area.x,y+h+UI_LINE_GAP,area.w,h),
+                 text+m.split+1,m.font,weight,false,true,inverse);
+}
+
+void ui_editor_value(ui_t *ui,ui_rect_t area,const char *text)
+{
+    const int max_width=area.w-UI_SPACE_8;
+    while(*text&&ui_text_width(ui,text,UI_TYPE_BODY_STRONG,UI_BOLD)>max_width){
+        ++text;while(((unsigned char)*text&0xc0U)==0x80U)++text;
+    }
+    const int width=ui_text_width(ui,text,UI_TYPE_BODY_STRONG,UI_BOLD);
+    const int baseline=ui_text_baseline(ui,area,UI_TYPE_BODY_STRONG,UI_BOLD);
+    ui_text(ui,area.x,baseline,text,UI_TYPE_BODY_STRONG,UI_BOLD);
+    ui_fill(ui,ui_rect(area.x+width+UI_SPACE_2,
+                      baseline-ui_font_ascent(ui,UI_TYPE_BODY_STRONG,UI_BOLD),
+                      UI_RULE,ui_font_height(ui,UI_TYPE_BODY_STRONG,UI_BOLD)));
+}
+
 void ui_button(ui_t *ui,ui_rect_t rect,const char *label,ui_button_style_t style)
 {
     const ui_font_t font=rect.h>=UI_CONTROL_H?UI_TYPE_BODY_STRONG:UI_TYPE_BODY;
@@ -594,7 +626,7 @@ void ui_button(ui_t *ui,ui_rect_t rect,const char *label,ui_button_style_t style
     if(!ui_layout_button(ui,rect,label,font,weight,false,&g))return;
     if(style==UI_BTN_PRIMARY)ui_fill_round(ui,g.hit,UI_RADIUS);
     else if(style==UI_BTN_SECONDARY)ui_frame_round(ui,g.hit,UI_RADIUS,UI_RULE);
-    ui_label_box(ui,g.label,label,font,weight,false,true,style==UI_BTN_PRIMARY);
+    ui_control_label(ui,g.label,label,font,weight,style==UI_BTN_PRIMARY);
 }
 
 void ui_icon_button(ui_t *ui,ui_rect_t rect,ui_icon_t icon,bool filled)
@@ -702,12 +734,12 @@ ui_segment_geometry_t ui_segment(ui_t *ui,ui_rect_t rect,const char *left,const 
      * not by a change of text width or baseline. */
     ui_font_t font=preferred;
     for(int i=0;i<2;++i){
-        ui_font_t f=ui_fit_font(ui,g.label[i],labels[i],font,UI_BOLD);
-        if(f<font)font=f;
+        const ui_control_text_t m=ui_measure_control_text(ui,g.label[i],labels[i],font,UI_BOLD);
+        if(m.font<font)font=m.font;
     }
     for(int i=0;i<2;++i){
         if(i==selected)ui_fill_round(ui,g.face[i],UI_SMALL_RADIUS);
-        ui_label_box(ui,g.label[i],labels[i],font,UI_BOLD,false,true,i==selected);
+        ui_control_label(ui,g.label[i],labels[i],font,UI_BOLD,i==selected);
     }
     return g;
 }
