@@ -49,7 +49,8 @@ static void draw_keyboard(flux_app_t *app)
 {
     ui_t *ui = &app->ui;
     modal_blocker(app);
-    const int sheet_h = 316;
+    const bool portrait=ui->height>ui->width;
+    const int sheet_h = portrait?460:316;
     const ui_rect_t sheet = ui_sheet_rect(ui, sheet_h);
     s_fill_white(ui, sheet);
     ui_line(ui, 0, sheet.y, ui->width, sheet.y, 3);
@@ -61,17 +62,27 @@ static void draw_keyboard(flux_app_t *app)
                s_tr(app, STR_DONE), FLUX_ACT_KB_DONE, 0U, true, false);
     ui_divider(ui, 24, sheet.y + 72, ui->width - 48);
 
-    ui_rect_t rows[4], keys0[10], keys1[10], keys2[10], actions[5];
+    ui_rect_t rows[7], keys0[10], keys1[10], keys2[10], actions[5];
     s_layout(ui,ui_rect(10,sheet.y+82,ui->width-20,sheet.h-100),
-             4,1,NULL,8,rows);
+             portrait?7:4,1,NULL,8,rows);
     const int n0=app->keyboard_page==FLUX_KEYBOARD_ACCENTS?7:10;
     const int n1=app->keyboard_page==FLUX_KEYBOARD_ACCENTS?7:9;
     const int n2=app->keyboard_page==FLUX_KEYBOARD_LETTERS?9:
                  app->keyboard_page==FLUX_KEYBOARD_DIGITS?8:10;
-    s_layout(ui,rows[0],1,n0,NULL,6,keys0);
-    s_layout(ui,rows[1],1,n1,NULL,6,keys1);
-    s_layout(ui,rows[2],1,n2,NULL,6,keys2);
-    s_layout(ui,rows[3],1,app->keyboard_page==FLUX_KEYBOARD_LETTERS?4:5,
+    if(portrait){
+        const int a0=(n0+1)/2,a1=(n1+1)/2,a2=(n2+1)/2;
+        s_layout(ui,rows[0],1,a0,NULL,6,keys0);
+        s_layout(ui,rows[1],1,n0-a0,NULL,6,keys0+a0);
+        s_layout(ui,rows[2],1,a1,NULL,6,keys1);
+        s_layout(ui,rows[3],1,n1-a1,NULL,6,keys1+a1);
+        s_layout(ui,rows[4],1,a2,NULL,6,keys2);
+        s_layout(ui,rows[5],1,n2-a2,NULL,6,keys2+a2);
+    }else{
+        s_layout(ui,rows[0],1,n0,NULL,6,keys0);
+        s_layout(ui,rows[1],1,n1,NULL,6,keys1);
+        s_layout(ui,rows[2],1,n2,NULL,6,keys2);
+    }
+    s_layout(ui,rows[portrait?6:3],1,app->keyboard_page==FLUX_KEYBOARD_LETTERS?4:5,
              NULL,6,actions);
     if (app->keyboard_page == FLUX_KEYBOARD_LETTERS) {
         const char *row0 = "qwertyuiop";
@@ -305,8 +316,12 @@ static void draw_date_picker(flux_app_t *app)
     char month[48];
     s_join3(month, sizeof(month),
             flux_i18n_month_long(app->settings.lang, app->date_view.month), " ", year);
-    ui_text_centered(ui, ui_rect(nav[2].x,nav[2].y,nav[3].x+nav[3].w-nav[2].x,nav[2].h), month,
-                     UI_FONT_20, UI_BOLD);
+    const ui_rect_t month_rect=ui_rect(nav[2].x,nav[2].y,
+        nav[3].x+nav[3].w-nav[2].x,nav[2].h);
+    ui_font_t month_font=UI_FONT_20;
+    while(month_font>UI_FONT_12 && ui_text_width(ui,month,month_font,UI_BOLD)>month_rect.w-4)
+        month_font=(ui_font_t)(month_font-1);
+    ui_text_fit_centered(ui,month_rect,month,month_font,UI_BOLD);
 
     ui_rect_t cells[49];
     s_layout(ui,ui_rect(card.x+20,card.y+96,card.w-40,card.h-164),
