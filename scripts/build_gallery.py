@@ -59,13 +59,31 @@ def build(root):
         "fallbacks": sum(f["fallbacks"] for f in frames),
         "targets": sum(b["target"] for f in frames for b in f["boxes"]),
         "smallTargets": sum(f["smallTargets"] for f in frames),
+        "incompleteControls": sum(f.get("incompleteControls", 0) for f in frames),
         "targetThresholdLogical": 80,
         "familiesBreakdown": dict(families),
     }
     (root / "manifest.json").write_text(json.dumps({"summary":summary,"frames":frames},ensure_ascii=False,indent=2)+"\n")
     embedded = []
     for f in frames:
-        embedded.append(dict(f, image="data:image/png;base64,"+base64.b64encode((root/f["file"]).read_bytes()).decode()))
+        # Crop only the specimen region, preserving original native pixels.
+        # The full frame remains embedded for inspection of context.
+        import io
+        scale = f["scale"]
+        w, h = f["width"], f["height"]
+        boxes = f["boxes"]
+        margin = max(4, 12 // scale)
+        x0 = max(0, min(b["x"] // scale for b in boxes) - margin)
+        y0 = max(0, min(b["y"] // scale for b in boxes) - margin)
+        x1 = min(w, max((b["x"]+b["w"]+scale-1)//scale for b in boxes) + margin)
+        y1 = min(h, max((b["y"]+b["h"]+scale-1)//scale for b in boxes) + margin)
+        with Image.open(root / f["file"]) as im:
+            crop = im.crop((x0,y0,x1,y1))
+            buf = io.BytesIO()
+            crop.save(buf, format="PNG", optimize=True)
+        embedded.append(dict(f, image="data:image/png;base64,"+base64.b64encode((root/f["file"]).read_bytes()).decode(),
+                             cropImage="data:image/png;base64,"+base64.b64encode(buf.getvalue()).decode(),
+                             crop=[x0,y0,x1-x0,y1-y0]))
     data = json.dumps({"summary":summary,"frames":embedded},ensure_ascii=False).replace("<","\\u003c")
     template = Path(__file__).with_name("gallery.html").read_text()
     (root / "index.html").write_text(template.replace("/*__GALLERY_DATA__*/",data))
