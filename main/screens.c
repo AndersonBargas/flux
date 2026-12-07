@@ -335,7 +335,7 @@ static void draw_rules(flux_app_t *app, flux_flow_t flow)
         return;
     }
     const bool portrait=ui->height>ui->width;
-    const int stride=portrait?128:80;
+    const int stride=portrait?152:80;
     const int per_page=ui_page_capacity(ui->height,82,stride);
     const int pages = (count + per_page - 1) / per_page;
     if (app->list_page >= pages) {
@@ -355,16 +355,20 @@ static void draw_rules(flux_app_t *app, flux_flow_t flow)
         }
         const ui_rect_t row = rows[i];
         ui_divider(ui, row.x, row.y + row.h - 1, row.w);
-        if (rule->shift_business_day) {
-            ui_icon(ui, UI_ICON_REPEAT, ui_rect(row.x + 12, row.y + 12, 16, 16), false);
-        }
-        ui_text_fit(ui, row.x + (rule->shift_business_day ? 34 : 16), row.y + 30,
-                    portrait?row.w-48:row.w-210, entry->name, UI_FONT_20, UI_BOLD);
+        if (!portrait && rule->shift_business_day)
+            ui_icon(ui,UI_ICON_REPEAT,ui_rect(row.x+12,row.y+12,16,16),false);
+        const int name_x=row.x+(!portrait && rule->shift_business_day?34:16);
+        ui_text_fit(ui,name_x,row.y+30,portrait?row.w-32:row.w-210,
+                    entry->name,UI_FONT_20,UI_BOLD);
         char amount[48];
         if (entry->has_amount) {
             s_money_text(app, entry->amount_cents, false, amount, sizeof(amount));
-            ui_text_right(ui, ui_rect(row.x + row.w - 190, row.y + (portrait?34:14), 174, 26), amount,
-                          UI_FONT_20, UI_BOLD);
+            ui_font_t font=UI_FONT_20;
+            const int limit=portrait?row.w-32:174;
+            while(font>UI_FONT_12 && ui_text_width(ui,amount,font,UI_BOLD)>limit)
+                font=(ui_font_t)(font-1);
+            const int width=ui_text_width(ui,amount,font,UI_BOLD);
+            ui_text(ui,row.x+row.w-16-width,row.y+(portrait?62:30),amount,font,UI_BOLD);
         }
         char days[64];
         flux_i18n_days_summary(app->settings.lang, rule->days, days, sizeof(days));
@@ -387,7 +391,7 @@ static void draw_rules(flux_app_t *app, flux_flow_t flow)
         char subtitle[224];
         s_join3(subtitle,sizeof(subtitle),line," · ",account ? account->name :
                 s_tr(app,STR_AT_CONFIRMATION));
-        if(portrait) ui_text_wrap(ui,ui_rect(row.x+16,row.y+64,row.w-32,row.h-68),
+        if(portrait) ui_text_wrap(ui,ui_rect(row.x+16,row.y+70,row.w-32,row.h-74),
                                   subtitle,UI_FONT_12,UI_REGULAR,false);
         else ui_text_fit(ui,row.x+16,row.y+58,row.w-32,subtitle,UI_FONT_12,UI_REGULAR);
         s_hit(app, row, FLUX_ACT_ROW_RULE, rule->id);
