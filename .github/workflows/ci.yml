@@ -64,3 +64,29 @@ jobs:
           echo "## Flux native screen previews" >> "$GITHUB_STEP_SUMMARY"
           echo "[Download PNG previews (800x480 and 400x240)](${{ steps.previews.outputs.artifact-url }})" >> "$GITHUB_STEP_SUMMARY"
           echo "Rendered by the actual 1-bit canvas using fictional fixture data." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Render and validate Component Gallery
+        run: make gallery
+
+      - name: Upload Component Gallery
+        id: gallery
+        uses: actions/upload-artifact@v4
+        with:
+          name: flux-component-gallery
+          path: |
+            build-host/gallery/index.html
+            build-host/gallery/manifest.json
+            build-host/gallery/*.png
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Link Component Gallery from CI summary
+        run: |
+          echo "## Flux Component Gallery" >> "$GITHUB_STEP_SUMMARY"
+          echo "[Download offline catalog and native PNGs](${{ steps.gallery.outputs.artifact-url }})" >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          s = json.load(open("build-host/gallery/manifest.json"))["summary"]
+          print(f'{s["stories"]} scenarios · {s["frames"]} frames · {s["families"]} families · {s["fallbacks"]} Clay failures')
+          print(f'{s["smallTargets"]}/{s["targets"]} documented targets below preferred size. Manual visual approval remains separate.')
+          PY
