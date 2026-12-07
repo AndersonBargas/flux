@@ -241,12 +241,12 @@ static void draw_keypad(flux_app_t *app)
     const bool portrait=ui->height>ui->width;
     const ui_rect_t card = ui_dialog_rect(ui, 540, portrait?470:400);
     s_fill_white(ui, card);
-    ui_frame_round(ui, card, 4, 2);
+    ui_frame_round(ui, card, UI_RADIUS, UI_RULE);
     ui_text_fit(ui, card.x + 24, card.y + 30, card.w - 48, app->edit_label,
                 UI_FONT_12, UI_BOLD);
     if (app->edit_sign) {
         const ui_rect_t sign = ui_rect(card.x + 24, card.y + 50, 58, 36);
-        ui_frame_round(ui, sign, 4, 1);
+        ui_frame_round(ui, sign, UI_RADIUS, UI_RULE);
         ui_text_centered(ui, sign, app->edit_text[0] == '-' ? "+" : "-", UI_FONT_16,
                          UI_BOLD);
         s_hit(app, sign, FLUX_ACT_KP_SIGN, 0U);
@@ -303,7 +303,7 @@ static void draw_date_picker(flux_app_t *app)
     const bool portrait=ui->height>ui->width;
     const ui_rect_t card = ui_dialog_rect(ui, 640, portrait?500:400);
     s_fill_white(ui, card);
-    ui_frame_round(ui, card, 4, 2);
+    ui_frame_round(ui, card, UI_RADIUS, UI_RULE);
     ui_text_centered(ui, ui_rect(card.x, card.y + 14, card.w, 28),
                      flux_i18n(app->settings.lang, STR_CHOOSE_DATE), UI_FONT_20,
                      UI_BOLD);
@@ -355,7 +355,7 @@ static void draw_date_picker(flux_app_t *app)
         char text[4];
         s_int_text(day, text, sizeof(text));
         if (selected) {
-            ui_fill_round(ui, cell, 4);
+            ui_fill_round(ui, cell, UI_RADIUS);
             ui_inverted_text_centered(ui, cell, text, UI_FONT_16, UI_BOLD);
         } else {
             if (today) {
@@ -445,7 +445,7 @@ static void draw_confirm(flux_app_t *app)
     modal_blocker(app);
     const ui_rect_t card = ui_dialog_rect(ui,560,ui->height>ui->width?300:264);
     s_fill_white(ui, card);
-    ui_frame_round(ui, card, 4, 2);
+    ui_frame_round(ui, card, UI_RADIUS, UI_RULE);
     const char *title = "";
     const char *hint = "";
     switch (app->confirm) {
