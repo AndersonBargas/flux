@@ -148,55 +148,55 @@ static void draw_registrations(flux_app_t *app)
                       FLUX_ACT_OPEN_RULES_IN);
 }
 
+static ui_rect_t settings_section(ui_t *ui, int y, const char *title,
+                                  const char *hint, const char *left,
+                                  const char *right, int selected)
+{
+    const int x = UI_MARGIN;
+    const int w = ui->width - 2 * x;
+    const int title_baseline = y + 4 + ui_font_ascent(ui, UI_FONT_20, UI_BOLD);
+    const int hint_top = y + 4 + ui_font_height(ui, UI_FONT_20, UI_BOLD) + 4;
+    ui_text_fit(ui, x, title_baseline, w, title, UI_FONT_20, UI_BOLD);
+    ui_text_fit(ui, x, hint_top + ui_font_ascent(ui, UI_FONT_12, UI_REGULAR),
+                w, hint, UI_FONT_12, UI_REGULAR);
+    const ui_rect_t segment = ui_rect(x, y + 68, w, 44);
+    ui_segment(ui, segment, left, right, selected);
+    ui_divider(ui, x, y + 118, w);
+    return segment;
+}
+
 static void draw_settings(flux_app_t *app)
 {
     ui_t *ui = &app->ui;
     s_header(app, flux_i18n(app->settings.lang, STR_SETTINGS), true);
-    const int x = UI_MARGIN;
-    const int w = app->width - UI_MARGIN * 2;
-    ui_divider(ui, x, 196, w);
-    ui_text(ui, x + 20, 108, flux_i18n(app->settings.lang, STR_LANGUAGE), UI_FONT_20,
-            UI_BOLD);
-    ui_text(ui, x + 20, 130, flux_i18n(app->settings.lang, STR_LANG_HINT), UI_FONT_12,
-            UI_REGULAR);
-    const ui_rect_t language = ui_rect(x + 20, 142, w - 40, 44);
-    ui_segment(ui, language, "EN-US", "PT-BR", app->settings.lang == FLUX_LANG_PT ? 1 : 0);
+    const ui_rect_t language = settings_section(ui, 74,
+        s_tr(app, STR_LANGUAGE), s_tr(app, STR_LANG_HINT),
+        "EN-US", "PT-BR", app->settings.lang == FLUX_LANG_PT ? 1 : 0);
     s_hit(app, ui_rect(language.x, language.y, language.w / 2, language.h),
           FLUX_ACT_LANG_EN, 0U);
     s_hit(app, ui_rect(language.x + language.w / 2, language.y, language.w / 2,
                        language.h), FLUX_ACT_LANG_PT, 0U);
 
-    ui_divider(ui, x, 324, w);
-    ui_text(ui, x + 20, 236, flux_i18n(app->settings.lang, STR_CURRENCY), UI_FONT_20,
-            UI_BOLD);
-    ui_text(ui, x + 20, 258, flux_i18n(app->settings.lang, STR_CURRENCY_HINT),
-            UI_FONT_12, UI_REGULAR);
-    const ui_rect_t currency = ui_rect(x + 20, 270, w - 40, 44);
-    ui_segment(ui, currency, "$", "R$", app->settings.currency == FLUX_CURRENCY_REAL ? 1 : 0);
+    const ui_rect_t currency = settings_section(ui, 200,
+        s_tr(app, STR_CURRENCY), s_tr(app, STR_CURRENCY_HINT),
+        "$", "R$", app->settings.currency == FLUX_CURRENCY_REAL ? 1 : 0);
     s_hit(app, ui_rect(currency.x, currency.y, currency.w / 2, currency.h),
           FLUX_ACT_CUR_DOLLAR, 0U);
     s_hit(app, ui_rect(currency.x + currency.w / 2, currency.y, currency.w / 2,
                        currency.h), FLUX_ACT_CUR_REAL, 0U);
 
-    ui_divider(ui, x, 452, w);
-    ui_text(ui, x + 20, 364, flux_i18n(app->settings.lang, STR_FLUX_KEYBOARD),
-            UI_FONT_20, UI_BOLD);
-    ui_text_fit(ui, x + 20, 386, w - 40,
-                flux_i18n(app->settings.lang, STR_FLUX_KEYBOARD_HINT), UI_FONT_12,
-                UI_REGULAR);
-    const ui_rect_t keyboard = ui_rect(x + 20, 398, w - 40, 44);
-    ui_segment(ui, keyboard, flux_i18n(app->settings.lang, STR_OFF),
-               flux_i18n(app->settings.lang, STR_ON),
-               app->settings.flux_keyboard ? 1 : 0);
+    const ui_rect_t keyboard = settings_section(ui, 326,
+        s_tr(app, STR_FLUX_KEYBOARD), s_tr(app, STR_FLUX_KEYBOARD_HINT),
+        s_tr(app, STR_OFF), s_tr(app, STR_ON), app->settings.flux_keyboard ? 1 : 0);
     s_hit(app, ui_rect(keyboard.x, keyboard.y, keyboard.w / 2, keyboard.h),
           FLUX_ACT_FLUX_KB_OFF, 0U);
     s_hit(app, ui_rect(keyboard.x + keyboard.w / 2, keyboard.y, keyboard.w / 2,
                        keyboard.h), FLUX_ACT_FLUX_KB_ON, 0U);
 
     char version[64];
-    s_join3(version, sizeof(version), flux_i18n(app->settings.lang, STR_VERSION), " ",
-            FLUX_VERSION);
-    ui_text(ui, x, 468, version, UI_FONT_12, UI_BOLD);
+    s_join3(version, sizeof(version), s_tr(app, STR_VERSION), " ", FLUX_VERSION);
+    ui_text_fit(ui, UI_MARGIN, 470, ui->width - 2 * UI_MARGIN,
+                version, UI_FONT_12, UI_REGULAR);
 }
 
 static void draw_list_empty(flux_app_t *app, ui_icon_t icon, const char *title,
