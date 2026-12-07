@@ -385,16 +385,18 @@ static void draw_picker(flux_app_t *app)
         app->picker_kind == FLUX_PICK_ACCOUNT_RULE ?
         flux_i18n(app->settings.lang, STR_CHOOSE_ACCOUNT) :
         flux_i18n(app->settings.lang, STR_CHOOSE_ENTRY);
-    const ui_rect_t cancel = ui_rect(ui->width - 144, 12, 120, 40);
-    const ui_rect_t heading=ui_rect(UI_MARGIN,0,cancel.x-UI_MARGIN-12,56);
-    ui_font_t font=UI_FONT_24;
-    while(font>UI_FONT_12 && ui_text_width(ui,title,font,UI_BOLD)>heading.w)
-        font=(ui_font_t)(font-1);
-    ui_text_fit(ui,heading.x,ui_text_baseline(ui,heading,font,UI_BOLD),heading.w,
-                title,font,UI_BOLD);
-    ui_divider(ui,UI_MARGIN,UI_HEADER_H-4,ui->width-2*UI_MARGIN);
-    ui_button(ui, cancel, flux_i18n(app->settings.lang, STR_CANCEL), UI_BTN_SECONDARY);
-    s_hit(app, cancel, FLUX_ACT_PICK_CANCEL, 0U);
+    ui_rect_t header[2],heading[2];
+    const int header_sizes[]={0,2};
+    s_tracks(ui,ui_rect(UI_MARGIN,0,ui->width-2*UI_MARGIN,UI_HEADER_H),
+             true,0,0,2,header_sizes,header);
+    const int cancel_width=ui_text_width(ui,s_tr(app,STR_CANCEL),UI_FONT_12,UI_BOLD)+24;
+    const int heading_sizes[]={0,cancel_width};
+    s_tracks(ui,header[0],false,0,UI_GAP,2,heading_sizes,heading);
+    s_cell_text(ui,heading[0],title,UI_FONT_24,UI_BOLD,false);
+    const ui_rect_t cancel=ui_rect(heading[1].x,heading[1].y+(heading[1].h-40)/2,heading[1].w,40);
+    ui_fill(ui,header[1]);
+    ui_button(ui,cancel,s_tr(app,STR_CANCEL),UI_BTN_SECONDARY);
+    s_hit(app,cancel,FLUX_ACT_PICK_CANCEL,0U);
     if (app->picker_count == 0) {
         const bool account_picker = app->picker_kind == FLUX_PICK_ACCOUNT_TXN ||
             app->picker_kind == FLUX_PICK_ACCOUNT_SETTLE ||
@@ -420,22 +422,17 @@ static void draw_picker(flux_app_t *app)
         }
         const flux_pick_option_t *option = &app->picker[index];
         const ui_rect_t row = rows[i];
-        ui_divider(ui, row.x, row.y + row.h - 1, row.w);
-        const bool selected = option->id == app->picker_selected;
-        const bool has_sub = option->sub[0] != '\0';
-        const int text_width = row.w - (selected ? 80 : 32);
-        const int title_baseline = has_sub ? row.y + 30 :
-            ui_text_baseline(ui, row, UI_FONT_20, UI_BOLD);
-        ui_text_fit(ui, row.x + 16, title_baseline, text_width, option->label,
-                    UI_FONT_20, UI_BOLD);
-        if (has_sub) {
-            ui_text_fit(ui, row.x + 16, row.y + 54, text_width, option->sub,
-                        UI_FONT_12, UI_REGULAR);
-        }
-        if (selected) {
-            ui_icon(ui, UI_ICON_CHECK, ui_rect(row.x + row.w - 46, row.y + 22, 26, 26),
-                    false);
-        }
+        const bool selected=option->id==app->picker_selected;
+        const bool has_sub=option->sub[0]!=0;
+        ui_rect_t slots[3],head[2];
+        s_row_layout(ui,row,has_sub?1:0,slots);
+        if(selected){
+            const int widths[]={0,32};
+            s_tracks(ui,slots[0],false,0,UI_GAP,2,widths,head);
+            s_cell_text(ui,head[0],option->label,UI_FONT_20,UI_BOLD,false);
+            ui_icon(ui,UI_ICON_CHECK,ui_rect(head[1].x,head[1].y+(head[1].h-26)/2,26,26),false);
+        }else s_cell_text(ui,slots[0],option->label,UI_FONT_20,UI_BOLD,false);
+        if(has_sub) s_cell_text(ui,slots[1],option->sub,UI_FONT_12,UI_REGULAR,false);
         s_hit(app, row, FLUX_ACT_PICK_OPTION, option->id);
     }
     s_page_controls(app, app->picker_page, (uint8_t)pages, app->picker_count, per_page, FLUX_ACT_PICK_PREV,
