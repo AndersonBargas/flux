@@ -217,7 +217,7 @@ static void draw_accounts(flux_app_t *app)
                         FLUX_ACT_ADD_ACCOUNT);
         return;
     }
-    const int per_page = 4;
+    const int per_page = ui_page_capacity(ui->height, 82, 78);
     const int pages = (app->book.account_count + per_page - 1) / per_page;
     if (app->list_page >= pages) {
         app->list_page = (uint8_t)(pages - 1);
@@ -250,7 +250,7 @@ static void draw_accounts(flux_app_t *app)
                       balance, amount_font, UI_BOLD);
         s_hit(app, row, FLUX_ACT_ROW_ACCOUNT, account->id);
     }
-    s_page_controls(app, app->list_page, (uint8_t)pages, FLUX_ACT_PAGE_PREV,
+    s_page_controls(app, app->list_page, (uint8_t)pages, app->book.account_count, per_page, FLUX_ACT_PAGE_PREV,
                     FLUX_ACT_PAGE_NEXT);
 }
 
@@ -266,7 +266,7 @@ static void draw_entries(flux_app_t *app)
                         FLUX_ACT_ADD_ENTRY);
         return;
     }
-    const int per_page = 4;
+    const int per_page = ui_page_capacity(ui->height, 82, 78);
     const int pages = (app->book.entry_count + per_page - 1) / per_page;
     if (app->list_page >= pages) {
         app->list_page = (uint8_t)(pages - 1);
@@ -296,7 +296,7 @@ static void draw_entries(flux_app_t *app)
                 entry->flow == (uint8_t)FLUX_FLOW_IN);
         s_hit(app, row, FLUX_ACT_ROW_ENTRY, entry->id);
     }
-    s_page_controls(app, app->list_page, (uint8_t)pages, FLUX_ACT_PAGE_PREV,
+    s_page_controls(app, app->list_page, (uint8_t)pages, app->book.entry_count, per_page, FLUX_ACT_PAGE_PREV,
                     FLUX_ACT_PAGE_NEXT);
 }
 
@@ -321,7 +321,7 @@ static void draw_rules(flux_app_t *app, flux_flow_t flow)
                         has_entries ? FLUX_ACT_ADD_RULE : FLUX_ACT_ADD_ENTRY);
         return;
     }
-    const int per_page = 4;
+    const int per_page = ui_page_capacity(ui->height, 82, 80);
     const int pages = (count + per_page - 1) / per_page;
     if (app->list_page >= pages) {
         app->list_page = (uint8_t)(pages - 1);
@@ -375,7 +375,7 @@ static void draw_rules(flux_app_t *app, flux_flow_t flow)
                       UI_FONT_12, UI_REGULAR);
         s_hit(app, row, FLUX_ACT_ROW_RULE, rule->id);
     }
-    s_page_controls(app, app->list_page, (uint8_t)pages, FLUX_ACT_PAGE_PREV,
+    s_page_controls(app, app->list_page, (uint8_t)pages, count, per_page, FLUX_ACT_PAGE_PREV,
                     FLUX_ACT_PAGE_NEXT);
 }
 
@@ -690,7 +690,7 @@ static void draw_timeline(flux_app_t *app)
                       flux_i18n(app->settings.lang, STR_NEW_ENTRY), FLUX_ACT_HOME_NEW);
         return;
     }
-    const int per_page = 4;
+    const int per_page = ui_page_capacity(ui->height, 82, 84);
     const int pages = (app->book.txn_count + per_page - 1) / per_page;
     if (app->timeline_page >= pages) {
         app->timeline_page = (uint8_t)(pages - 1);
@@ -743,7 +743,7 @@ static void draw_timeline(flux_app_t *app)
                 UI_FONT_12, UI_BOLD);
         s_hit(app, row, FLUX_ACT_ROW_TXN, txn->id);
     }
-    s_page_controls(app, app->timeline_page, (uint8_t)pages, FLUX_ACT_PAGE_PREV,
+    s_page_controls(app, app->timeline_page, (uint8_t)pages, app->book.txn_count, per_page, FLUX_ACT_PAGE_PREV,
                     FLUX_ACT_PAGE_NEXT);
 }
 
@@ -777,7 +777,7 @@ static void draw_balance(flux_app_t *app)
     const int count_width = ui_text_width(ui, count_line, UI_FONT_12, UI_BOLD);
     ui_text(ui, total_card.x + total_card.w - count_width,
                      total_card.y + 82, count_line, UI_FONT_12, UI_BOLD);
-    const int per_page = 4;
+    const int per_page = ui_page_capacity(ui->height, 198, 58);
     const int pages = (app->book.account_count + per_page - 1) / per_page;
     if (app->balance_page >= pages) {
         app->balance_page = (uint8_t)(pages - 1);
@@ -803,7 +803,7 @@ static void draw_balance(flux_app_t *app)
         ui_text_right(ui, ui_rect(row.x + row.w - 240, row.y + 12, 224, 30), balance,
                       UI_FONT_20, UI_BOLD);
     }
-    s_page_controls(app, app->balance_page, (uint8_t)pages, FLUX_ACT_PAGE_PREV,
+    s_page_controls(app, app->balance_page, (uint8_t)pages, app->book.account_count, per_page, FLUX_ACT_PAGE_PREV,
                     FLUX_ACT_PAGE_NEXT);
     if (pages <= 1) {
         ui_text_centered(ui, ui_rect(0, 442, ui->width, 24),
@@ -836,7 +836,7 @@ static void draw_reminders(flux_app_t *app)
     }
     ui_text_fit(ui, UI_MARGIN, 86, ui->width - UI_MARGIN * 2, summary,
                 UI_FONT_16, UI_BOLD);
-    const int per_page = 3;
+    const int per_page = ui_page_capacity(ui->height, 96, 108);
     const int pages = (app->reminder_count + per_page - 1) / per_page;
     if (app->reminder_page >= pages) {
         app->reminder_page = (uint8_t)(pages - 1);
@@ -882,7 +882,7 @@ static void draw_reminders(flux_app_t *app)
         s_hit(app, ui_rect(row.x, row.y, row.w - 176, row.h), FLUX_ACT_ROW_REMINDER,
               reminder->rule_id);
     }
-    s_page_controls(app, app->reminder_page, (uint8_t)pages, FLUX_ACT_PAGE_PREV,
+    s_page_controls(app, app->reminder_page, (uint8_t)pages, app->reminder_count, per_page, FLUX_ACT_PAGE_PREV,
                     FLUX_ACT_PAGE_NEXT);
 }
 
