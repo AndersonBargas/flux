@@ -1250,7 +1250,7 @@ static void app_keypad_backspace(flux_app_t *app)
 static void app_change_page(flux_app_t *app, int delta)
 {
     int count = 0;
-    int per_page = ui_page_capacity(app->height,82,UI_ENTRY_STRIDE);
+    int per_page = ui_page_capacity(app->height,UI_LIST_TOP,UI_ENTRY_STRIDE);
     uint8_t *page = &app->list_page;
     if (app->modal == FLUX_MODAL_PICKER) {
         count = app->picker_count;
@@ -1262,7 +1262,7 @@ static void app_change_page(flux_app_t *app, int delta)
         page = &app->timeline_page;
     } else if (app->screen == FLUX_SCREEN_BALANCE) {
         count = app->book.account_count;
-        per_page = ui_page_capacity(app->height, 198, UI_ACCOUNT_STRIDE(app->width,app->height));
+        per_page = ui_page_capacity(app->height,UI_BALANCE_TOP, UI_ACCOUNT_STRIDE(app->width,app->height));
         page = &app->balance_page;
     } else if (app->screen == FLUX_SCREEN_REMINDERS) {
         count = app->reminder_count;
@@ -1270,15 +1270,15 @@ static void app_change_page(flux_app_t *app, int delta)
         page = &app->reminder_page;
     } else if (app->screen == FLUX_SCREEN_ACCOUNTS) {
         count = app->book.account_count;
-        per_page=ui_page_capacity(app->height,82,UI_ACCOUNT_STRIDE(app->width,app->height));
+        per_page=ui_page_capacity(app->height,UI_LIST_TOP,UI_ACCOUNT_STRIDE(app->width,app->height));
     } else if (app->screen == FLUX_SCREEN_ENTRIES) {
         count = app->book.entry_count;
     } else if (app->screen == FLUX_SCREEN_RULES_OUT) {
         count = flux_app_rule_count_for_flow(app, FLUX_FLOW_OUT);
-        per_page = ui_page_capacity(app->height, 82, UI_RULES_STRIDE(app->width,app->height));
+        per_page = ui_page_capacity(app->height,UI_LIST_TOP, UI_RULES_STRIDE(app->width,app->height));
     } else if (app->screen == FLUX_SCREEN_RULES_IN) {
         count = flux_app_rule_count_for_flow(app, FLUX_FLOW_IN);
-        per_page = ui_page_capacity(app->height, 82, UI_RULES_STRIDE(app->width,app->height));
+        per_page = ui_page_capacity(app->height,UI_LIST_TOP, UI_RULES_STRIDE(app->width,app->height));
     } else {
         return;
     }
