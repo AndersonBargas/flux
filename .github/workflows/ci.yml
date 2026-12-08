@@ -47,7 +47,20 @@ jobs:
           for frame in frames:
               with Image.open(frame) as image:
                   image.convert("1").save(dst / (frame.stem + ".png"))
-          print(f"Converted {len(frames)} native frames")
+          import json
+          import hashlib
+          records = [json.loads(line) for line in (src / "screen-audit.jsonl").read_text().splitlines()]
+          if len(records) != len(frames) or {r["file"] for r in records} != {f.stem + ".png" for f in frames}:
+              raise SystemExit("Screen audit matrix does not match native frames")
+          for record in records:
+              record["sha256"] = hashlib.sha256((dst / record["file"]).read_bytes()).hexdigest()
+          summary = {"frames": len(records), "layouts": sum(r["layouts"] for r in records),
+                     "fallbacks": sum(r["fallbacks"] for r in records),
+                     "activeTargets": sum(len(r["targets"]) for r in records),
+                     "smallTargets": sum(r["smallTargets"] for r in records),
+                     "preferredLogicalPixels": 80}
+          (dst / "screen-audit.json").write_text(json.dumps({"summary":summary,"frames":records}, indent=2))
+          print(json.dumps(summary))
           PY
 
       - name: Upload screen previews
@@ -55,7 +68,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: flux-native-previews
-          path: build-host/preview-png/*.png
+          path: |
+            build-host/preview-png/*.png
+            build-host/preview-png/screen-audit.json
           if-no-files-found: error
           retention-days: 14
 
