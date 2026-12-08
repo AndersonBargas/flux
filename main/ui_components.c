@@ -154,11 +154,11 @@ bool ui_layout_pagination(ui_t *ui,ui_pagination_geometry_t *out)
     const int range_h=ui_font_height(ui,UI_TYPE_CAPTION,UI_REGULAR);
     const ui_layout_node_t nodes[]={
         {.parent=-1,.gap=UI_SPACE_8,.center_y=true},
-        {.parent=0,.width=button_w,.height=UI_HEADER_H},
+        {.parent=0,.width=button_w,.height=UI_TOUCH_PREFERRED},
         {.parent=0,.height=page_h+range_h+UI_SPACE_4,.vertical=true,.gap=UI_SPACE_4},
         {.parent=2,.height=page_h},
         {.parent=2,.height=range_h},
-        {.parent=0,.width=button_w,.height=UI_HEADER_H}
+        {.parent=0,.width=button_w,.height=UI_TOUCH_PREFERRED}
     };
     ui_rect_t b[N(nodes)];
     if(!ui_component_layout(ui,area,nodes,N(nodes),b))return false;
@@ -259,11 +259,11 @@ bool ui_layout_stepper(ui_t *ui,ui_rect_t area,ui_stepper_geometry_t *out)
     *out=(ui_stepper_geometry_t){0};
     const ui_layout_node_t nodes[]={
         {.parent=-1,.gap=UI_GAP},
-        {.parent=0,.width=UI_HEADER_H},
+        {.parent=0,.width=UI_TOUCH_PREFERRED},
         {.parent=0,.vertical=true,.gap=UI_SPACE_6},
         {.parent=2},
         {.parent=2,.height=UI_RULE},
-        {.parent=0,.width=UI_HEADER_H}
+        {.parent=0,.width=UI_TOUCH_PREFERRED}
     };
     ui_rect_t b[N(nodes)];
     if(!ui_component_layout(ui,area,nodes,N(nodes),b))return false;
@@ -318,7 +318,7 @@ ui_segment_geometry_t ui_settings_section(ui_t *ui,ui_rect_t area,const char *ti
                                          const char *hint,const char *left,const char *right,int selected)
 {
     const int title_h=ui_font_height(ui,UI_TYPE_BODY_STRONG,UI_BOLD);
-    const int control_h=area.h>=200?UI_TOUCH_PREFERRED:area.h>140?UI_CONTROL_H:44;
+    const int control_h=area.h>=160?UI_TOUCH_PREFERRED:area.h>140?UI_CONTROL_H:44;
     const ui_layout_node_t nodes[]={
         {.parent=-1,.vertical=true,.gap=UI_SPACE_6},
         {.parent=0,.height=title_h},
