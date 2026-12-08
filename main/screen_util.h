@@ -150,30 +150,41 @@ static inline void s_money_text(const flux_app_t *app, int64_t cents, bool sign,
     flux_money_format(cents, app->settings.lang, app->settings.currency, out, capacity);
 }
 
+/* Header targets own the full empty gutter beside the title. The visible
+ * glyph and action face stay unchanged; no hit crosses the divider or title. */
+static inline ui_rect_t s_header_touch(const ui_t *ui,bool action)
+{
+    const ui_rect_t face=action?ui->header_action:ui->header_back;
+    if(face.w<=0||face.h<=0)return face;
+    const int x=action?ui->header_title.x+ui->header_title.w:0;
+    const int right=action?ui->width:ui->header_title.x;
+    return ui_rect(x,0,right-x,ui->header_divider.y);
+}
+
 static inline void s_header(flux_app_t *app, const char *title, bool back)
 {
     ui_header(&app->ui, title, back, false);
     if (back) {
-        s_hit(app, app->ui.header_back, FLUX_ACT_BACK, 0U);
+        s_hit(app,s_header_touch(&app->ui,false),FLUX_ACT_BACK,0U);
     }
 }
 
 static inline void s_header_add(flux_app_t *app, const char *title, flux_action_t action)
 {
     ui_header(&app->ui,title,true,true);
-    s_hit(app,app->ui.header_back,FLUX_ACT_BACK,0U);
+    s_hit(app,s_header_touch(&app->ui,false),FLUX_ACT_BACK,0U);
     const ui_rect_t rect = app->ui.header_action;
     ui_icon_button(&app->ui, rect, UI_ICON_PLUS, true);
-    s_hit(app, rect, action, 0U);
+    s_hit(app,s_header_touch(&app->ui,true),action,0U);
 }
 
 static inline void s_header_delete(flux_app_t *app, const char *title)
 {
     ui_header(&app->ui,title,true,true);
-    s_hit(app,app->ui.header_back,FLUX_ACT_BACK,0U);
+    s_hit(app,s_header_touch(&app->ui,false),FLUX_ACT_BACK,0U);
     const ui_rect_t rect = app->ui.header_action;
     ui_icon_button(&app->ui, rect, UI_ICON_TRASH, false);
-    s_hit(app, rect, FLUX_ACT_DELETE, 0U);
+    s_hit(app,s_header_touch(&app->ui,true),FLUX_ACT_DELETE,0U);
 }
 
 static inline void s_page_controls(flux_app_t *app,uint8_t page,uint8_t pages,
