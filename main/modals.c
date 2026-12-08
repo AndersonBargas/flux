@@ -359,7 +359,7 @@ static void draw_date_picker(flux_app_t *app)
         title=b[2];month_area=b[3];nav[0]=b[5];nav[1]=b[8];nav[2]=b[9];nav[3]=b[6];
         today_button=b[11];cancel=b[12];weekday_area=b[14];grid=b[15];
     }
-    ui_label_box(ui,title,s_tr(app,STR_CHOOSE_DATE),UI_TYPE_BODY_STRONG,UI_BOLD,false,true,false);
+    ui_label_box(ui,title,s_tr(app,portrait?STR_CHOOSE_DATE:STR_DATE),UI_TYPE_BODY_STRONG,UI_BOLD,false,true,false);
     key_button(app,nav[0],"<<",FLUX_ACT_DATE_PREV_YEAR,0U,false,false);
     ui_icon_button(ui,nav[1],UI_ICON_LEFT,false);s_hit(app,nav[1],FLUX_ACT_DATE_PREV_MONTH,0U);
     ui_icon_button(ui,nav[2],UI_ICON_RIGHT,false);s_hit(app,nav[2],FLUX_ACT_DATE_NEXT_MONTH,0U);
