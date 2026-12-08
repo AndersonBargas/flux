@@ -27,21 +27,26 @@ static void draw_keyboard(flux_app_t *app)
     ui_t *ui = &app->ui;
     modal_blocker(app);
     const bool portrait=ui->height>ui->width;
-    const int sheet_h = portrait?520:316;
-    const ui_rect_t sheet = ui_sheet_rect(ui, sheet_h);
-    s_fill_white(ui, sheet);
-    ui_line(ui, 0, sheet.y, ui->width, sheet.y, 3);
+    /* Dedicated edit surface: never leave a partially occluded form visible.
+     * Context and live value remain at the top of the screen. */
+    const ui_rect_t sheet=ui_rect(0,0,ui->width,ui->height);
+    s_fill_white(ui,sheet);
+    const ui_layout_node_t nodes[]={
+        {.parent=-1,.vertical=true,.pad_x=UI_SPACE_12,.pad_y=UI_SPACE_12,.gap=UI_SPACE_12},
+        {.parent=0,.height=portrait?104:84},
+        {.parent=0}
+    };
+    ui_rect_t b[3];
+    if(!ui_component_layout(ui,sheet,nodes,3,b))return;
     ui_editor_geometry_t editor;
-    if(!ui_layout_editor(ui,ui_rect(UI_MARGIN,sheet.y+UI_RULE,
-                                   ui->width-2*UI_MARGIN,78),true,&editor))return;
+    if(!ui_layout_editor(ui,b[1],true,&editor))return;
     ui_label_box(ui,editor.label,app->edit_label,UI_TYPE_CAPTION,UI_BOLD,false,false,false);
     ui_editor_value(ui,editor.value,app->edit_text);
     key_button(app,editor.action,s_tr(app,STR_DONE),FLUX_ACT_KB_DONE,0U,true,false);
     ui_fill(ui,editor.rule);
 
     ui_rect_t rows[8], keys0[10], keys1[10], keys2[10], actions[5];
-    s_layout(ui,ui_rect(10,sheet.y+82,ui->width-20,sheet.h-100),
-             portrait?8:4,1,NULL,8,rows);
+    s_layout(ui,b[2],portrait?8:4,1,NULL,UI_SPACE_8,rows);
     const int n0=app->keyboard_page==FLUX_KEYBOARD_ACCENTS?7:10;
     const int n1=app->keyboard_page==FLUX_KEYBOARD_ACCENTS?7:9;
     const int n2=app->keyboard_page==FLUX_KEYBOARD_LETTERS?9:
@@ -373,18 +378,10 @@ static void draw_picker(flux_app_t *app)
         app->picker_kind == FLUX_PICK_ACCOUNT_RULE ?
         flux_i18n(app->settings.lang, STR_CHOOSE_ACCOUNT) :
         flux_i18n(app->settings.lang, STR_CHOOSE_ENTRY);
-    ui_rect_t header[2],heading[2];
-    const int header_sizes[]={0,2};
-    s_tracks(ui,ui_rect(UI_MARGIN,0,ui->width-2*UI_MARGIN,UI_HEADER_H),
-             true,0,0,2,header_sizes,header);
-    const int cancel_width=ui_text_width(ui,s_tr(app,STR_CANCEL),UI_FONT_12,UI_BOLD)+24;
-    const int heading_sizes[]={0,cancel_width};
-    s_tracks(ui,header[0],false,0,UI_GAP,2,heading_sizes,heading);
-    s_cell_text(ui,heading[0],title,UI_FONT_24,UI_BOLD,false);
-    const ui_rect_t cancel=ui_rect(heading[1].x,heading[1].y+(heading[1].h-40)/2,heading[1].w,40);
-    ui_fill(ui,header[1]);
-    ui_button(ui,cancel,s_tr(app,STR_CANCEL),UI_BTN_SECONDARY);
-    s_hit(app,cancel,FLUX_ACT_PICK_CANCEL,0U);
+    /* Reuse the normal optical header; back is the cancel action.
+     * A full-width title is preferable to a second textual action. */
+    ui_header(ui,title,true,false);
+    s_hit(app,ui->header_back,FLUX_ACT_PICK_CANCEL,0U);
     if (app->picker_count == 0) {
         const bool account_picker = app->picker_kind == FLUX_PICK_ACCOUNT_TXN ||
             app->picker_kind == FLUX_PICK_ACCOUNT_SETTLE ||
@@ -398,11 +395,12 @@ static void draw_picker(flux_app_t *app)
                       NULL, FLUX_ACT_NONE);
         return;
     }
-    const int per_page = ui_page_capacity(ui->height, 80, 80);
+    const int stride=UI_PICKER_STRIDE(ui->width,ui->height);
+    const int per_page=ui_page_capacity(ui->height,UI_PICKER_TOP,stride);
     const int pages = (app->picker_count + per_page - 1) / per_page;
     if (app->picker_page >= pages) app->picker_page = (uint8_t)(pages - 1);
     ui_rect_t rows[32];
-    s_list_layout(ui,80,80,per_page,rows);
+    s_list_layout(ui,UI_PICKER_TOP,stride,per_page,rows);
     for (int i = 0; i < per_page; i++) {
         const int index = (int)app->picker_page * per_page + i;
         if (index >= app->picker_count) {
