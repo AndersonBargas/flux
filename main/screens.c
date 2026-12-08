@@ -145,7 +145,7 @@ static bool account_row(flux_app_t *app,ui_rect_t row,const flux_account_t *acco
         font=(ui_font_t)(font-1);
     const int amount_w=ui_text_width(ui,balance,font,UI_BOLD);
     ui_layout_node_t n[8]={
-        {.parent=-1,.vertical=true,.gap=UI_SPACE_4},
+        {.parent=-1,.vertical=true,.gap=UI_SPACE_4,.pad_y=portrait?UI_SPACE_4:0},
         {.parent=0,.gap=UI_SPACE_8},
         {.parent=1},
         {.parent=1,.width=amount_w},
@@ -292,13 +292,33 @@ static void draw_rules(flux_app_t *app, flux_flow_t flow)
         }
         const ui_rect_t row = rows[i];
         ui_rect_t slots[6],head[2];
-        s_row_layout(ui,row,portrait?(rule->shift_business_day?4:3):2,slots);
+        if(portrait){
+            const int meta=ui_font_height(ui,UI_TYPE_CAPTION,UI_REGULAR);
+            const int title_h=ui_font_height(ui,UI_TYPE_BODY_STRONG,UI_BOLD);
+            const ui_layout_node_t n[]={
+                {.parent=-1,.vertical=true,.gap=UI_SPACE_4,.pad_y=UI_SPACE_4},
+                {.parent=0,.vertical=true,.pad_x=UI_SPACE_12,.gap=UI_SPACE_2},
+                {.parent=1,.height=title_h},
+                {.parent=1},
+                {.parent=1,.height=meta},
+                {.parent=1,.height=meta},
+                {.parent=1,.height=meta},
+                {.parent=0,.height=UI_RULE}
+            };
+            ui_layout_node_t nodes[8];
+            for(int k=0;k<8;++k)nodes[k]=n[k];
+            const int used=rule->shift_business_day?8:7;
+            if(!rule->shift_business_day)nodes[6]=nodes[7];
+            ui_rect_t b[8];
+            if(!ui_component_layout(ui,row,nodes,used,b))continue;
+            for(int k=2;k<used;++k)slots[k-2]=b[k];
+        }else s_row_layout(ui,row,2,slots);
         char amount[48];
         if(entry->has_amount) s_money_text(app,entry->amount_cents,false,amount,sizeof(amount));
         else flux_str_copy(amount,sizeof(amount),s_tr(app,STR_NO_AMOUNT));
         if(portrait){
             s_cell_text(ui,slots[0],entry->name,UI_FONT_20,UI_BOLD,false);
-            s_cell_text(ui,slots[1],amount,UI_FONT_16,UI_BOLD,true);
+            s_cell_text(ui,slots[1],amount,entry->has_amount?UI_TYPE_HEADLINE:UI_TYPE_CAPTION,UI_BOLD,true);
         }else{
             ui_font_t font=UI_FONT_20;
             while(font>UI_FONT_12 && (ui_text_width(ui,amount,font,UI_BOLD)>slots[0].w/2 ||
@@ -707,7 +727,7 @@ static void draw_timeline(flux_app_t *app)
         const ui_weight_t status_weight=txn->settled?UI_REGULAR:UI_BOLD;
         const int status_w=ui_text_width(ui,status,UI_TYPE_CAPTION,status_weight);
         ui_layout_node_t n[16]={
-            {.parent=-1,.vertical=true,.gap=UI_SPACE_4},
+            {.parent=-1,.vertical=true,.gap=UI_SPACE_4,.pad_y=portrait?UI_SPACE_4:0},
             {.parent=0,.gap=UI_SPACE_8},
             {.parent=1,.width=date_w,.vertical=true,.gap=UI_SPACE_2,.center_y=true},
             {.parent=2,.height=ui_font_height(ui,date_font,UI_BOLD)},
