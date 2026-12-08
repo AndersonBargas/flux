@@ -315,46 +315,66 @@ static void draw_date_picker(flux_app_t *app)
     ui_t *ui = &app->ui;
     modal_blocker(app);
     const bool portrait=ui->height>ui->width;
-    const ui_rect_t card=ui_dialog_rect(ui,portrait?ui->width-2*UI_SPACE_8:704,portrait?ui->height-2*UI_SPACE_16:424);
+    const ui_rect_t card=ui_rect(UI_SPACE_8,UI_SPACE_8,ui->width-2*UI_SPACE_8,ui->height-2*UI_SPACE_8);
     s_fill_white(ui,ui_rect(0,0,ui->width,ui->height));
-    ui_frame_round(ui,card,UI_RADIUS,UI_RULE);
-    const int pad=portrait?UI_SPACE_12:UI_SPACE_20;
     const int title_h=ui_font_height(ui,UI_TYPE_BODY_STRONG,UI_BOLD);
     const int weekday_h=ui_font_height(ui,UI_TYPE_CAPTION,UI_BOLD);
-    const ui_layout_node_t nodes[]={
-        {.parent=-1,.vertical=true,.pad_x=pad,.pad_y=UI_SPACE_12,.gap=UI_SPACE_6},
-        {.parent=0,.height=title_h},
-        {.parent=0,.height=portrait?64:40,.gap=UI_SPACE_8,.center_y=true},
-        {.parent=2},
-        {.parent=2},
-        {.parent=0,.height=title_h},
-        {.parent=2},
-        {.parent=2},
-        {.parent=0,.height=weekday_h},
-        {.parent=0},
-        {.parent=0,.height=portrait?80:48,.gap=UI_GAP},
-        {.parent=10},
-        {.parent=10}
-    };
-    ui_rect_t b[13];
-    if(!ui_component_layout(ui,card,nodes,13,b))return;
-    ui_label_box(ui,b[1],s_tr(app,STR_CHOOSE_DATE),UI_TYPE_BODY_STRONG,UI_BOLD,false,true,false);
-    key_button(app,b[3],"<<",FLUX_ACT_DATE_PREV_YEAR,0U,false,false);
-    ui_icon_button(ui,b[4],UI_ICON_LEFT,false);s_hit(app,b[4],FLUX_ACT_DATE_PREV_MONTH,0U);
-    ui_icon_button(ui,b[6],UI_ICON_RIGHT,false);s_hit(app,b[6],FLUX_ACT_DATE_NEXT_MONTH,0U);
-    key_button(app,b[7],">>",FLUX_ACT_DATE_NEXT_YEAR,0U,false,false);
+    ui_rect_t title,month_area,nav[4],weekday_area,grid,today_button,cancel;
+    if(portrait){
+        const ui_layout_node_t nodes[]={
+            {.parent=-1,.vertical=true,.pad_x=UI_SPACE_4,.pad_y=UI_SPACE_8,.gap=UI_SPACE_6},
+            {.parent=0,.height=title_h},
+            {.parent=0,.height=80,.gap=UI_SPACE_4},
+            {.parent=2},{.parent=2},
+            {.parent=0,.height=title_h+UI_SPACE_8},
+            {.parent=2},{.parent=2},
+            {.parent=0,.height=weekday_h},
+            {.parent=0},
+            {.parent=0,.height=80,.gap=UI_SPACE_8},
+            {.parent=10},{.parent=10}
+        };
+        ui_rect_t b[13];
+        if(!ui_component_layout(ui,card,nodes,13,b))return;
+        title=b[1];month_area=b[5];nav[0]=b[3];nav[1]=b[4];nav[2]=b[6];nav[3]=b[7];
+        weekday_area=b[8];grid=b[9];today_button=b[11];cancel=b[12];
+    }else{
+        const ui_layout_node_t nodes[]={
+            {.parent=-1,.gap=UI_SPACE_12},
+            {.parent=0,.width=200,.vertical=true,.gap=UI_SPACE_6},
+            {.parent=1,.height=title_h},
+            {.parent=1,.height=64},
+            {.parent=1,.height=80,.gap=UI_SPACE_4},
+            {.parent=4},{.parent=4},
+            {.parent=1,.height=80,.gap=UI_SPACE_4},
+            {.parent=7},{.parent=7},
+            {.parent=1},
+            {.parent=1,.height=80},
+            {.parent=1,.height=80},
+            {.parent=0,.vertical=true,.gap=UI_SPACE_4},
+            {.parent=13,.height=weekday_h},
+            {.parent=13}
+        };
+        ui_rect_t b[16];
+        if(!ui_component_layout(ui,card,nodes,16,b))return;
+        title=b[2];month_area=b[3];nav[0]=b[5];nav[1]=b[8];nav[2]=b[9];nav[3]=b[6];
+        today_button=b[11];cancel=b[12];weekday_area=b[14];grid=b[15];
+    }
+    ui_label_box(ui,title,s_tr(app,STR_CHOOSE_DATE),UI_TYPE_BODY_STRONG,UI_BOLD,false,true,false);
+    key_button(app,nav[0],"<<",FLUX_ACT_DATE_PREV_YEAR,0U,false,false);
+    ui_icon_button(ui,nav[1],UI_ICON_LEFT,false);s_hit(app,nav[1],FLUX_ACT_DATE_PREV_MONTH,0U);
+    ui_icon_button(ui,nav[2],UI_ICON_RIGHT,false);s_hit(app,nav[2],FLUX_ACT_DATE_NEXT_MONTH,0U);
+    key_button(app,nav[3],">>",FLUX_ACT_DATE_NEXT_YEAR,0U,false,false);
     char year[8],month[48];
     s_int_text(app->date_view.year,year,sizeof(year));
     s_join3(month,sizeof(month),flux_i18n_month_long(app->settings.lang,app->date_view.month)," ",year);
-    ui_control_label(ui,b[5],month,UI_TYPE_BODY_STRONG,UI_BOLD,false);
+    ui_control_label(ui,month_area,month,UI_TYPE_BODY_STRONG,UI_BOLD,false);
     ui_rect_t weekdays[7],cells[42];
-    s_layout(ui,b[8],1,7,NULL,UI_SPACE_2,weekdays);
+    s_layout(ui,weekday_area,1,7,NULL,UI_SPACE_2,weekdays);
     const flux_date_t first=flux_date_make(app->date_view.year,app->date_view.month,1);
     const int first_weekday=flux_date_weekday(first);
     const int days=flux_days_in_month(app->date_view.year,app->date_view.month);
-    /* Keep a five-week minimum; only allocate a sixth when the month needs it. */
     const int week_count=first_weekday+days>35?6:5;
-    s_layout(ui,b[9],week_count,7,NULL,UI_SPACE_2,cells);
+    s_layout(ui,grid,week_count,7,NULL,UI_SPACE_2,cells);
     const char *en[]={"Sun","Mon","Tue","Wed","Thu","Fri","Sat"};
     const char *pt[]={"Dom","Seg","Ter","Qua","Qui","Sex","Sáb"};
     const char *en_short[]={"Su","Mo","Tu","We","Th","Fr","Sa"};
@@ -390,7 +410,6 @@ static void draw_date_picker(flux_app_t *app)
         }
         s_hit(app, cell, FLUX_ACT_DATE_DAY, (uint16_t)day);
     }
-    const ui_rect_t today_button=b[11],cancel=b[12];
     ui_button(ui, today_button, flux_i18n(app->settings.lang, STR_TODAY),
               UI_BTN_SECONDARY);
     ui_button(ui, cancel, flux_i18n(app->settings.lang, STR_CANCEL), UI_BTN_SECONDARY);
