@@ -81,6 +81,22 @@ static void audit_layout(const char *name)
                 name,app.width,app.height,app.ui_scale,app.ui.clay_layouts,app.ui.clay_fallbacks);
         exit(1);
     }
+    /* Active controls must be disjoint. A modal blocker intentionally covers
+     * the screen; underlying controls cannot receive touches. */
+    int first=0;
+    for(int i=0;i<app.hit_count;++i)
+        if(app.hits[i].action==FLUX_ACT_MODAL_BLOCK)first=i+1;
+    for(int i=first;i<app.hit_count;++i){
+        const ui_rect_t a=app.hits[i].rect;
+        for(int j=first;j<i;++j){
+            const ui_rect_t b=app.hits[j].rect;
+            if(a.x<b.x+b.w && b.x<a.x+a.w && a.y<b.y+b.h && b.y<a.y+a.h){
+                fprintf(stderr,"%s %dx%d scale=%d: overlapping active hits %d/%d actions %d/%d\n",
+                        name,app.width,app.height,app.ui_scale,i,j,app.hits[i].action,app.hits[j].action);
+                exit(1);
+            }
+        }
+    }
     for(int i=0;i<app.hit_count;++i){
         const ui_rect_t r=app.hits[i].rect;
         if(r.x<0 || r.y<0 || r.w<=0 || r.h<=0 || r.x+r.w>app.width || r.y+r.h>app.height){
