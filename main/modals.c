@@ -298,7 +298,7 @@ static void draw_date_picker(flux_app_t *app)
     const ui_layout_node_t nodes[]={
         {.parent=-1,.vertical=true,.pad_x=pad,.pad_y=UI_SPACE_12,.gap=UI_SPACE_6},
         {.parent=0,.height=title_h},
-        {.parent=0,.height=40,.gap=UI_SPACE_8,.center_y=true},
+        {.parent=0,.height=portrait?64:40,.gap=UI_SPACE_8,.center_y=true},
         {.parent=2},
         {.parent=2},
         {.parent=0,.height=title_h},
@@ -306,7 +306,7 @@ static void draw_date_picker(flux_app_t *app)
         {.parent=2},
         {.parent=0,.height=weekday_h},
         {.parent=0},
-        {.parent=0,.height=48,.gap=UI_GAP},
+        {.parent=0,.height=portrait?80:48,.gap=UI_GAP},
         {.parent=10},
         {.parent=10}
     };
@@ -323,7 +323,12 @@ static void draw_date_picker(flux_app_t *app)
     ui_control_label(ui,b[5],month,UI_TYPE_BODY_STRONG,UI_BOLD,false);
     ui_rect_t weekdays[7],cells[42];
     s_layout(ui,b[8],1,7,NULL,UI_SPACE_2,weekdays);
-    s_layout(ui,b[9],6,7,NULL,UI_SPACE_2,cells);
+    const flux_date_t first=flux_date_make(app->date_view.year,app->date_view.month,1);
+    const int first_weekday=flux_date_weekday(first);
+    const int days=flux_days_in_month(app->date_view.year,app->date_view.month);
+    /* Keep a five-week minimum; only allocate a sixth when the month needs it. */
+    const int week_count=first_weekday+days>35?6:5;
+    s_layout(ui,b[9],week_count,7,NULL,UI_SPACE_2,cells);
     const char *en[]={"Sun","Mon","Tue","Wed","Thu","Fri","Sat"};
     const char *pt[]={"Dom","Seg","Ter","Qua","Qui","Sex","Sáb"};
     const char *en_short[]={"Su","Mo","Tu","We","Th","Fr","Sa"};
@@ -337,9 +342,6 @@ static void draw_date_picker(flux_app_t *app)
     if(compact_names)names=portuguese?pt_short:en_short;
     for(int weekday=0;weekday<7;++weekday)
         ui_label_box(ui,weekdays[weekday],names[weekday],UI_TYPE_CAPTION,UI_BOLD,false,true,false);
-    const flux_date_t first = flux_date_make(app->date_view.year, app->date_view.month, 1);
-    const int first_weekday = flux_date_weekday(first);
-    const int days = flux_days_in_month(app->date_view.year, app->date_view.month);
     for (int day = 1; day <= days; day++) {
         const int slot = first_weekday + day - 1;
         const int col = slot % 7;
@@ -353,12 +355,12 @@ static void draw_date_picker(flux_app_t *app)
         s_int_text(day, text, sizeof(text));
         if (selected) {
             ui_fill_round(ui, cell, UI_RADIUS);
-            ui_inverted_text_centered(ui, cell, text, UI_FONT_16, UI_BOLD);
+            ui_label_box(ui,cell,text,UI_TYPE_BODY_STRONG,UI_BOLD,false,true,true);
         } else {
             if (today) {
                 ui_frame_round(ui, cell, 8, 2);
             }
-            ui_text_centered(ui, cell, text, UI_FONT_16, today ? UI_BOLD : UI_REGULAR);
+            ui_label_box(ui,cell,text,UI_TYPE_BODY_STRONG,today?UI_BOLD:UI_REGULAR,false,true,false);
         }
         s_hit(app, cell, FLUX_ACT_DATE_DAY, (uint16_t)day);
     }
