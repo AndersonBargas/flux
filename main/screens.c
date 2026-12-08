@@ -312,6 +312,7 @@ static void draw_rules(flux_app_t *app, flux_flow_t flow)
             ui_rect_t b[8];
             if(!ui_component_layout(ui,row,nodes,used,b))continue;
             for(int k=2;k<used;++k)slots[k-2]=b[k];
+            ui_fill(ui,b[used-1]);
         }else s_row_layout(ui,row,2,slots);
         char amount[48];
         if(entry->has_amount) s_money_text(app,entry->amount_cents,false,amount,sizeof(amount));
