@@ -907,36 +907,46 @@ static void draw_reminders(flux_app_t *app)
                 " · ",reminder->shift_business_day?s_tr(app,reminder->flow==(uint8_t)FLUX_FLOW_IN?
                 STR_SHIFT_IN_SHORT:STR_SHIFT_OUT_SHORT):flux_i18n_flow(app->settings.lang,(flux_flow_t)reminder->flow));
         const int meta=ui_font_height(ui,UI_TYPE_CAPTION,UI_REGULAR);
-        const ui_font_t font=amount_font_for(ui,amount,portrait?row.w:row.w/2,UI_TYPE_BODY_STRONG);
+        const ui_font_t font=amount_font_for(ui,amount,row.w/2,UI_TYPE_BODY_STRONG);
         const int amount_w=ui_text_width(ui,amount,font,UI_BOLD);
+        const char *account_name=account?account->name:s_tr(app,STR_AT_CONFIRMATION);
+        const char *kind=reminder->shift_business_day?s_tr(app,reminder->flow==(uint8_t)FLUX_FLOW_IN?
+                STR_SHIFT_IN_SHORT:STR_SHIFT_OUT_SHORT):flux_i18n_flow(app->settings.lang,(flux_flow_t)reminder->flow);
         ui_layout_node_t n[10]={
             {.parent=-1,.vertical=true,.gap=UI_SPACE_4},
-            {.parent=0,.height=0,.vertical=portrait,.gap=UI_SPACE_4},
+            {.parent=0,.gap=UI_SPACE_4,.center_y=true},
             {.parent=1},
-            {.parent=0,.height=portrait?meta:48,.gap=UI_GAP},
-            {.parent=3},
-            {.parent=0,.height=UI_RULE}
         };
-        int count=6,button_id,amount_id=-1;
+        int count=3,amount_id=-1,detail_id,kind_id=-1,button_id,rule_id;
         if(reminder->has_amount){
             amount_id=count++;
-            n[amount_id]=(ui_layout_node_t){.parent=1,.width=portrait?0:amount_w};
+            n[amount_id]=(ui_layout_node_t){.parent=1,.width=amount_w};
         }
-        button_id=count++;
-        n[button_id]=(ui_layout_node_t){.parent=portrait?0:3,.width=portrait?0:184,.height=portrait?48:0};
-        /* Reserve the last root child for the separator in both orientations. */
         if(portrait){
-            n[5]=n[button_id];
-            button_id=5;
-            n[count-1]=(ui_layout_node_t){.parent=0,.height=UI_RULE};
+            detail_id=count++;
+            n[detail_id]=(ui_layout_node_t){.parent=0,.height=meta};
+            kind_id=count++;
+            n[kind_id]=(ui_layout_node_t){.parent=0,.height=meta};
+            button_id=count++;
+            n[button_id]=(ui_layout_node_t){.parent=0,.height=40};
+        }else{
+            const int foot=count++;
+            n[foot]=(ui_layout_node_t){.parent=0,.height=48,.gap=UI_GAP,.center_y=true};
+            detail_id=count++;
+            n[detail_id]=(ui_layout_node_t){.parent=foot};
+            button_id=count++;
+            n[button_id]=(ui_layout_node_t){.parent=foot,.width=184};
         }
+        rule_id=count++;
+        n[rule_id]=(ui_layout_node_t){.parent=0,.height=UI_RULE};
         ui_rect_t b[10];
         if(!ui_component_layout(ui,row,n,count,b))continue;
         ui_label_box(ui,b[2],reminder->name,UI_TYPE_BODY_STRONG,UI_BOLD,false,false,false);
         if(amount_id>=0)ui_label_box(ui,b[amount_id],amount,font,UI_BOLD,true,false,false);
-        ui_label_box(ui,b[4],detail,UI_TYPE_CAPTION,UI_REGULAR,false,false,false);
+        ui_label_box(ui,b[detail_id],portrait?account_name:detail,UI_TYPE_CAPTION,UI_REGULAR,false,false,false);
+        if(kind_id>=0)ui_label_box(ui,b[kind_id],kind,UI_TYPE_CAPTION,UI_REGULAR,false,false,false);
         ui_button(ui,b[button_id],s_tr(app,STR_MARK_DONE),UI_BTN_PRIMARY);
-        ui_fill(ui,b[portrait?count-1:5]);
+        ui_fill(ui,b[rule_id]);
         s_hit(app,row,FLUX_ACT_ROW_REMINDER,reminder->rule_id);
     }
     s_page_controls(app, app->reminder_page, (uint8_t)pages, app->reminder_count, per_page, FLUX_ACT_PAGE_PREV,
