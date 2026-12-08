@@ -296,6 +296,12 @@ int main(int argc, char **argv)
     render("16-keypad");
     flux_app_date_edit(&app, FLUX_FIELD_TXN_DATE);
     render("17-date");
+    /* August 2026 begins on Saturday and needs six calendar rows. */
+    app.date_view=flux_date_make(2026,8,1);
+    render("17b-date-six-weeks");
+    flux_app_open_account_form(&app,app.book.accounts[0].id);
+    flux_app_amount_edit(&app,FLUX_FIELD_ACCOUNT_INITIAL);
+    render("16b-keypad-signed");
     flux_app_open_txn_detail(&app, app.book.txns[0].id);
     render("18-txn-detail");
     app.confirm=FLUX_CONFIRM_DELETE_TXN;
