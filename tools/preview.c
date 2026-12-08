@@ -98,6 +98,37 @@ static void audit_layout(const char *name)
     int first=0;
     for(int i=0;i<app.hit_count;++i)
         if(app.hits[i].action==FLUX_ACT_MODAL_BLOCK)first=i+1;
+    if(app.modal==FLUX_MODAL_AMOUNT){
+        const int expected=app.edit_sign?16:15;
+        if(app.hit_count-first!=expected){
+            fprintf(stderr,"%s: monetary keypad has %d targets, expected %d\n",name,app.hit_count-first,expected);
+            exit(1);
+        }
+        for(int i=first;i<app.hit_count;++i){
+            const ui_rect_t r=app.hits[i].rect;
+            if(r.w<UI_TOUCH_PREFERRED||r.h<UI_TOUCH_PREFERRED){
+                fprintf(stderr,"%s: monetary keypad target below preferred size: %dx%d\n",name,r.w,r.h);
+                exit(1);
+            }
+        }
+    }
+    if(app.modal==FLUX_MODAL_DATE){
+        const int days=flux_days_in_month(app.date_view.year,app.date_view.month);
+        unsigned long long seen=0;
+        for(int i=first;i<app.hit_count;++i){
+            if(app.hits[i].action!=FLUX_ACT_DATE_DAY)continue;
+            const int day=app.hits[i].id;
+            if(day<1||day>days||(seen&(1ULL<<(day-1)))){
+                fprintf(stderr,"%s: invalid or duplicated calendar day %d\n",name,day);
+                exit(1);
+            }
+            seen|=1ULL<<(day-1);
+        }
+        if(seen!=((1ULL<<days)-1ULL)){
+            fprintf(stderr,"%s: calendar has missing day targets\n",name);
+            exit(1);
+        }
+    }
     for(int i=first;i<app.hit_count;++i){
         const ui_rect_t a=app.hits[i].rect;
         for(int j=first;j<i;++j){
