@@ -400,8 +400,8 @@ void ui_inverted_text_centered(ui_t *ui, ui_rect_t rect, const char *text,
                                ui_font_t font, ui_weight_t weight)
 {
     const int width = ui_text_width(ui, text, font, weight);
-    const int y = baseline_for(ui,rect,font,weight);
-    ui_inverted_text(ui, rect.x + (rect.w - width) / 2, y, text, font, weight);
+    const int y=ui_baseline(ui,rect,font,weight,UI_ALIGN_ASCENT_AXIS);
+    ui_inverted_text(ui,rect.x+(rect.w-width)/2,y,text,font,weight);
 }
 
 /* Icons ------------------------------------------------------------------ */
@@ -595,12 +595,12 @@ void ui_label_box(ui_t *ui,ui_rect_t rect,const char *text,ui_font_t preferred,
     else ui_text(ui,x,y,shown,font,weight);
 }
 
-void ui_control_label(ui_t *ui,ui_rect_t area,const char *text,ui_font_t preferred,
-                      ui_weight_t weight,bool inverse)
+static void control_label_aligned(ui_t *ui,ui_rect_t area,const char *text,ui_font_t preferred,
+                      ui_weight_t weight,bool inverse,bool centered)
 {
     const ui_control_text_t m=ui_measure_control_text(ui,area,text,preferred,weight);
     if(!m.split){
-        ui_label_box(ui,area,text,m.font,weight,false,true,inverse);
+        ui_label_box(ui,area,text,m.font,weight,false,centered,inverse);
         return;
     }
     char line[192];
@@ -617,11 +617,17 @@ void ui_control_label(ui_t *ui,ui_rect_t area,const char *text,ui_font_t preferr
     const char *parts[]={line,text+m.split+1};
     for(int i=0;i<2;++i){
         const int width=ui_text_width(ui,parts[i],m.font,weight);
-        const int x=area.x+(area.w-width)/2;
+        const int x=centered?area.x+(area.w-width)/2:area.x;
         const int baseline=y+fm.ascent+i*pitch;
         if(inverse)ui_inverted_text(ui,x,baseline,parts[i],m.font,weight);
         else ui_text(ui,x,baseline,parts[i],m.font,weight);
     }
+}
+
+void ui_control_label(ui_t *ui,ui_rect_t area,const char *text,ui_font_t preferred,
+                      ui_weight_t weight,bool inverse)
+{
+    control_label_aligned(ui,area,text,preferred,weight,inverse,true);
 }
 
 void ui_editor_value(ui_t *ui,ui_rect_t area,const char *text)
@@ -668,8 +674,11 @@ void ui_header(ui_t *ui,const char *title,bool back,bool action)
     ui->header_back=g.back;ui->header_action=g.action;
     ui->header_title=g.title;ui->header_divider=g.rule;
     const ui_font_t font=ui_fit_font(ui,g.title,title,UI_TYPE_TITLE,UI_BOLD);
-    ui_text_fit(ui,g.title.x,ui_baseline(ui,g.title,font,UI_BOLD,UI_ALIGN_CAP_AXIS),
-                g.title.w,title,font,UI_BOLD);
+    if(ui_text_width(ui,title,font,UI_BOLD)>g.title.w)
+        control_label_aligned(ui,g.title,title,UI_TYPE_TITLE,UI_BOLD,false,false);
+    else
+        ui_text_fit(ui,g.title.x,ui_baseline(ui,g.title,font,UI_BOLD,UI_ALIGN_CAP_AXIS),
+                    g.title.w,title,font,UI_BOLD);
     if(back)ui_icon(ui,UI_ICON_BACK,g.glyph,false);
     ui_fill(ui,g.rule);
 }
