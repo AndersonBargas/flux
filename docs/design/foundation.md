@@ -20,9 +20,11 @@ Quantize shared edges rather than positions and widths independently: for scale 
 | Caption | UI_FONT_12 | FreeUniversal 11 | 11 |
 | Body | UI_FONT_16 | 14 | 11 |
 | Strong body | UI_FONT_20 | 17 | 14 |
-| Title | UI_FONT_24 | 20 | 14 |
-| Headline | UI_FONT_28 | 25 | 17 |
-| Display | UI_FONT_40 | 35 | 20 |
+| Title | UI_FONT_24 | 20 | 17 |
+| Headline | UI_FONT_28 | 25 | 20 |
+| Display | UI_FONT_40 | 35 | 25 |
+
+Compact display faces retain intermediate sizes for fitting long monetary values instead of jumping straight from 25 to 17. Use the largest face fitting the actual track. A 44-logical-pixel control is reserved for short labels; long localized actions require a measured larger control (80 logical pixels is preferred). The gallery deliberately retains its undersized long-label stress case so it cannot be mistaken for an approved layout.
 
 Regular and bold use the same role table. The numbers identify bitmap faces, not exact glyph heights. Use `ui_font_metrics()` for ascent, positive descent, cap height, height and line height in logical pixels. The same face must be used for measuring and rasterizing. Use `UI_ALIGN_FONT_BOX` for a full font envelope, `UI_ALIGN_ASCENT_AXIS` for optically centered controls (clamped to keep descenders inside the leaf), and `UI_ALIGN_CAP_AXIS` for headings sharing an icon axis. Native Clay single-line text reports logical ascent as its measured height and rasterizes at `box.y + ascent`; stacked labels reserve descent as bottom padding. Multiline controls retain the full line pitch to prevent collisions. Font reference and baseline mode are unchanged. At Scale 2, ascent and descent are converted to logical units before layout and converted back only at rasterization.
 
