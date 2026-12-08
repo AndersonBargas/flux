@@ -305,7 +305,7 @@ bool ui_layout_confirmation(ui_t *ui,ui_rect_t card,const char *title,ui_dialog_
         {.parent=-1,.vertical=true,.pad_x=UI_MARGIN,.pad_y=UI_SPACE_16,.gap=UI_GAP},
         {.parent=0,.height=title_h},
         {.parent=0},
-        {.parent=0,.height=ui->height>ui->width?72:64,.gap=UI_GAP},
+        {.parent=0,.height=UI_TOUCH_PREFERRED,.gap=UI_GAP},
         {.parent=3},
         {.parent=3}
     };
