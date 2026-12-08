@@ -12,13 +12,61 @@ void flux_screens_modals_render(flux_app_t *app);
 
 bool flux_clay_home(flux_app_t *app);
 
+/* Recovery surface deliberately does not call Clay, including via header,
+ * button or empty-state helpers. It is usable even if the arena fails.
+ * Keep every Home destination and the complete balance when it fits. */
+static void draw_home_recovery(flux_app_t *app)
+{
+    ui_t *ui=&app->ui;
+    const int margin=UI_SPACE_12;
+    const int gap=UI_SPACE_8;
+    const int width=ui->width-2*margin;
+    const int title_h=ui_font_height(ui,UI_TYPE_TITLE,UI_BOLD);
+    const int caption_h=ui_font_height(ui,UI_TYPE_CAPTION,UI_REGULAR);
+    char total[48],status[80],count[16];
+    flux_money_format(flux_book_total_balance(&app->book),app->settings.lang,app->settings.currency,total,sizeof(total));
+    if(app->reminder_count){
+        s_int_text(app->reminder_count,count,sizeof(count));
+        s_join3(status,sizeof(status),count," ",s_tr(app,STR_DUE_TODAY));
+    }else flux_str_copy(status,sizeof(status),s_tr(app,STR_NOTHING_TODAY));
+    ui_label_box(ui,ui_rect(margin,margin,width,title_h),"flux.",UI_TYPE_TITLE,UI_BOLD,false,false,false);
+    int y=margin+title_h+gap;
+    ui_label_box(ui,ui_rect(margin,y,width,caption_h),s_tr(app,STR_TOTAL_BALANCE),UI_TYPE_CAPTION,UI_REGULAR,false,false,false);
+    y+=caption_h;
+    const int money_h=ui_font_height(ui,UI_TYPE_HEADLINE,UI_BOLD);
+    ui_label_box(ui,ui_rect(margin,y,width,money_h),total,UI_TYPE_HEADLINE,UI_BOLD,false,false,false);
+    y+=money_h+gap;
+    const int cols=ui->width>=240?2:1;
+    const int rows=6/cols;
+    const int h=(ui->height-margin-y-(rows-1)*gap)/rows;
+    if(h<=0||width<=gap)return;
+    const int cell_w=(width-(cols-1)*gap)/cols;
+    const flux_str_t titles[]={STR_NEW_ENTRY,STR_TIMELINE,STR_BALANCE,STR_REMINDERS,STR_REGISTRATIONS,STR_SETTINGS};
+    const flux_action_t actions[]={FLUX_ACT_HOME_NEW,FLUX_ACT_HOME_TIMELINE,FLUX_ACT_HOME_BALANCE,
+        FLUX_ACT_HOME_REMINDERS,FLUX_ACT_HOME_REGISTRATIONS,FLUX_ACT_HOME_SETTINGS};
+    for(int i=0;i<6;++i){
+        const ui_rect_t cell=ui_rect(margin+(i%cols)*(cell_w+gap),y+(i/cols)*(h+gap),cell_w,h);
+        const bool primary=i==0;
+        if(primary)ui_fill_round(ui,cell,UI_RADIUS);
+        else ui_frame_round(ui,cell,UI_RADIUS,UI_RULE);
+        const ui_rect_t label=ui_rect(cell.x+UI_SPACE_4,cell.y+UI_SPACE_2,cell.w-UI_SPACE_8,cell.h-UI_SPACE_4);
+        if(i==3&&label.h>=2*caption_h+UI_SPACE_4){
+            const int upper=label.h-caption_h-UI_SPACE_4;
+            ui_control_label(ui,ui_rect(label.x,label.y,label.w,upper),s_tr(app,titles[i]),UI_TYPE_BODY_STRONG,UI_BOLD,false);
+            ui_label_box(ui,ui_rect(label.x,label.y+upper,label.w,caption_h),status,UI_TYPE_CAPTION,UI_REGULAR,false,true,false);
+        }else ui_control_label(ui,label,s_tr(app,titles[i]),UI_TYPE_BODY_STRONG,UI_BOLD,primary);
+        s_hit(app,cell,actions[i],0U);
+    }
+}
+
 static void draw_home(flux_app_t *app)
 {
+    const int previous_hits=app->hit_count;
     if (!flux_clay_home(app)) {
         ++app->ui.clay_fallbacks;
-        /* Fail visibly instead of silently switching to obsolete geometry. */
-        ui_header(&app->ui,"flux.",false,false);
-        s_empty_state(app,UI_ICON_ALERT,"Layout error","Clay",NULL,FLUX_ACT_NONE);
+        app->hit_count=previous_hits;
+        ui_clear(&app->ui);
+        draw_home_recovery(app);
     } else ++app->ui.clay_layouts;
 }
 
