@@ -429,10 +429,45 @@ static void test_registration_title_contract(void)
     }
 }
 
+/* Deliberately unsupported normal Home width: recovery must remain
+ * independent of Clay and expose all navigation destinations. */
+static void test_home_recovery(void)
+{
+    static flux_app_t app;
+    static uint8_t pixels[320*480/8];
+    u8g2_t g;
+    const flux_io_t io={missing_read,ignored_write,NULL};
+    flux_app_init(&app,&io,"/tmp/flux-recovery-test.tsv",flux_date_make(2026,12,20),320,480,0);
+    flux_canvas_setup(&g,pixels,320,480);
+    const flux_action_t actions[]={FLUX_ACT_HOME_NEW,FLUX_ACT_HOME_TIMELINE,FLUX_ACT_HOME_BALANCE,
+        FLUX_ACT_HOME_REMINDERS,FLUX_ACT_HOME_REGISTRATIONS,FLUX_ACT_HOME_SETTINGS};
+    for(int i=0;i<6;++i){
+        flux_app_go_home(&app);
+        flux_app_render(&app,&g);
+        assert(app.ui.clay_fallbacks==1&&app.ui.clay_layouts==0);
+        assert(app.hit_count==6);
+        int found=-1;
+        for(int j=0;j<app.hit_count;++j){
+            const ui_rect_t r=app.hits[j].rect;
+            assert(r.x>=0&&r.y>=0&&r.w>0&&r.h>0&&r.x+r.w<=320&&r.y+r.h<=480);
+            if(app.hits[j].action==actions[i])found=j;
+            for(int k=0;k<j;++k){
+                const ui_rect_t q=app.hits[k].rect;
+                assert(!(r.x<q.x+q.w&&q.x<r.x+r.w&&r.y<q.y+q.h&&q.y<r.y+r.h));
+            }
+        }
+        assert(found>=0);
+        const ui_rect_t r=app.hits[found].rect;
+        tap(&app,r.x+r.w/2,r.y+r.h/2);
+        assert(app.screen!=FLUX_SCREEN_HOME);
+    }
+}
+
 int main(void)
 {
     test_graphic_foundation();
     test_optical_controls();
+    test_home_recovery();
     test_long_action_contract();
     test_registration_title_contract();
     test_screen_composition();
