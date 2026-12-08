@@ -85,13 +85,16 @@ static void draw_settings(flux_app_t *app)
         const int heights[]={208,208,208,0};
         s_layout(ui,area,4,1,heights,UI_SPACE_12,sections);
     }else{
+        const int version_h=ui_font_height(ui,UI_TYPE_CAPTION,UI_REGULAR)+UI_SPACE_4;
+        const int keyboard_h=156;
+        const int top_h=area.h-keyboard_h-version_h-2*UI_SPACE_4;
         const ui_layout_node_t nodes[]={
-            {.parent=-1,.vertical=true,.gap=UI_SPACE_12},
-            {.parent=0,.height=188,.gap=UI_SPACE_24},
+            {.parent=-1,.vertical=true,.gap=UI_SPACE_4},
+            {.parent=0,.height=top_h,.gap=UI_SPACE_24},
             {.parent=1},
             {.parent=1},
-            {.parent=0},
-            {.parent=0,.height=24}
+            {.parent=0,.height=keyboard_h},
+            {.parent=0,.height=version_h}
         };
         ui_rect_t boxes[6];
         if(!ui_component_layout(ui,area,nodes,6,boxes))return;
