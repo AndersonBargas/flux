@@ -924,12 +924,11 @@ static void draw_reminders(flux_app_t *app)
         }
         button_id=count++;
         n[button_id]=(ui_layout_node_t){.parent=portrait?0:3,.width=portrait?0:184,.height=portrait?48:0};
-        /* Separator follows the action in portrait. */
-        if(portrait){n[5].parent=button_id;n[5].height=UI_RULE;} 
-        /* Keep node parents before children: use an independent trailing rule. */
+        /* Reserve the last root child for the separator in both orientations. */
         if(portrait){
-            n[5]=(ui_layout_node_t){.parent=3,.width=UI_SPACE_2};
-            n[count++]=(ui_layout_node_t){.parent=0,.height=UI_RULE};
+            n[5]=n[button_id];
+            button_id=5;
+            n[count-1]=(ui_layout_node_t){.parent=0,.height=UI_RULE};
         }
         ui_rect_t b[10];
         if(!ui_component_layout(ui,row,n,count,b))continue;
