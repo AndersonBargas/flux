@@ -57,12 +57,13 @@ bool ui_layout_button(ui_t *ui,ui_rect_t rect,const char *label,
     const int glyph=side-2*(side/5);
     const int py=minimum(UI_SPACE_2,pad);
     const ui_rect_t available=ui_rect(0,0,rect.w-2*pad,rect.h-2*py);
-    const ui_control_text_t measured=ui_measure_control_text(ui,available,label,font,weight);
-    const int text_w=measured.width;
+    /* Use the whole label leaf. A second measurement in an artificially
+     * narrowed box can select a different wrap from the original. */
+    (void)available; (void)label; (void)font; (void)weight;
     const ui_layout_node_t nodes[]={
         {.parent=-1,.pad_x=icon?0:pad,.pad_y=icon?0:py,
          .center_x=true,.center_y=true},
-        {.parent=0,.width=icon?glyph:(text_w>0?text_w:0),
+        {.parent=0,.width=icon?glyph:0,
                    .height=icon?glyph:0}
     };
     ui_rect_t b[N(nodes)];
