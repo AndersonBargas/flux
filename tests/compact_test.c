@@ -351,10 +351,48 @@ static void test_optical_controls(void)
     }
 }
 
+/* Long localized titles and multi-track recurrence rows must fit in the
+ * real compact orientation, not merely produce a valid outer rectangle. */
+static void test_screen_composition(void)
+{
+    static uint8_t pixels[800*480/8];
+    const int modes[][3]={{800,480,1},{400,240,2},{480,800,1},{240,400,2}};
+    u8g2_t g;
+    for(unsigned i=0;i<sizeof(modes)/sizeof(modes[0]);++i){
+        const int w=modes[i][0],h=modes[i][1],scale=modes[i][2];
+        flux_canvas_setup(&g,pixels,w,h);
+        ui_t ui;
+        ui_init(&ui,&g,w*scale,h*scale,FLUX_LANG_PT,FLUX_CURRENCY_REAL);
+        ui_set_scale(&ui,scale);
+        ui_clear(&ui);
+        const char *title="Nova entrada recorrente";
+        ui_header(&ui,title,true,false);
+        const ui_control_text_t title_fit=ui_measure_control_text(&ui,ui.header_title,title,UI_TYPE_TITLE,UI_BOLD);
+        assert(title_fit.complete);
+        int lo,hi;
+        ink_y_bounds(pixels,w,scale,ui.header_title,&lo,&hi);
+        assert(lo>=ui.header_title.y/scale&&hi<(ui.header_title.y+ui.header_title.h)/scale);
+        const bool portrait=ui.height>ui.width;
+        const ui_rect_t row=ui_rect(UI_MARGIN,82,ui.width-2*UI_MARGIN,
+                                    UI_RULES_STRIDE(ui.width,ui.height)-UI_SPACE_6);
+        const int metadata=portrait?4:2;
+        ui_rect_t slots[6];
+        assert(ui_layout_row(&ui,row,metadata,slots));
+        assert(slots[0].h>=ui_font_height(&ui,UI_TYPE_CAPTION,UI_BOLD));
+        for(int j=0;j<metadata;++j){
+            assert(slots[j].y+slots[j].h<slots[j+1].y);
+            assert(slots[j+1].h>=ui_font_height(&ui,UI_TYPE_CAPTION,UI_REGULAR));
+        }
+        assert(slots[metadata+1].h==UI_RULE);
+        assert(ui.clay_fallbacks==0);
+    }
+}
+
 int main(void)
 {
     test_graphic_foundation();
     test_optical_controls();
+    test_screen_composition();
     test_component_contracts();
     test_header_geometry();
     test_home_rule();
