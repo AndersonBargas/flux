@@ -61,7 +61,16 @@ jobs:
                      "preferredLogicalPixels": 80}
           (dst / "screen-audit.json").write_text(json.dumps({"summary":summary,"frames":records}, indent=2))
           print(json.dumps(summary))
+          memory = json.loads((src / "clay-memory.json").read_text())
+          (dst / "clay-memory.json").write_text(json.dumps(memory, indent=2))
+          print(json.dumps(memory))
           PY
+
+      - name: Record host binary sections (not device ELF)
+        run: |
+          size -A build-host/preview build-host/device-harness > build-host/preview-png/host-sections.txt
+          nm -S --size-sort build-host/preview | tail -30 >> build-host/preview-png/host-sections.txt
+          cat build-host/preview-png/clay-memory.json >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload screen previews
         id: previews
@@ -71,6 +80,8 @@ jobs:
           path: |
             build-host/preview-png/*.png
             build-host/preview-png/screen-audit.json
+            build-host/preview-png/clay-memory.json
+            build-host/preview-png/host-sections.txt
           if-no-files-found: error
           retention-days: 14
 
