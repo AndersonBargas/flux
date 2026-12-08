@@ -336,7 +336,7 @@ static bool form_layout(ui_t *ui,const int *heights,int count,int gap,
     ui_layout_node_t nodes[12]={
         {.parent=-1,.vertical=true,.gap=UI_SPACE_12},
         {.parent=0,.vertical=true,.gap=gap},
-        {.parent=0,.height=UI_CONTROL_H}
+        {.parent=0,.height=ui->height>ui->width?UI_TOUCH_PREFERRED:UI_CONTROL_H}
     };
     const bool portrait=ui->height>ui->width;
     for(int i=0;i<count;++i)nodes[3+i]=(ui_layout_node_t){.parent=1,.height=heights[i]>0?heights[i]:portrait?100:0};
