@@ -80,10 +80,23 @@ static void draw_settings(flux_app_t *app)
     s_header(app, flux_i18n(app->settings.lang, STR_SETTINGS), true);
     ui_rect_t sections[4];
     const bool portrait=ui->height>ui->width;
-    const int section_h=portrait?208:118;
-    const int heights[]={section_h,section_h,section_h,0};
-    s_layout(ui,ui_rect(UI_MARGIN,74,ui->width-2*UI_MARGIN,ui->height-84),
-             4,1,heights,portrait?16:6,sections);
+    const ui_rect_t area=ui_rect(UI_MARGIN,UI_HEADER_H+UI_SPACE_12,ui->width-2*UI_MARGIN,ui->height-UI_HEADER_H-UI_SPACE_24);
+    if(portrait){
+        const int heights[]={208,208,208,0};
+        s_layout(ui,area,4,1,heights,UI_SPACE_12,sections);
+    }else{
+        const ui_layout_node_t nodes[]={
+            {.parent=-1,.vertical=true,.gap=UI_SPACE_12},
+            {.parent=0,.gap=UI_SPACE_24},
+            {.parent=1},
+            {.parent=1},
+            {.parent=0},
+            {.parent=0,.height=24}
+        };
+        ui_rect_t boxes[6];
+        if(!ui_component_layout(ui,area,nodes,6,boxes))return;
+        sections[0]=boxes[2];sections[1]=boxes[3];sections[2]=boxes[4];sections[3]=boxes[5];
+    }
     const ui_segment_geometry_t language = ui_settings_section(ui,sections[0],
         s_tr(app, STR_LANGUAGE), s_tr(app, STR_LANG_HINT),
         "EN-US", "PT-BR", app->settings.lang == FLUX_LANG_PT ? 1 : 0);
@@ -199,13 +212,13 @@ static void draw_entries(flux_app_t *app)
                         FLUX_ACT_ADD_ENTRY);
         return;
     }
-    const int per_page = ui_page_capacity(ui->height, 82, 78);
+    const int per_page = ui_page_capacity(ui->height,82,UI_ENTRY_STRIDE);
     const int pages = (app->book.entry_count + per_page - 1) / per_page;
     if (app->list_page >= pages) {
         app->list_page = (uint8_t)(pages - 1);
     }
     ui_rect_t rows[32];
-    s_list_layout(ui, 82, 78, per_page, rows);
+    s_list_layout(ui,82,UI_ENTRY_STRIDE,per_page,rows);
     for (int i = 0; i < per_page; i++) {
         const int index = (int)app->list_page * per_page + i;
         if (index >= (int)app->book.entry_count) {
@@ -532,7 +545,8 @@ static void draw_rule_form(flux_app_t *app)
     ui_rect_t fields[5],save;
     const bool portrait=ui->height>ui->width;
     const int label_h=ui_font_height(ui,UI_TYPE_CAPTION,UI_REGULAR);
-    const int heights[]={0,label_h+UI_SPACE_4+UI_CONTROL_H,portrait?64:28,portrait?64:36,0};
+    const int step_h=portrait?UI_TOUCH_PREFERRED:UI_CONTROL_H;
+    const int heights[]={0,label_h+UI_SPACE_4+step_h,portrait?64:28,portrait?80:36,0};
     if(!form_layout(ui,heights,5,portrait?UI_SPACE_12:UI_SPACE_2,fields,&save))return;
     const flux_entry_t *entry = flux_book_entry_const(&app->book,
                                                       app->rule_form.entry_id);
@@ -542,7 +556,7 @@ static void draw_rule_form(flux_app_t *app)
              entry == NULL, false, app->error_field == FLUX_FIELD_ENTRY_NAME);
     s_hit(app, entry_rect, FLUX_ACT_PICK_ENTRY_RULE, 0U);
     ui_rect_t day[2];
-    const int day_sizes[]={label_h,UI_CONTROL_H};
+    const int day_sizes[]={label_h,step_h};
     s_tracks(ui,fields[1],true,0,UI_SPACE_4,2,day_sizes,day);
     ui_label_box(ui,day[0],s_tr(app,STR_RULE_DAYS),UI_TYPE_CAPTION,UI_REGULAR,false,false,false);
     draw_day_stepper(app,day[1]);
