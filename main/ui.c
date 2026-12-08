@@ -624,6 +624,12 @@ static void control_label_aligned(ui_t *ui,ui_rect_t area,const char *text,ui_fo
     }
 }
 
+void ui_control_label_left(ui_t *ui,ui_rect_t area,const char *text,ui_font_t preferred,
+                           ui_weight_t weight,bool inverse)
+{
+    control_label_aligned(ui,area,text,preferred,weight,inverse,false);
+}
+
 void ui_control_label(ui_t *ui,ui_rect_t area,const char *text,ui_font_t preferred,
                       ui_weight_t weight,bool inverse)
 {
