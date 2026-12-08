@@ -326,6 +326,7 @@ void flux_app_render(flux_app_t *app, u8g2_t *g)
     ui_set_scale(&app->ui, app->ui_scale);
     ui_clear(&app->ui);
     app->hit_count = 0;
+    app->hit_error=false;
     flux_app_screens_render(app);
     app->dirty = false;
 }
@@ -1744,7 +1745,9 @@ static flux_hit_t *app_find_hit(flux_app_t *app, int x, int y)
 
 void flux_app_hit(flux_app_t *app, ui_rect_t rect, flux_action_t action, uint16_t id)
 {
-    if (app->hit_count >= FLUX_HITS_MAX) {
+    if (app->hit_count >= FLUX_HITS_MAX || rect.w<=0 || rect.h<=0 ||
+        rect.x<0 || rect.y<0 || rect.x+rect.w>app->width || rect.y+rect.h>app->height) {
+        app->hit_error=true;
         return;
     }
     flux_hit_t *hit = &app->hits[app->hit_count++];
