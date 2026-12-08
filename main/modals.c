@@ -430,7 +430,7 @@ static void draw_picker(flux_app_t *app)
     /* Reuse the normal optical header; back is the cancel action.
      * A full-width title is preferable to a second textual action. */
     ui_header(ui,title,true,false);
-    s_hit(app,ui->header_back,FLUX_ACT_PICK_CANCEL,0U);
+    s_hit(app,s_header_touch(ui,false),FLUX_ACT_PICK_CANCEL,0U);
     if (app->picker_count == 0) {
         const bool account_picker = app->picker_kind == FLUX_PICK_ACCOUNT_TXN ||
             app->picker_kind == FLUX_PICK_ACCOUNT_SETTLE ||
