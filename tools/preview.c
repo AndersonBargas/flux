@@ -426,6 +426,14 @@ int main(int argc, char **argv)
     app.modal=FLUX_MODAL_PICKER;
     render("empty-picker");
     if(fclose(audit_file))return 1;
+    uint32_t capacity,minimum,peak;
+    ui_clay_memory_stats(&capacity,&minimum,&peak);
+    if(!minimum||!peak||minimum>capacity||peak>capacity)return 1;
+    snprintf(audit_path,sizeof(audit_path),"%s/clay-memory.json",out_dir);
+    FILE *memory=fopen(audit_path,"w");
+    if(!memory)return 1;
+    fprintf(memory,"{\"architecture\":\"host\",\"arenaCapacity\":%u,\"arenaMinimum\":%u,\"arenaPeakOffset\":%u,\"appStructBytes\":%zu}\n",capacity,minimum,peak,sizeof(flux_app_t));
+    if(fclose(memory))return 1;
     printf("preview written to %s\n", out_dir);
     return 0;
 }
