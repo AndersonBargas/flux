@@ -17,6 +17,7 @@ static u8g2_t g;
 static u8g2_t small_g;
 static flux_app_t app;
 static char out_dir[256];
+static FILE *audit_file;
 
 static flux_io_result_t demo_read(void *context, const char *path, char *buffer,
                                   size_t capacity, size_t *length)
@@ -50,6 +51,17 @@ static bool demo_write(void *context, const char *path, const char *data, size_t
 
 static void write_pbm_at(const char *name, const uint8_t *bitmap, int width, int height)
 {
+    int first=0,small=0;
+    for(int i=0;i<app.hit_count;++i)
+        if(app.hits[i].action==FLUX_ACT_MODAL_BLOCK)first=i+1;
+    fprintf(audit_file,"{\"file\":\"%s.png\",\"width\":%d,\"height\":%d,\"scale\":%d,\"layouts\":%u,\"fallbacks\":%u,\"targets\":[",name,width,height,app.ui_scale,app.ui.clay_layouts,app.ui.clay_fallbacks);
+    for(int i=first;i<app.hit_count;++i){
+        const ui_rect_t r=app.hits[i].rect;
+        const bool undersized=r.w<UI_TOUCH_PREFERRED||r.h<UI_TOUCH_PREFERRED;
+        small+=undersized;
+        fprintf(audit_file,"%s{\"action\":%u,\"id\":%u,\"x\":%d,\"y\":%d,\"w\":%d,\"h\":%d}",i==first?"":",",(unsigned)app.hits[i].action,(unsigned)app.hits[i].id,r.x,r.y,r.w,r.h);
+    }
+    fprintf(audit_file,"],\"smallTargets\":%d}\n",small);
     char path[512];
     snprintf(path, sizeof(path), "%s/%s.pbm", out_dir, name);
     FILE *file = fopen(path, "wb");
@@ -202,6 +214,10 @@ int main(int argc, char **argv)
     if (system(command) != 0) {
         return 1;
     }
+    char audit_path[300];
+    snprintf(audit_path,sizeof(audit_path),"%s/screen-audit.jsonl",out_dir);
+    audit_file=fopen(audit_path,"w");
+    if(!audit_file)return 1;
     char data_path[300];
     snprintf(data_path, sizeof(data_path), "%s/flux-demo.tsv", out_dir);
     remove(data_path);
@@ -372,6 +388,7 @@ int main(int argc, char **argv)
     app.picker_kind=FLUX_PICK_ENTRY_TXN;
     app.modal=FLUX_MODAL_PICKER;
     render("empty-picker");
+    if(fclose(audit_file))return 1;
     printf("preview written to %s\n", out_dir);
     return 0;
 }
