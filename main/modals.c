@@ -478,7 +478,7 @@ static void draw_confirm(flux_app_t *app)
 {
     ui_t *ui = &app->ui;
     modal_blocker(app);
-    const ui_rect_t card = ui_dialog_rect(ui,560,ui->height>ui->width?300:264);
+    const ui_rect_t card = ui_dialog_rect(ui,640,ui->height>ui->width?352:288);
     s_fill_white(ui,ui_rect(0,0,ui->width,ui->height));
     ui_frame_round(ui, card, UI_RADIUS, UI_RULE);
     const char *title = "";
