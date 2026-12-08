@@ -478,7 +478,7 @@ static void draw_confirm(flux_app_t *app)
 {
     ui_t *ui = &app->ui;
     modal_blocker(app);
-    const ui_rect_t card = ui_dialog_rect(ui,640,ui->height>ui->width?352:288);
+    const ui_rect_t card = ui_dialog_rect(ui,640,ui->height>ui->width?320:288);
     s_fill_white(ui,ui_rect(0,0,ui->width,ui->height));
     ui_frame_round(ui, card, UI_RADIUS, UI_RULE);
     const char *title = "";
@@ -504,7 +504,9 @@ static void draw_confirm(flux_app_t *app)
     ui_dialog_geometry_t dialog;
     if(!ui_layout_confirmation(ui,card,title,&dialog))return;
     ui_control_label(ui,dialog.title,title,dialog.title_font,UI_BOLD,false);
-    ui_text_wrap(ui,dialog.message,hint,UI_TYPE_BODY,UI_REGULAR,true);
+    const ui_control_text_t message=ui_measure_control_text(ui,dialog.message,hint,UI_TYPE_BODY,UI_REGULAR);
+    if(message.complete)ui_control_label(ui,dialog.message,hint,UI_TYPE_BODY,UI_REGULAR,false);
+    else ui_text_wrap(ui,dialog.message,hint,UI_TYPE_BODY,UI_REGULAR,true);
     const ui_rect_t cancel=dialog.cancel,confirm=dialog.confirm;
     ui_button(ui, cancel, flux_i18n(app->settings.lang, STR_CANCEL), UI_BTN_SECONDARY);
     ui_button(ui, confirm, flux_i18n(app->settings.lang, STR_DELETE), UI_BTN_PRIMARY);
