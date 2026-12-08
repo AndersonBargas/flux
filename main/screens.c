@@ -897,7 +897,7 @@ static void draw_reminders(flux_app_t *app)
         if(kind_id>=0)ui_label_box(ui,b[kind_id],kind,UI_TYPE_CAPTION,UI_REGULAR,false,false,false);
         /* Opening settlement is not itself a payment confirmation. Keep
          * the commit action visually dominant on the subsequent screen. */
-        ui_button(ui,b[button_id],s_tr(app,STR_MARK_DONE),UI_BTN_SECONDARY);
+        ui_button(ui,b[button_id],s_tr(app,STR_CONFIRM),UI_BTN_SECONDARY);
         ui_fill(ui,b[rule_id]);
         s_hit(app,row,FLUX_ACT_ROW_REMINDER,reminder->rule_id);
     }
