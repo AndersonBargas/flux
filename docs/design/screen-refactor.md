@@ -44,8 +44,11 @@ Home design has been removed.
 ## Next stage
 
 Item 5 is visual acceptance, not another migration: inspect the native
-bitmaps, grade appearance, usability, legibility, intuitiveness and Clay
-usage, and address findings. Arbitrarily long user-provided names still
+bitmaps, grade appearance, usability, legibility, intuitiveness, visual consistency,
+space utilization, Clay usage and finish. Acceptance requires 10/10 in each
+criterion for every supported scenario and display mode; averages cannot
+compensate for defects. Record evidence and address findings. Technical CI
+success alone is not visual or physical-device approval. Arbitrarily long user-provided names still
 require bounded text fitting. The preferred 80 logical pixel target is a
 goal, not an achieved universal minimum. Validate on physical Sticky before
 release, including the native SolarOS keyboard. A single declarative Clay
