@@ -327,14 +327,16 @@ static void draw_date_picker(flux_app_t *app)
     const char *en[]={"Sun","Mon","Tue","Wed","Thu","Fri","Sat"};
     const char *pt[]={"Dom","Seg","Ter","Qua","Qui","Sex","Sáb"};
     const char *en_short[]={"Su","Mo","Tu","We","Th","Fr","Sa"};
-    const char *pt_short[]={"Do","2ª","3ª","4ª","5ª","6ª","Sá"};
-    for(int weekday=0;weekday<7;++weekday){
-        const bool portuguese=app->settings.lang==FLUX_LANG_PT;
-        const char *name=portuguese?pt[weekday]:en[weekday];
-        if(ui_text_width(ui,name,UI_TYPE_CAPTION,UI_BOLD)>weekdays[weekday].w)
-            name=portuguese?pt_short[weekday]:en_short[weekday];
-        ui_label_box(ui,weekdays[weekday],name,UI_TYPE_CAPTION,UI_BOLD,false,true,false);
-    }
+    const char *pt_short[]={"Do","Se","Te","Qa","Qi","Sx","Sá"};
+    const bool portuguese=app->settings.lang==FLUX_LANG_PT;
+    const char **names=portuguese?pt:en;
+    bool compact_names=false;
+    for(int weekday=0;weekday<7;++weekday)
+        if(ui_text_width(ui,names[weekday],UI_TYPE_CAPTION,UI_BOLD)>weekdays[weekday].w)
+            compact_names=true;
+    if(compact_names)names=portuguese?pt_short:en_short;
+    for(int weekday=0;weekday<7;++weekday)
+        ui_label_box(ui,weekdays[weekday],names[weekday],UI_TYPE_CAPTION,UI_BOLD,false,true,false);
     const flux_date_t first = flux_date_make(app->date_view.year, app->date_view.month, 1);
     const int first_weekday = flux_date_weekday(first);
     const int days = flux_days_in_month(app->date_view.year, app->date_view.month);
