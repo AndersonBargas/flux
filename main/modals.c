@@ -221,8 +221,8 @@ static void draw_keypad(flux_app_t *app)
     ui_t *ui = &app->ui;
     modal_blocker(app);
     const bool portrait=ui->height>ui->width;
-    const ui_rect_t card=ui_dialog_rect(ui,540,portrait?596:424);
-    s_fill_white(ui,card);
+    const ui_rect_t card=ui_dialog_rect(ui,portrait?ui->width-2*UI_SPACE_8:540,portrait?ui->height-2*UI_SPACE_16:424);
+    s_fill_white(ui,ui_rect(0,0,ui->width,ui->height));
     ui_frame_round(ui,card,UI_RADIUS,UI_RULE);
     const int label_h=ui_font_height(ui,UI_TYPE_CAPTION,UI_BOLD);
     ui_layout_node_t nodes[12]={
@@ -289,8 +289,8 @@ static void draw_date_picker(flux_app_t *app)
     ui_t *ui = &app->ui;
     modal_blocker(app);
     const bool portrait=ui->height>ui->width;
-    const ui_rect_t card=ui_dialog_rect(ui,704,portrait?620:424);
-    s_fill_white(ui,card);
+    const ui_rect_t card=ui_dialog_rect(ui,portrait?ui->width-2*UI_SPACE_8:704,portrait?ui->height-2*UI_SPACE_16:424);
+    s_fill_white(ui,ui_rect(0,0,ui->width,ui->height));
     ui_frame_round(ui,card,UI_RADIUS,UI_RULE);
     const int pad=portrait?UI_SPACE_12:UI_SPACE_20;
     const int title_h=ui_font_height(ui,UI_TYPE_BODY_STRONG,UI_BOLD);
@@ -416,7 +416,7 @@ static void draw_picker(flux_app_t *app)
             const int widths[]={0,32};
             s_tracks(ui,slots[0],false,0,UI_GAP,2,widths,head);
             s_cell_text(ui,head[0],option->label,UI_FONT_20,UI_BOLD,false);
-            ui_icon(ui,UI_ICON_CHECK,ui_rect(head[1].x,head[1].y+(head[1].h-26)/2,26,26),false);
+            ui_icon(ui,UI_ICON_CHECK,head[1],false);
         }else s_cell_text(ui,slots[0],option->label,UI_FONT_20,UI_BOLD,false);
         if(has_sub) s_cell_text(ui,slots[1],option->sub,UI_FONT_12,UI_REGULAR,false);
         s_hit(app, row, FLUX_ACT_PICK_OPTION, option->id);
@@ -430,7 +430,7 @@ static void draw_confirm(flux_app_t *app)
     ui_t *ui = &app->ui;
     modal_blocker(app);
     const ui_rect_t card = ui_dialog_rect(ui,560,ui->height>ui->width?300:264);
-    s_fill_white(ui, card);
+    s_fill_white(ui,ui_rect(0,0,ui->width,ui->height));
     ui_frame_round(ui, card, UI_RADIUS, UI_RULE);
     const char *title = "";
     const char *hint = "";
@@ -470,7 +470,8 @@ void flux_screens_modals_render(flux_app_t *app)
          * the top, independently of the original field's position. */
         ui_t *ui = &app->ui;
         const ui_rect_t panel = ui_rect(0, 0, ui->width, 82);
-        s_fill_white(ui, panel);
+        s_fill_white(ui,ui_rect(0,0,ui->width,ui->height));
+        modal_blocker(app);
         ui_editor_geometry_t editor;
         if(ui_layout_editor(ui,ui_rect(UI_MARGIN,0,ui->width-2*UI_MARGIN,panel.h),false,&editor)){
             ui_label_box(ui,editor.label,app->edit_label,UI_TYPE_CAPTION,UI_BOLD,false,false,false);
