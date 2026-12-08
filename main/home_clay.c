@@ -307,7 +307,7 @@ bool flux_clay_txn_layout(flux_app_t *app,ui_rect_t *rects)
             n[k++]=(ui_layout_node_t){.parent=left,.height=2*ui_font_metrics(ui,UI_TYPE_CAPTION,UI_BOLD).line_height};
         }
     }
-    ids[7]=k;n[k++]=(ui_layout_node_t){.parent=0,.height=UI_CONTROL_H};
+    ids[7]=k;n[k++]=(ui_layout_node_t){.parent=0,.height=portrait?UI_TOUCH_PREFERRED:UI_CONTROL_H};
     ui_rect_t b[16];
     const ui_rect_t area=ui_rect(UI_MARGIN,UI_HEADER_H+UI_SPACE_8,
                   ui->width-2*UI_MARGIN,ui->height-UI_HEADER_H-UI_SPACE_8-UI_MARGIN);
