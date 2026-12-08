@@ -90,13 +90,14 @@ static void nav_row(flux_app_t *app,int index,int width,const char *title,const 
         CLAY_AUTO_ID({.layout={.sizing={.width=GROW,.height=FIT},
             .layoutDirection=CLAY_LEFT_TO_RIGHT,.childGap=UI_SPACE_12,
             .childAlignment={.y=CLAY_ALIGN_Y_CENTER}}}) {
-            CLAY_AUTO_ID({.layout={.sizing={.width=GROW,.height=FIT}}}){
+            CLAY_AUTO_ID({.layout={.sizing={.width=GROW,.height=FIT},
+                .padding={.bottom=ui_font_metrics(ui,title_font,UI_BOLD).descent}}}){
                 label_text(ui,title,title_font,UI_BOLD,false);
             }
             CLAY(CLAY_IDI("HomeChevron",index),{.layout={.sizing={.width=FIX(24),.height=FIX(24)}}}) {}
         }
         CLAY_AUTO_ID({.layout={.sizing={.width=GROW,.height=FIT},
-            .padding={.top=UI_SPACE_2,.bottom=ui_font_metrics(ui,hint_font,UI_REGULAR).descent}}}){
+            .padding={.top=UI_SPACE_4,.bottom=ui_font_metrics(ui,hint_font,UI_REGULAR).descent}}}){
             label_text(ui,hint,hint_font,UI_REGULAR,false);
         }
     }
