@@ -861,18 +861,11 @@ ui_pagination_geometry_t ui_page_footer(ui_t *ui, int page, int page_count, int 
     ui_fill_white(ui, ui_rect(0, y, ui->width, UI_PAGE_FOOTER_H));
     /* The last visible list row already supplies the section divider. */
     const ui_rect_t prev=g.prev,next=g.next;
-    const char *previous=ui->lang==FLUX_LANG_PT?"< Anterior":"< Previous";
-    const char *following=ui->lang==FLUX_LANG_PT?"Próxima >":"Next >";
-    if (page > 0) {
-        if(ui_text_width(ui,previous,UI_FONT_12,UI_BOLD)>prev.w-12)
-            ui_icon_button(ui,prev,UI_ICON_LEFT,false);
-        else ui_button(ui,prev,previous,UI_BTN_SECONDARY);
-    }
-    if (page + 1 < page_count) {
-        if(ui_text_width(ui,following,UI_FONT_12,UI_BOLD)>next.w-12)
-            ui_icon_button(ui,next,UI_ICON_RIGHT,true);
-        else ui_button(ui,next,following,UI_BTN_PRIMARY);
-    }
+    /* Navigation is directional, not a primary commit action. Use the
+     * same arrow treatment across languages and widths; never wrap a
+     * trailing ASCII chevron onto a second line. */
+    if(page>0)ui_icon_button(ui,prev,UI_ICON_LEFT,false);
+    if(page+1<page_count)ui_icon_button(ui,next,UI_ICON_RIGHT,false);
 
     char label[32], range[40];
     size_t used = 0;
