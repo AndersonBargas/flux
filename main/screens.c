@@ -234,13 +234,13 @@ static void draw_accounts(flux_app_t *app)
         return;
     }
     const int stride=UI_ACCOUNT_STRIDE(ui->width,ui->height);
-    const int per_page=ui_page_capacity(ui->height,82,stride);
+    const int per_page=ui_page_capacity(ui->height,UI_LIST_TOP,stride);
     const int pages = (app->book.account_count + per_page - 1) / per_page;
     if (app->list_page >= pages) {
         app->list_page = (uint8_t)(pages - 1);
     }
     ui_rect_t rows[32];
-    s_list_layout(ui,82,stride,per_page,rows);
+    s_list_layout(ui,UI_LIST_TOP,stride,per_page,rows);
     for (int i = 0; i < per_page; i++) {
         const int index = (int)app->list_page * per_page + i;
         if (index >= (int)app->book.account_count) {
@@ -267,13 +267,13 @@ static void draw_entries(flux_app_t *app)
                         FLUX_ACT_ADD_ENTRY);
         return;
     }
-    const int per_page = ui_page_capacity(ui->height,82,UI_ENTRY_STRIDE);
+    const int per_page = ui_page_capacity(ui->height,UI_LIST_TOP,UI_ENTRY_STRIDE);
     const int pages = (app->book.entry_count + per_page - 1) / per_page;
     if (app->list_page >= pages) {
         app->list_page = (uint8_t)(pages - 1);
     }
     ui_rect_t rows[32];
-    s_list_layout(ui,82,UI_ENTRY_STRIDE,per_page,rows);
+    s_list_layout(ui,UI_LIST_TOP,UI_ENTRY_STRIDE,per_page,rows);
     for (int i = 0; i < per_page; i++) {
         const int index = (int)app->list_page * per_page + i;
         if (index >= (int)app->book.entry_count) {
@@ -322,13 +322,13 @@ static void draw_rules(flux_app_t *app, flux_flow_t flow)
     }
     const bool portrait=ui->height>ui->width;
     const int stride=UI_RULES_STRIDE(ui->width,ui->height);
-    const int per_page=ui_page_capacity(ui->height,82,stride);
+    const int per_page=ui_page_capacity(ui->height,UI_LIST_TOP,stride);
     const int pages = (count + per_page - 1) / per_page;
     if (app->list_page >= pages) {
         app->list_page = (uint8_t)(pages - 1);
     }
     ui_rect_t rows[32];
-    s_list_layout(ui,82,stride,per_page,rows);
+    s_list_layout(ui,UI_LIST_TOP,stride,per_page,rows);
     for (int i = 0; i < per_page; i++) {
         const int index = (int)app->list_page * per_page + i;
         if (index >= count) {
@@ -865,13 +865,13 @@ static void draw_balance(flux_app_t *app)
     ui_label_box(ui,hero[4],total,UI_TYPE_DISPLAY,UI_BOLD,false,false,false);
     ui_fill(ui,hero[5]);
     const int stride=UI_ACCOUNT_STRIDE(ui->width,ui->height);
-    const int per_page=ui_page_capacity(ui->height,198,stride);
+    const int per_page=ui_page_capacity(ui->height,UI_BALANCE_TOP,stride);
     const int pages = (app->book.account_count + per_page - 1) / per_page;
     if (app->balance_page >= pages) {
         app->balance_page = (uint8_t)(pages - 1);
     }
     ui_rect_t rows[32];
-    s_list_layout(ui,198,stride,per_page,rows);
+    s_list_layout(ui,UI_BALANCE_TOP,stride,per_page,rows);
     for (int i = 0; i < per_page; i++) {
         const int index = (int)app->balance_page * per_page + i;
         if (index >= (int)app->book.account_count) {
