@@ -248,7 +248,7 @@ static void draw_keypad(flux_app_t *app)
         s_layout(ui,b[5],4,3,NULL,UI_SPACE_6,keys);
         keys[12]=b[7];keys[13]=b[8];keys[14]=b[9];
     }else{
-        ui_layout_node_t nodes[12]={
+        ui_layout_node_t nodes[14]={
             {.parent=-1,.gap=UI_SPACE_12},
             {.parent=0,.width=ui->width*2/5,.vertical=true,.pad_x=UI_SPACE_8,.pad_y=UI_SPACE_12,.gap=UI_SPACE_8},
             {.parent=1,.height=label_h},
@@ -257,22 +257,19 @@ static void draw_keypad(flux_app_t *app)
             {.parent=0,.width=UI_RULE},
             {.parent=0,.vertical=true,.gap=UI_SPACE_8},
             {.parent=6},
-            {.parent=6,.height=80,.gap=UI_SPACE_4},
-            {.parent=8},
-            {.parent=8},
-            {.parent=8}
+            {.parent=6,.height=80},
+            {.parent=1,.height=80},
+            {.parent=1,.height=80}
         };
-        ui_rect_t b[12];
-        if(!ui_component_layout(ui,card,nodes,12,b))return;
+        int count=11;
+        /* Separate sign from the destructive clear action and cancel. */
+        if(app->edit_sign)nodes[count++]=(ui_layout_node_t){.parent=1,.height=80};
+        ui_rect_t b[14];
+        if(!ui_component_layout(ui,card,nodes,count,b))return;
         label=b[2];value=b[3];rule=b[4];ui_fill(ui,b[5]);
         s_layout(ui,b[7],4,3,NULL,UI_SPACE_4,keys);
-        keys[12]=b[9];keys[13]=b[10];keys[14]=b[11];
-        if(app->edit_sign){
-            const int sizes[]={0,80};
-            ui_rect_t group[2];
-            s_tracks(ui,ui_rect(value.x,rule.y+rule.h+UI_SPACE_12,value.w,80),false,0,UI_SPACE_8,2,sizes,group);
-            sign=group[1];
-        }
+        keys[12]=b[9];keys[13]=b[10];keys[14]=b[8];
+        if(app->edit_sign)sign=b[11];
     }
     ui_label_box(ui,label,app->edit_label,UI_TYPE_CAPTION,UI_BOLD,false,false,false);
     draw_amount_value(app,value);
