@@ -709,14 +709,14 @@ static void draw_timeline(flux_app_t *app)
         return;
     }
     const bool portrait=ui->height>ui->width;
-    const int stride=portrait?112:84;
-    const int per_page = ui_page_capacity(ui->height, 82, stride);
+    const int stride=UI_TIMELINE_STRIDE(ui->width,ui->height);
+    const int per_page=ui_page_capacity(ui->height,UI_TIMELINE_TOP,stride);
     const int pages = (app->book.txn_count + per_page - 1) / per_page;
     if (app->timeline_page >= pages) {
         app->timeline_page = (uint8_t)(pages - 1);
     }
     ui_rect_t rows[32];
-    s_list_layout(ui, 82, stride, per_page, rows);
+    s_list_layout(ui,UI_TIMELINE_TOP,stride,per_page,rows);
     for (int i = 0; i < per_page; i++) {
         const int index = (int)app->timeline_page * per_page + i;
         if (index >= (int)app->book.txn_count) {
@@ -724,55 +724,62 @@ static void draw_timeline(flux_app_t *app)
         }
         const flux_txn_t *txn = &app->book.txns[index];
         const ui_rect_t row = rows[i];
-        ui_rect_t outer[2],columns[3],date_slots[2],content[4],head[2],foot[2];
-        const int outer_sizes[]={0,2};
-        s_tracks(ui,row,true,0,6,2,outer_sizes,outer);
-        const int date_w=portrait?60:88;
-        const int widths[]={date_w,2,0};
-        s_tracks(ui,outer[0],false,0,10,3,widths,columns);
-        const int date_sizes[]={0,ui_font_height(ui,UI_FONT_12,UI_BOLD)};
-        s_tracks(ui,columns[0],true,0,2,2,date_sizes,date_slots);
-        char day[8];
+        char day[8],amount[48],detail[96];
         s_int_text(txn->date.day,day,sizeof(day));
-        ui_font_t date_font=UI_FONT_28;
-        while(date_font>UI_FONT_12 && (ui_font_height(ui,date_font,UI_BOLD)>date_slots[0].h ||
-              ui_text_width(ui,day,date_font,UI_BOLD)>date_slots[0].w))
-            date_font=(ui_font_t)(date_font-1);
-        ui_text_fit_centered(ui,date_slots[0],day,date_font,UI_BOLD);
-        ui_text_fit_centered(ui,date_slots[1],flux_i18n_month_short(app->settings.lang,txn->date.month),
-                             UI_FONT_12,UI_BOLD);
-        ui_fill(ui,columns[1]);
-        char amount[48],detail[96];
         s_money_text(app,txn->flow==(uint8_t)FLUX_FLOW_IN?txn->amount_cents:-txn->amount_cents,
                      true,amount,sizeof(amount));
         const char *status=txn->settled?s_tr(app,txn->flow==(uint8_t)FLUX_FLOW_IN?STR_RECEIVED:STR_PAID):
                             s_tr(app,STR_PENDING);
         const flux_account_t *account=flux_book_account_const(&app->book,txn->account_id);
-        s_join3(detail,sizeof(detail),account?account->name:s_tr(app,STR_NO_ACCOUNT)," · ",
-                txn->rule_id?s_tr(app,STR_RECURRING):flux_i18n_flow(app->settings.lang,(flux_flow_t)txn->flow));
-        const int meta=ui_font_height(ui,UI_FONT_12,UI_REGULAR);
-        const int status_w=ui_text_width(ui,status,UI_FONT_12,UI_BOLD);
-        const int foot_sizes[]={0,status_w};
+        const char *account_name=account?account->name:s_tr(app,STR_NO_ACCOUNT);
+        const char *kind=txn->rule_id?s_tr(app,STR_RECURRING):flux_i18n_flow(app->settings.lang,(flux_flow_t)txn->flow);
+        s_join3(detail,sizeof(detail),account_name," · ",kind);
+        const int meta=ui_font_height(ui,UI_TYPE_CAPTION,UI_REGULAR);
+        const int bold_meta=ui_font_height(ui,UI_TYPE_CAPTION,UI_BOLD);
+        const int caption_h=meta>bold_meta?meta:bold_meta;
+        const int date_w=portrait?64:88;
+        const int content_w=row.w-date_w-UI_RULE-2*UI_SPACE_8;
+        const ui_font_t money_font=amount_font_for(ui,amount,portrait?content_w:content_w/2,UI_TYPE_BODY_STRONG);
+        const int money_w=ui_text_width(ui,amount,money_font,UI_BOLD);
+        const int status_w=ui_text_width(ui,status,UI_TYPE_CAPTION,UI_BOLD);
+        ui_layout_node_t n[16]={
+            {.parent=-1,.vertical=true,.gap=UI_SPACE_4},
+            {.parent=0,.gap=UI_SPACE_8},
+            {.parent=1,.width=date_w,.vertical=true,.gap=UI_SPACE_2,.center_y=true},
+            {.parent=2,.height=ui_font_height(ui,UI_TYPE_HEADLINE,UI_BOLD)},
+            {.parent=2,.height=bold_meta},
+            {.parent=1,.width=UI_RULE},
+            {.parent=1,.vertical=true,.gap=UI_SPACE_4},
+            {.parent=0,.height=UI_RULE},
+        };
+        int count=8,name_id,money_id,account_id,status_id,kind_id=-1;
         if(portrait){
-            const int sizes[]={0,0,meta};
-            s_tracks(ui,columns[2],true,0,4,3,sizes,content);
-            s_cell_text(ui,content[0],txn->name,UI_FONT_20,UI_BOLD,false);
-            s_cell_text(ui,content[1],amount,UI_FONT_20,UI_BOLD,true);
-            s_tracks(ui,content[2],false,0,8,2,foot_sizes,foot);
+            name_id=count++;n[name_id]=(ui_layout_node_t){.parent=6};
+            money_id=count++;n[money_id]=(ui_layout_node_t){.parent=6};
+            account_id=count++;n[account_id]=(ui_layout_node_t){.parent=6,.height=caption_h};
+            const int foot=count++;n[foot]=(ui_layout_node_t){.parent=6,.height=caption_h,.gap=UI_SPACE_8};
+            kind_id=count++;n[kind_id]=(ui_layout_node_t){.parent=foot};
+            status_id=count++;n[status_id]=(ui_layout_node_t){.parent=foot,.width=status_w};
         }else{
-            const int sizes[]={0,meta};
-            s_tracks(ui,columns[2],true,0,4,2,sizes,content);
-            ui_font_t font=amount_font_for(ui,amount,columns[2].w/2,UI_FONT_20);
-            while(font>UI_FONT_12 && ui_font_height(ui,font,UI_BOLD)>content[0].h)font=(ui_font_t)(font-1);
-            const int head_sizes[]={0,ui_text_width(ui,amount,font,UI_BOLD)};
-            s_tracks(ui,content[0],false,0,UI_GAP,2,head_sizes,head);
-            s_cell_text(ui,head[0],txn->name,UI_FONT_20,UI_BOLD,false);
-            s_cell_text(ui,head[1],amount,font,UI_BOLD,true);
-            s_tracks(ui,content[1],false,0,8,2,foot_sizes,foot);
+            const int head=count++;n[head]=(ui_layout_node_t){.parent=6,.gap=UI_GAP};
+            name_id=count++;n[name_id]=(ui_layout_node_t){.parent=head};
+            money_id=count++;n[money_id]=(ui_layout_node_t){.parent=head,.width=money_w};
+            const int foot=count++;n[foot]=(ui_layout_node_t){.parent=6,.height=caption_h,.gap=UI_SPACE_8};
+            account_id=count++;n[account_id]=(ui_layout_node_t){.parent=foot};
+            status_id=count++;n[status_id]=(ui_layout_node_t){.parent=foot,.width=status_w};
         }
-        s_cell_text(ui,foot[0],detail,UI_FONT_12,UI_REGULAR,false);
-        s_cell_text(ui,foot[1],status,UI_FONT_12,UI_BOLD,true);
-        ui_fill(ui,outer[1]);
+        ui_rect_t b[16];
+        if(!ui_component_layout(ui,row,n,count,b))continue;
+        ui_label_box(ui,b[3],day,UI_TYPE_HEADLINE,UI_BOLD,false,true,false);
+        ui_label_box(ui,b[4],flux_i18n_month_short(app->settings.lang,txn->date.month),
+                     UI_TYPE_CAPTION,UI_BOLD,false,true,false);
+        ui_fill(ui,b[5]);
+        ui_label_box(ui,b[name_id],txn->name,UI_TYPE_BODY_STRONG,UI_BOLD,false,false,false);
+        ui_label_box(ui,b[money_id],amount,money_font,UI_BOLD,true,false,false);
+        ui_label_box(ui,b[account_id],portrait?account_name:detail,UI_TYPE_CAPTION,UI_REGULAR,false,false,false);
+        if(portrait)ui_label_box(ui,b[kind_id],kind,UI_TYPE_CAPTION,UI_REGULAR,false,false,false);
+        ui_label_box(ui,b[status_id],status,UI_TYPE_CAPTION,UI_BOLD,true,false,false);
+        ui_fill(ui,b[7]);
         s_hit(app, row, FLUX_ACT_ROW_TXN, txn->id);
     }
     s_page_controls(app, app->timeline_page, (uint8_t)pages, app->book.txn_count, per_page, FLUX_ACT_PAGE_PREV,
@@ -875,13 +882,15 @@ static void draw_reminders(flux_app_t *app)
     }
     ui_label_box(ui,ui_rect(UI_MARGIN,UI_HEADER_H+UI_SPACE_4,ui->width-2*UI_MARGIN,28),
                  summary,UI_TYPE_BODY,UI_BOLD,false,false,false);
-    const int per_page = ui_page_capacity(ui->height, 96, 108);
+    const bool portrait=ui->height>ui->width;
+    const int stride=UI_REMINDERS_STRIDE(ui->width,ui->height);
+    const int per_page=ui_page_capacity(ui->height,UI_REMINDERS_TOP,stride);
     const int pages = (app->reminder_count + per_page - 1) / per_page;
     if (app->reminder_page >= pages) {
         app->reminder_page = (uint8_t)(pages - 1);
     }
     ui_rect_t rows[32];
-    s_list_layout(ui, 96, 108, per_page, rows);
+    s_list_layout(ui,UI_REMINDERS_TOP,stride,per_page,rows);
     for (int i = 0; i < per_page; i++) {
         const int index = (int)app->reminder_page * per_page + i;
         if (index >= app->reminder_count) {
@@ -889,29 +898,46 @@ static void draw_reminders(flux_app_t *app)
         }
         const flux_reminder_t *reminder = &app->reminders[index];
         const ui_rect_t row = rows[i];
-        ui_rect_t slots[3],head[2],foot[2];
-        const int sizes[]={0,42,2};
-        s_tracks(ui,row,true,0,6,3,sizes,slots);
         char amount[48]={0},detail[96];
         if(reminder->has_amount)
             s_money_text(app,reminder->flow==(uint8_t)FLUX_FLOW_IN?
                          reminder->amount_cents:-reminder->amount_cents,true,amount,sizeof(amount));
-        const ui_font_t font=amount_font_for(ui,amount,row.w/2,UI_FONT_20);
-        if(reminder->has_amount){
-            const int widths[]={0,ui_text_width(ui,amount,font,UI_BOLD)};
-            s_tracks(ui,slots[0],false,0,UI_GAP,2,widths,head);
-            s_cell_text(ui,head[0],reminder->name,UI_FONT_20,UI_BOLD,false);
-            s_cell_text(ui,head[1],amount,font,UI_BOLD,true);
-        }else s_cell_text(ui,slots[0],reminder->name,UI_FONT_20,UI_BOLD,false);
         const flux_account_t *account=flux_book_account_const(&app->book,reminder->account_id);
         s_join3(detail,sizeof(detail),account?account->name:s_tr(app,STR_AT_CONFIRMATION),
                 " · ",reminder->shift_business_day?s_tr(app,reminder->flow==(uint8_t)FLUX_FLOW_IN?
                 STR_SHIFT_IN_SHORT:STR_SHIFT_OUT_SHORT):flux_i18n_flow(app->settings.lang,(flux_flow_t)reminder->flow));
-        const int widths[]={0,184};
-        s_tracks(ui,slots[1],false,0,UI_GAP,2,widths,foot);
-        s_cell_text(ui,foot[0],detail,UI_FONT_12,UI_REGULAR,false);
-        ui_button(ui,foot[1],s_tr(app,STR_MARK_DONE),UI_BTN_PRIMARY);
-        ui_fill(ui,slots[2]);
+        const int meta=ui_font_height(ui,UI_TYPE_CAPTION,UI_REGULAR);
+        const ui_font_t font=amount_font_for(ui,amount,portrait?row.w:row.w/2,UI_TYPE_BODY_STRONG);
+        const int amount_w=ui_text_width(ui,amount,font,UI_BOLD);
+        ui_layout_node_t n[10]={
+            {.parent=-1,.vertical=true,.gap=UI_SPACE_4},
+            {.parent=0,.height=0,.vertical=portrait,.gap=UI_SPACE_4},
+            {.parent=1},
+            {.parent=0,.height=portrait?meta:48,.gap=UI_GAP},
+            {.parent=3},
+            {.parent=0,.height=UI_RULE}
+        };
+        int count=6,button_id,amount_id=-1;
+        if(reminder->has_amount){
+            amount_id=count++;
+            n[amount_id]=(ui_layout_node_t){.parent=1,.width=portrait?0:amount_w};
+        }
+        button_id=count++;
+        n[button_id]=(ui_layout_node_t){.parent=portrait?0:3,.width=portrait?0:184,.height=portrait?48:0};
+        /* Separator follows the action in portrait. */
+        if(portrait){n[5].parent=button_id;n[5].height=UI_RULE;} 
+        /* Keep node parents before children: use an independent trailing rule. */
+        if(portrait){
+            n[5]=(ui_layout_node_t){.parent=3,.width=UI_SPACE_2};
+            n[count++]=(ui_layout_node_t){.parent=0,.height=UI_RULE};
+        }
+        ui_rect_t b[10];
+        if(!ui_component_layout(ui,row,n,count,b))continue;
+        ui_label_box(ui,b[2],reminder->name,UI_TYPE_BODY_STRONG,UI_BOLD,false,false,false);
+        if(amount_id>=0)ui_label_box(ui,b[amount_id],amount,font,UI_BOLD,true,false,false);
+        ui_label_box(ui,b[4],detail,UI_TYPE_CAPTION,UI_REGULAR,false,false,false);
+        ui_button(ui,b[button_id],s_tr(app,STR_MARK_DONE),UI_BTN_PRIMARY);
+        ui_fill(ui,b[portrait?count-1:5]);
         s_hit(app,row,FLUX_ACT_ROW_REMINDER,reminder->rule_id);
     }
     s_page_controls(app, app->reminder_page, (uint8_t)pages, app->reminder_count, per_page, FLUX_ACT_PAGE_PREV,
