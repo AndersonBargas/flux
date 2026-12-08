@@ -320,7 +320,7 @@ ui_segment_geometry_t ui_settings_section(ui_t *ui,ui_rect_t area,const char *ti
     const int title_h=ui_font_height(ui,UI_TYPE_BODY_STRONG,UI_BOLD);
     const int control_h=area.h>=152?UI_TOUCH_PREFERRED:area.h>140?UI_CONTROL_H:44;
     const ui_layout_node_t nodes[]={
-        {.parent=-1,.vertical=true,.gap=UI_SPACE_6},
+        {.parent=-1,.vertical=true,.gap=UI_SPACE_4},
         {.parent=0,.height=title_h},
         {.parent=0},
         {.parent=0,.height=control_h},
