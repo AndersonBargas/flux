@@ -8,6 +8,8 @@
 #include "ui_tokens.h"
 
 /* Shared screen pagination geometry, including non-touch navigation. */
+#define UI_LIST_TOP (UI_HEADER_H+18)
+#define UI_BALANCE_TOP 198
 #define UI_TIMELINE_TOP (UI_HEADER_H+18)
 #define UI_TIMELINE_STRIDE(w,h) ((h)>(w)?156:90)
 #define UI_REMINDERS_TOP (UI_HEADER_H+48)
