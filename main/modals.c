@@ -32,8 +32,8 @@ static void draw_keyboard(flux_app_t *app)
     const ui_rect_t sheet=ui_rect(0,0,ui->width,ui->height);
     s_fill_white(ui,sheet);
     const ui_layout_node_t nodes[]={
-        {.parent=-1,.vertical=true,.pad_x=UI_SPACE_12,.pad_y=UI_SPACE_12,.gap=UI_SPACE_12},
-        {.parent=0,.height=portrait?104:84},
+        {.parent=-1,.vertical=true,.pad_x=portrait?UI_SPACE_8:UI_SPACE_4,.pad_y=UI_SPACE_8,.gap=UI_SPACE_4},
+        {.parent=0,.height=portrait?88:84},
         {.parent=0}
     };
     ui_rect_t b[3];
@@ -46,29 +46,29 @@ static void draw_keyboard(flux_app_t *app)
     ui_fill(ui,editor.rule);
 
     ui_rect_t rows[8], keys0[10], keys1[10], keys2[10], actions[5];
-    s_layout(ui,b[2],portrait?8:4,1,NULL,UI_SPACE_8,rows);
+    s_layout(ui,b[2],portrait?8:4,1,NULL,UI_SPACE_4,rows);
     const int n0=app->keyboard_page==FLUX_KEYBOARD_ACCENTS?7:10;
     const int n1=app->keyboard_page==FLUX_KEYBOARD_ACCENTS?7:9;
     const int n2=app->keyboard_page==FLUX_KEYBOARD_LETTERS?9:
                  app->keyboard_page==FLUX_KEYBOARD_DIGITS?8:10;
     if(portrait){
         const int a0=(n0+1)/2,a1=(n1+1)/2,a2=(n2+1)/2;
-        s_layout(ui,rows[0],1,a0,NULL,6,keys0);
-        s_layout(ui,rows[1],1,n0-a0,NULL,6,keys0+a0);
-        s_layout(ui,rows[2],1,a1,NULL,6,keys1);
-        s_layout(ui,rows[3],1,n1-a1,NULL,6,keys1+a1);
-        s_layout(ui,rows[4],1,a2,NULL,6,keys2);
-        s_layout(ui,rows[5],1,n2-a2,NULL,6,keys2+a2);
+        s_layout(ui,rows[0],1,a0,NULL,UI_SPACE_4,keys0);
+        s_layout(ui,rows[1],1,n0-a0,NULL,UI_SPACE_4,keys0+a0);
+        s_layout(ui,rows[2],1,a1,NULL,UI_SPACE_4,keys1);
+        s_layout(ui,rows[3],1,n1-a1,NULL,UI_SPACE_4,keys1+a1);
+        s_layout(ui,rows[4],1,a2,NULL,UI_SPACE_4,keys2);
+        s_layout(ui,rows[5],1,n2-a2,NULL,UI_SPACE_4,keys2+a2);
     }else{
-        s_layout(ui,rows[0],1,n0,NULL,6,keys0);
-        s_layout(ui,rows[1],1,n1,NULL,6,keys1);
-        s_layout(ui,rows[2],1,n2,NULL,6,keys2);
+        s_layout(ui,rows[0],1,n0,NULL,UI_SPACE_4,keys0);
+        s_layout(ui,rows[1],1,n1,NULL,UI_SPACE_4,keys1);
+        s_layout(ui,rows[2],1,n2,NULL,UI_SPACE_4,keys2);
     }
     const int action_count=app->keyboard_page==FLUX_KEYBOARD_LETTERS?4:5;
     if(portrait){
-        s_layout(ui,rows[6],1,2,NULL,6,actions);
-        s_layout(ui,rows[7],1,action_count-2,NULL,6,actions+2);
-    }else s_layout(ui,rows[3],1,action_count,NULL,6,actions);
+        s_layout(ui,rows[6],1,2,NULL,UI_SPACE_4,actions);
+        s_layout(ui,rows[7],1,action_count-2,NULL,UI_SPACE_4,actions+2);
+    }else s_layout(ui,rows[3],1,action_count,NULL,UI_SPACE_4,actions);
     if (app->keyboard_page == FLUX_KEYBOARD_LETTERS) {
         const char *row0 = "qwertyuiop";
         const char *row1 = "asdfghjkl";
@@ -221,35 +221,64 @@ static void draw_keypad(flux_app_t *app)
     ui_t *ui = &app->ui;
     modal_blocker(app);
     const bool portrait=ui->height>ui->width;
-    const ui_rect_t card=ui_dialog_rect(ui,portrait?ui->width-2*UI_SPACE_8:540,portrait?ui->height-2*UI_SPACE_16:424);
+    /* Landscape: use the full width for a persistent amount panel and
+     * a five-row input grid. Portrait retains the stacked editor. */
+    const ui_rect_t card=ui_rect(UI_SPACE_8,UI_SPACE_8,ui->width-2*UI_SPACE_8,ui->height-2*UI_SPACE_8);
     s_fill_white(ui,ui_rect(0,0,ui->width,ui->height));
-    ui_frame_round(ui,card,UI_RADIUS,UI_RULE);
     const int label_h=ui_font_height(ui,UI_TYPE_CAPTION,UI_BOLD);
-    ui_layout_node_t nodes[12]={
-        {.parent=-1,.vertical=true,.pad_x=UI_SPACE_16,.pad_y=UI_SPACE_12,.gap=UI_SPACE_6},
-        {.parent=0,.height=label_h},
-        {.parent=0,.height=portrait?72:54,.gap=UI_SPACE_8,.center_y=true},
-        {.parent=2},
-        {.parent=0,.height=UI_RULE},
-        {.parent=0},
-        {.parent=0,.height=48,.gap=UI_SPACE_8},
-        {.parent=6},
-        {.parent=6},
-        {.parent=6}
-    };
-    if(portrait)nodes[9]=(ui_layout_node_t){.parent=0,.height=56};
-    int count=10;
-    if(app->edit_sign)nodes[count++]=(ui_layout_node_t){.parent=2,.width=56,.height=44};
-    ui_rect_t b[12];
-    if(!ui_component_layout(ui,card,nodes,count,b))return;
-    ui_label_box(ui,b[1],app->edit_label,UI_TYPE_CAPTION,UI_BOLD,false,false,false);
-    draw_amount_value(app,b[3]);
+    ui_rect_t keys[15],label,value,rule,sign={0};
+    if(portrait){
+        ui_layout_node_t nodes[12]={
+            {.parent=-1,.vertical=true,.pad_x=UI_SPACE_8,.pad_y=UI_SPACE_8,.gap=UI_SPACE_8},
+            {.parent=0,.height=label_h},
+            {.parent=0,.height=80,.gap=UI_SPACE_8,.center_y=true},
+            {.parent=2},
+            {.parent=0,.height=UI_RULE},
+            {.parent=0},
+            {.parent=0,.height=80,.gap=UI_SPACE_8},
+            {.parent=6},
+            {.parent=6},
+            {.parent=0,.height=80}
+        };
+        int count=10;
+        if(app->edit_sign)nodes[count++]=(ui_layout_node_t){.parent=2,.width=80,.height=80};
+        ui_rect_t b[12];
+        if(!ui_component_layout(ui,card,nodes,count,b))return;
+        label=b[1];value=b[3];rule=b[4];if(app->edit_sign)sign=b[10];
+        s_layout(ui,b[5],4,3,NULL,UI_SPACE_6,keys);
+        keys[12]=b[7];keys[13]=b[8];keys[14]=b[9];
+    }else{
+        ui_layout_node_t nodes[12]={
+            {.parent=-1,.gap=UI_SPACE_12},
+            {.parent=0,.width=ui->width*2/5,.vertical=true,.pad_x=UI_SPACE_8,.pad_y=UI_SPACE_12,.gap=UI_SPACE_8},
+            {.parent=1,.height=label_h},
+            {.parent=1,.height=100},
+            {.parent=1,.height=UI_RULE},
+            {.parent=0,.width=UI_RULE},
+            {.parent=0,.vertical=true,.gap=UI_SPACE_8},
+            {.parent=6},
+            {.parent=6,.height=80,.gap=UI_SPACE_4},
+            {.parent=8},
+            {.parent=8},
+            {.parent=8}
+        };
+        ui_rect_t b[12];
+        if(!ui_component_layout(ui,card,nodes,12,b))return;
+        label=b[2];value=b[3];rule=b[4];ui_fill(ui,b[5]);
+        s_layout(ui,b[7],4,3,NULL,UI_SPACE_4,keys);
+        keys[12]=b[9];keys[13]=b[10];keys[14]=b[11];
+        if(app->edit_sign){
+            const int sizes[]={0,80};
+            ui_rect_t group[2];
+            s_tracks(ui,ui_rect(value.x,rule.y+rule.h+UI_SPACE_12,value.w,80),false,0,UI_SPACE_8,2,sizes,group);
+            sign=group[1];
+        }
+    }
+    ui_label_box(ui,label,app->edit_label,UI_TYPE_CAPTION,UI_BOLD,false,false,false);
+    draw_amount_value(app,value);
+    ui_fill(ui,rule);
     if(app->edit_sign)
-        key_button(app,b[10],app->edit_text[0]=='-'?"+":"-",FLUX_ACT_KP_SIGN,0U,false,false);
-    ui_fill(ui,b[4]);
-    ui_rect_t keys[15];
-    s_layout(ui,b[5],4,3,NULL,UI_SPACE_6,keys);
-    keys[12]=b[7];keys[13]=b[8];keys[14]=b[9];
+        key_button(app,sign,app->edit_text[0]=='-'?"+":"-",FLUX_ACT_KP_SIGN,0U,false,false);
     for (int row = 0; row < 4; row++) {
         for (int col = 0; col < 3; col++) {
             const ui_rect_t key = keys[row*3+col];
