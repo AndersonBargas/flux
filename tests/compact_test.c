@@ -388,10 +388,31 @@ static void test_screen_composition(void)
     }
 }
 
+/* A long translated action cannot be forced into a 44-logical-pixel
+ * control at portrait S2 without cutting the label or violating the
+ * font floor. Verify the supported two-line size explicitly. */
+static void test_long_action_contract(void)
+{
+    static uint8_t pixels[240*400/8];
+    u8g2_t g;
+    flux_canvas_setup(&g,pixels,240,400);
+    ui_t ui;
+    ui_init(&ui,&g,480,800,FLUX_LANG_PT,FLUX_CURRENCY_REAL);
+    ui_set_scale(&ui,2);
+    const char *label="Salvar lançamento recorrente";
+    ui_button_geometry_t tight,comfortable;
+    assert(ui_layout_button(&ui,ui_rect(24,100,432,44),label,UI_TYPE_BODY,UI_BOLD,false,&tight));
+    assert(!ui_measure_control_text(&ui,tight.label,label,UI_TYPE_BODY,UI_BOLD).complete);
+    assert(ui_layout_button(&ui,ui_rect(24,100,432,80),label,UI_TYPE_BODY_STRONG,UI_BOLD,false,&comfortable));
+    assert(ui_measure_control_text(&ui,comfortable.label,label,UI_TYPE_BODY_STRONG,UI_BOLD).complete);
+    assert(ui.clay_fallbacks==0);
+}
+
 int main(void)
 {
     test_graphic_foundation();
     test_optical_controls();
+    test_long_action_contract();
     test_screen_composition();
     test_component_contracts();
     test_header_geometry();
