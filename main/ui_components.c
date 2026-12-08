@@ -168,7 +168,7 @@ bool ui_layout_pagination(ui_t *ui,ui_pagination_geometry_t *out)
 
 bool ui_layout_row(ui_t *ui,ui_rect_t row,int metadata_rows,ui_rect_t *slots)
 {
-    if(metadata_rows<0||metadata_rows>3)return false;
+    if(metadata_rows<0||metadata_rows>4)return false;
     const int meta=ui_font_height(ui,UI_TYPE_CAPTION,UI_REGULAR);
     const int min_head=ui_font_height(ui,UI_TYPE_CAPTION,UI_BOLD);
     int gap=row.h>=meta*metadata_rows+48?UI_SPACE_6:UI_SPACE_4;
@@ -178,7 +178,7 @@ bool ui_layout_row(ui_t *ui,ui_rect_t row,int metadata_rows,ui_rect_t *slots)
         ++ui->clay_fallbacks;
         return false;
     }
-    ui_layout_node_t nodes[7]={
+    ui_layout_node_t nodes[8]={
         {.parent=-1,.vertical=true,.gap=gap},
         {.parent=0,.vertical=true,.pad_x=UI_SPACE_12,.gap=gap},
         {.parent=0,.height=UI_RULE},
@@ -186,7 +186,7 @@ bool ui_layout_row(ui_t *ui,ui_rect_t row,int metadata_rows,ui_rect_t *slots)
     };
     for(int i=0;i<metadata_rows;++i)
         nodes[4+i]=(ui_layout_node_t){.parent=1,.height=meta};
-    ui_rect_t b[7];
+    ui_rect_t b[8];
     if(!ui_component_layout(ui,row,nodes,4+metadata_rows,b))return false;
     for(int i=0;i<=metadata_rows;++i)slots[i]=b[3+i];
     slots[metadata_rows+1]=b[2];
