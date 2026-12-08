@@ -62,9 +62,10 @@ static void draw_home_recovery(flux_app_t *app)
 static void draw_home(flux_app_t *app)
 {
     const int previous_hits=app->hit_count;
-    if (!flux_clay_home(app)) {
+    if (!flux_clay_home(app) || app->hit_error) {
         ++app->ui.clay_fallbacks;
         app->hit_count=previous_hits;
+        app->hit_error=false;
         ui_clear(&app->ui);
         draw_home_recovery(app);
     } else ++app->ui.clay_layouts;
@@ -1104,6 +1105,30 @@ static void draw_settle(flux_app_t *app)
     form_save(app,confirm,s_tr(app,STR_CONFIRM),FLUX_ACT_SAVE_SETTLE);
 }
 
+/* Fail closed: if a screen or modal cannot produce its complete layout,
+ * never expose a subset of its interactive controls. No Clay dependency,
+ * no data mutation, and an explicit route back from the current context. */
+static void draw_screen_recovery(flux_app_t *app)
+{
+    ui_t *ui=&app->ui;
+    app->hit_count=0;
+    app->hit_error=false;
+    ui_clear(ui);
+    const int margin=UI_SPACE_12;
+    const int w=ui->width-2*margin;
+    const int h=ui->height;
+    const bool pt=app->settings.lang==FLUX_LANG_PT;
+    ui_control_label(ui,ui_rect(margin,margin,w,h/3),pt?"Tela indisponível":"Screen unavailable",
+                     UI_TYPE_TITLE,UI_BOLD,false);
+    ui_text_wrap(ui,ui_rect(margin,h/3,w,h/3-margin),
+                 pt?"Volte e tente novamente.":"Go back and try again.",UI_TYPE_CAPTION,UI_REGULAR,true);
+    const ui_rect_t button=ui_rect(margin,h-UI_TOUCH_PREFERRED-margin,w,UI_TOUCH_PREFERRED);
+    ui_fill_round(ui,button,UI_RADIUS);
+    ui_control_label(ui,ui_rect(button.x+4,button.y+4,button.w-8,button.h-8),
+                     s_tr(app,STR_BACK),UI_TYPE_BODY_STRONG,UI_BOLD,true);
+    s_hit(app,button,app->os_text_active?FLUX_ACT_KB_DONE:FLUX_ACT_BACK,0U);
+}
+
 void flux_app_screens_render(flux_app_t *app)
 {
     switch (app->screen) {
@@ -1159,6 +1184,15 @@ void flux_app_screens_render(flux_app_t *app)
         draw_home(app);
         break;
     }
+    if(app->hit_error || (app->screen!=FLUX_SCREEN_HOME && app->ui.clay_fallbacks)){
+        draw_screen_recovery(app);
+        return;
+    }
+    const unsigned before_modal=app->ui.clay_fallbacks;
     flux_screens_modals_render(app);
+    if(app->hit_error || app->ui.clay_fallbacks!=before_modal){
+        draw_screen_recovery(app);
+        return;
+    }
     s_draw_toast(app);
 }
