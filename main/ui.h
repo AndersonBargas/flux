@@ -12,6 +12,8 @@
 #define UI_TIMELINE_STRIDE(w,h) ((h)>(w)?148:90)
 #define UI_REMINDERS_TOP (UI_HEADER_H+32)
 #define UI_REMINDERS_STRIDE(w,h) ((h)>(w)?152:108)
+#define UI_ACCOUNT_STRIDE(w,h) ((h)>(w)?148:78)
+#define UI_RULES_STRIDE(w,h) ((h)>(w)?180:104)
 #define UI_PICKER_TOP (UI_HEADER_H+UI_SPACE_16)
 #define UI_PICKER_STRIDE(w,h) ((h)>(w)?92:80)
 
