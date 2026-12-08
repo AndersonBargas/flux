@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
@@ -116,3 +117,48 @@ jobs:
           print(f'{s["stories"]} scenarios · {s["frames"]} frames · {s["families"]} families · {s["fallbacks"]} Clay failures')
           print(f'{s["smallTargets"]}/{s["targets"]} documented targets below preferred size. Manual visual approval remains separate.')
           PY
+
+  sticky-elf:
+    name: sticky-elf
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Build native module with ESP-IDF 5.5.6
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.5.6
+          target: esp32s3
+          command: idf.py set-target esp32s3 && idf.py elf
+
+      - name: Validate the ELF and manifest
+        run: make elf-check
+
+      - name: Prepare installable test artifact
+        run: |
+          set -euo pipefail
+          mkdir -p build/sticky-test
+          cp build/solaros_native_flux.app.elf build/sticky-test/
+          git rev-parse HEAD > build/sticky-test/COMMIT
+          (
+            cd build/sticky-test
+            sha256sum solaros_native_flux.app.elf > SHA256SUMS
+            readelf -h -SW -sW solaros_native_flux.app.elf > elf-report.txt
+          )
+
+      - name: Upload installable Sticky ELF
+        id: elf
+        uses: actions/upload-artifact@v4
+        with:
+          name: flux-sticky-elf
+          path: build/sticky-test/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Link test ELF from CI summary
+        run: |
+          echo "## Sticky test module (ESP32-S3)" >> "$GITHUB_STEP_SUMMARY"
+          echo "[Download validated ELF and SHA256SUMS](${{ steps.elf.outputs.artifact-url }})" >> "$GITHUB_STEP_SUMMARY"
+          echo "Test artifact only; physical validation remains required." >> "$GITHUB_STEP_SUMMARY"
