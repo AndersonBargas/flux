@@ -145,7 +145,7 @@ static bool account_row(flux_app_t *app,ui_rect_t row,const flux_account_t *acco
         font=(ui_font_t)(font-1);
     const int amount_w=ui_text_width(ui,balance,font,UI_BOLD);
     ui_layout_node_t n[8]={
-        {.parent=-1,.vertical=true,.gap=UI_SPACE_4,.pad_y=portrait?UI_SPACE_4:0},
+        {.parent=-1,.vertical=true,.gap=UI_SPACE_4,.pad_y=portrait&&ui->scale==1?UI_SPACE_4:0},
         {.parent=0,.gap=UI_SPACE_8},
         {.parent=1},
         {.parent=1,.width=amount_w},
@@ -291,6 +291,33 @@ static void draw_rules(flux_app_t *app, flux_flow_t flow)
             continue;
         }
         const ui_rect_t row = rows[i];
+        char days[64];
+        flux_i18n_days_summary(app->settings.lang, rule->days, days, sizeof(days));
+        char line[160];
+        if (flux_str_same(days, flux_i18n(app->settings.lang, STR_EVERY_DAY))) {
+            flux_str_copy(line, sizeof(line), days);
+        } else {
+            s_join3(line, sizeof(line), flux_i18n(app->settings.lang, STR_DAY), " ", days);
+            if(!portrait)
+                s_join3(line + flux_str_len(line),sizeof(line)-flux_str_len(line)," · ",
+                        s_tr(app,STR_EACH_MONTH),"");
+            if (rule->shift_business_day && !portrait) {
+                s_join3(line + flux_str_len(line), sizeof(line) - flux_str_len(line),
+                        " · ", flux_i18n(app->settings.lang,
+                        flow == FLUX_FLOW_IN ? STR_SHIFT_IN_SHORT :
+                        STR_SHIFT_OUT_SHORT), "");
+            }
+        }
+        const char *shift=s_tr(app,flow==FLUX_FLOW_IN?STR_SHIFT_IN_SHORT:STR_SHIFT_OUT_SHORT);
+        bool separate_shift=portrait&&rule->shift_business_day;
+        if(separate_shift){
+            char combined[160];
+            s_join3(combined,sizeof(combined),line," · ",shift);
+            if(ui_text_width(ui,combined,UI_TYPE_CAPTION,UI_REGULAR)<=row.w-2*UI_SPACE_12){
+                flux_str_copy(line,sizeof(line),combined);
+                separate_shift=false;
+            }
+        }
         ui_rect_t slots[6],head[2];
         if(portrait){
             const int meta=ui_font_height(ui,UI_TYPE_CAPTION,UI_REGULAR);
@@ -307,8 +334,8 @@ static void draw_rules(flux_app_t *app, flux_flow_t flow)
             };
             ui_layout_node_t nodes[8];
             for(int k=0;k<8;++k)nodes[k]=n[k];
-            const int used=rule->shift_business_day?8:7;
-            if(!rule->shift_business_day)nodes[6]=nodes[7];
+            const int used=separate_shift?8:7;
+            if(!separate_shift)nodes[6]=nodes[7];
             ui_rect_t b[8];
             if(!ui_component_layout(ui,row,nodes,used,b))continue;
             for(int k=2;k<used;++k)slots[k-2]=b[k];
@@ -329,30 +356,13 @@ static void draw_rules(flux_app_t *app, flux_flow_t flow)
             s_cell_text(ui,head[0],entry->name,UI_FONT_20,UI_BOLD,false);
             s_cell_text(ui,head[1],amount,font,UI_BOLD,true);
         }
-        char days[64];
-        flux_i18n_days_summary(app->settings.lang, rule->days, days, sizeof(days));
-        char line[160];
-        if (flux_str_same(days, flux_i18n(app->settings.lang, STR_EVERY_DAY))) {
-            flux_str_copy(line, sizeof(line), days);
-        } else {
-            s_join3(line, sizeof(line), flux_i18n(app->settings.lang, STR_DAY), " ", days);
-            if(!portrait)
-                s_join3(line + flux_str_len(line),sizeof(line)-flux_str_len(line)," · ",
-                        s_tr(app,STR_EACH_MONTH),"");
-            if (rule->shift_business_day && !portrait) {
-                s_join3(line + flux_str_len(line), sizeof(line) - flux_str_len(line),
-                        " · ", flux_i18n(app->settings.lang,
-                        flow == FLUX_FLOW_IN ? STR_SHIFT_IN_SHORT :
-                        STR_SHIFT_OUT_SHORT), "");
-            }
-        }
         const flux_account_t *account = flux_book_account_const(&app->book,
                                                                 rule->account_id);
         s_cell_text(ui,slots[portrait?2:1],line,UI_TYPE_CAPTION,UI_REGULAR,false);
-        if(portrait && rule->shift_business_day)
-            s_cell_text(ui,slots[3],s_tr(app,flow==FLUX_FLOW_IN?STR_SHIFT_IN_SHORT:STR_SHIFT_OUT_SHORT),
+        if(separate_shift)
+            s_cell_text(ui,slots[3],shift,
                         UI_TYPE_CAPTION,UI_REGULAR,false);
-        s_cell_text(ui,slots[portrait?(rule->shift_business_day?4:3):2],account?account->name:s_tr(app,STR_AT_CONFIRMATION),
+        s_cell_text(ui,slots[portrait?(separate_shift?4:3):2],account?account->name:s_tr(app,STR_AT_CONFIRMATION),
                     UI_TYPE_CAPTION,UI_REGULAR,false);
         s_hit(app, row, FLUX_ACT_ROW_RULE, rule->id);
     }
@@ -728,7 +738,7 @@ static void draw_timeline(flux_app_t *app)
         const ui_weight_t status_weight=txn->settled?UI_REGULAR:UI_BOLD;
         const int status_w=ui_text_width(ui,status,UI_TYPE_CAPTION,status_weight);
         ui_layout_node_t n[16]={
-            {.parent=-1,.vertical=true,.gap=UI_SPACE_4,.pad_y=portrait?UI_SPACE_4:0},
+            {.parent=-1,.vertical=true,.gap=UI_SPACE_4,.pad_y=portrait&&ui->scale==1?UI_SPACE_4:0},
             {.parent=0,.gap=UI_SPACE_8},
             {.parent=1,.width=date_w,.vertical=true,.gap=UI_SPACE_2,.center_y=true},
             {.parent=2,.height=ui_font_height(ui,date_font,UI_BOLD)},
