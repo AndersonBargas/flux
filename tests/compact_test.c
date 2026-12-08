@@ -463,11 +463,58 @@ static void test_home_recovery(void)
     }
 }
 
+static void test_failed_screen_recovery(void)
+{
+    static flux_app_t app;
+    static uint8_t pixels[240*240/8];
+    u8g2_t g;
+    const flux_io_t io={missing_read,ignored_write,NULL};
+    flux_app_init(&app,&io,"/tmp/flux-screen-recovery.tsv",flux_date_make(2026,12,20),240,240,0);
+    flux_canvas_setup(&g,pixels,240,240);
+    flux_app_go_settings(&app);
+    flux_app_render(&app,&g);
+    assert(app.ui.clay_fallbacks>0);
+    assert(app.hit_count==1&&app.hits[0].action==FLUX_ACT_BACK&&!app.hit_error);
+    const ui_rect_t r=app.hits[0].rect;
+    tap(&app,r.x+r.w/2,r.y+r.h/2);
+    assert(app.screen==FLUX_SCREEN_HOME);
+}
+
+static void test_mono_frame_guards(void)
+{
+    static uint8_t guarded[800*480/8+64];
+    uint8_t *pixels=guarded+32;
+    u8g2_t g;
+    const int modes[][3]={{800,480,1},{400,240,2},{480,800,1},{240,400,2}};
+    for(unsigned m=0;m<sizeof(modes)/sizeof(modes[0]);++m){
+        const int w=modes[m][0],h=modes[m][1],scale=modes[m][2];
+        const int stride=flux_canvas_stride(w),bytes=flux_canvas_bytes(w,h);
+        for(int i=0;i<32;++i){guarded[i]=0xa5;pixels[bytes+i]=0x5a;}
+        flux_canvas_setup(&g,pixels,w,h);
+        ui_t ui;
+        ui_init(&ui,&g,w*scale,h*scale,FLUX_LANG_PT,FLUX_CURRENCY_REAL);
+        ui_set_scale(&ui,scale);
+        ui_clear(&ui);
+        ui_fill(&ui,ui_rect(0,0,scale,scale));
+        ui_fill(&ui,ui_rect((w-1)*scale,(h-1)*scale,scale,scale));
+        assert(pixels[0]==1U);
+        assert(pixels[(h-1)*stride+(w-1)/8]==(1U<<((w-1)&7)));
+        ui_fill_white(&ui,ui_rect(0,0,scale,scale));
+        assert(pixels[0]==0);
+        ui_fill_round(&ui,ui_rect(-8,-8,24,24),1000);
+        ui_frame_round(&ui,ui_rect(w*scale-8,h*scale-8,32,32),1000,1000);
+        ui_text_wrap(&ui,ui_rect(0,24,48,120),"ÁÉÍÓÚçãõáéíóúçãõ",UI_TYPE_CAPTION,UI_BOLD,false);
+        for(int i=0;i<32;++i){assert(guarded[i]==0xa5);assert(pixels[bytes+i]==0x5a);}
+    }
+}
+
 int main(void)
 {
     test_graphic_foundation();
     test_optical_controls();
     test_home_recovery();
+    test_failed_screen_recovery();
+    test_mono_frame_guards();
     test_long_action_contract();
     test_registration_title_contract();
     test_screen_composition();
