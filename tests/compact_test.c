@@ -408,11 +408,33 @@ static void test_long_action_contract(void)
     assert(ui.clay_fallbacks==0);
 }
 
+/* Registration names are navigation labels, not optional descriptions:
+ * the complete Portuguese text must fit at the actual card width. */
+static void test_registration_title_contract(void)
+{
+    static uint8_t pixels[400*240/8];
+    u8g2_t g;
+    flux_canvas_setup(&g,pixels,400,240);
+    ui_t ui;
+    ui_init(&ui,&g,800,480,FLUX_LANG_PT,FLUX_CURRENCY_REAL);
+    ui_set_scale(&ui,2);
+    const int card_w=(ui.width-2*UI_MARGIN-UI_SPACE_16)/2;
+    const int text_w=card_w-40-24-2*UI_SPACE_12;
+    const char *titles[]={"Saídas recorrentes","Entradas recorrentes"};
+    for(unsigned i=0;i<sizeof(titles)/sizeof(titles[0]);++i){
+        const ui_rect_t available=ui_rect(0,0,text_w,80);
+        const ui_control_text_t fit=ui_measure_control_text(&ui,available,titles[i],UI_TYPE_BODY_STRONG,UI_BOLD);
+        assert(fit.complete);
+        assert(ui_measure_control_text(&ui,ui_rect(0,0,text_w,fit.height),titles[i],fit.font,UI_BOLD).complete);
+    }
+}
+
 int main(void)
 {
     test_graphic_foundation();
     test_optical_controls();
     test_long_action_contract();
+    test_registration_title_contract();
     test_screen_composition();
     test_component_contracts();
     test_header_geometry();
