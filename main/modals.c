@@ -520,14 +520,15 @@ void flux_screens_modals_render(flux_app_t *app)
         /* SolarOS keyboard covers the lower screen. Keep its live editor at
          * the top, independently of the original field's position. */
         ui_t *ui = &app->ui;
-        const ui_rect_t panel = ui_rect(0, 0, ui->width, 82);
+        const ui_rect_t panel = ui_rect(0, 0, ui->width, 88);
         s_fill_white(ui,ui_rect(0,0,ui->width,ui->height));
         modal_blocker(app);
         ui_editor_geometry_t editor;
-        if(ui_layout_editor(ui,ui_rect(UI_MARGIN,0,ui->width-2*UI_MARGIN,panel.h),false,&editor)){
+        if(ui_layout_editor(ui,ui_rect(UI_MARGIN,0,ui->width-2*UI_MARGIN,panel.h),true,&editor)){
             ui_label_box(ui,editor.label,app->edit_label,UI_TYPE_CAPTION,UI_BOLD,false,false,false);
             ui_editor_value(ui,editor.value,app->edit_text);
             ui_fill(ui,editor.rule);
+            key_button(app,editor.action,s_tr(app,STR_DONE),FLUX_ACT_KB_DONE,0U,true,false);
         }
     }
     switch (app->modal) {
