@@ -26,7 +26,9 @@ static void registration_card(flux_app_t *app,ui_rect_t rect,ui_icon_t icon,
                               const char *title,const char *hint,flux_action_t action)
 {
     ui_t *ui=&app->ui;
-    const int title_h=ui_font_height(ui,UI_TYPE_BODY_STRONG,UI_BOLD);
+    const int text_w=rect.w-40-24-2*UI_SPACE_12;
+    const ui_control_text_t title_fit=ui_measure_control_text(ui,ui_rect(0,0,text_w,80),title,UI_TYPE_BODY_STRONG,UI_BOLD);
+    const int title_h=title_fit.height;
     const int hint_h=2*ui_font_metrics(ui,UI_TYPE_CAPTION,UI_REGULAR).line_height;
     const ui_layout_node_t nodes[]={
         {.parent=-1,.vertical=true,.gap=UI_SPACE_6},
@@ -41,7 +43,7 @@ static void registration_card(flux_app_t *app,ui_rect_t rect,ui_icon_t icon,
     ui_rect_t b[8];
     if(!ui_component_layout(ui,rect,nodes,8,b))return;
     ui_icon(ui,icon,b[2],false);
-    ui_label_box(ui,b[4],title,UI_TYPE_BODY_STRONG,UI_BOLD,false,false,false);
+    ui_control_label_left(ui,b[4],title,title_fit.font,UI_BOLD,false);
     ui_text_wrap(ui,b[5],hint,UI_TYPE_CAPTION,UI_REGULAR,false);
     ui_icon(ui,UI_ICON_RIGHT,b[6],false);
     ui_fill(ui,b[7]);
