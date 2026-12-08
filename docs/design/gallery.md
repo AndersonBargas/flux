@@ -60,7 +60,7 @@ until they are factored into reusable components in roadmap item 4.
 
 ## Approval
 
-A green CI is a necessary technical gate, not visual approval. The intended
-visual threshold remains 9/10 in each criterion; reviewers should reject
+A green CI is a necessary technical gate, not visual approval. The visual acceptance target is 10/10 in every criterion, for every supported
+mode and scenario; reviewers should reject
 essential truncated labels, overlap, inconsistent spacing and unusable
 targets. Physical touch and e-ink behavior remain separate device checks.
