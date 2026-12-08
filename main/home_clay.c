@@ -8,6 +8,9 @@
 static _Alignas(64) unsigned char arena_memory[192 * 1024];
 static Clay_Context *context;
 static bool layout_error;
+static bool layout_active;
+static uint32_t arena_minimum;
+static uint32_t arena_peak;
 static const Clay_Color ink = {0,0,0,255};
 static const Clay_Color paper = {255,255,255,255};
 
@@ -37,6 +40,54 @@ static Clay_Dimensions measure(Clay_StringSlice slice, Clay_TextElementConfig *c
     return (Clay_Dimensions){ui_text_width(ui,text,font,weight),
                              ui_font_ascent(ui,font,weight)};
 }
+/* All Flux layout calls run on the foreground event-loop thread. A
+ * single bounded arena is reused; an unfinished tree must never be
+ * overwritten by a nested BeginLayout. This is not a cross-thread lock. */
+static bool prepare_context(ui_t *ui,int w,int h)
+{
+    if(layout_active)return false;
+    layout_error=false;
+    if(!context){
+        Clay_SetCurrentContext(NULL);
+        Clay_SetMaxElementCount(128);
+        arena_minimum=Clay_MinMemorySize();
+        if(arena_minimum>sizeof(arena_memory))return false;
+        context=Clay_Initialize(Clay_CreateArenaWithCapacityAndMemory(sizeof(arena_memory),arena_memory),
+            (Clay_Dimensions){w,h},(Clay_ErrorHandler){.errorHandlerFunction=clay_error});
+        if(!context||layout_error){
+            context=NULL;
+            Clay_SetCurrentContext(NULL);
+            return false;
+        }
+    }
+    Clay_SetCurrentContext(context);
+    Clay_SetLayoutDimensions((Clay_Dimensions){w,h});
+    Clay_SetMeasureTextFunction(measure,ui);
+    return true;
+}
+
+static void begin_tree(void)
+{
+    layout_active=true;
+    Clay_BeginLayout();
+}
+
+static Clay_RenderCommandArray end_tree(void)
+{
+    Clay_RenderCommandArray commands=Clay_EndLayout(0);
+    const uint32_t used=(uint32_t)context->internalArena.nextAllocation;
+    if(used>arena_peak)arena_peak=used;
+    layout_active=false;
+    return commands;
+}
+
+void ui_clay_memory_stats(uint32_t *capacity,uint32_t *minimum,uint32_t *peak)
+{
+    *capacity=(uint32_t)sizeof(arena_memory);
+    *minimum=arena_minimum;
+    *peak=arena_peak;
+}
+
 static ui_font_t fit(ui_t *ui, const char *text, int width, ui_font_t font, ui_weight_t weight)
 {
     while (font > UI_FONT_12 && ui_text_width(ui,text,font,weight)>width)
@@ -169,17 +220,7 @@ bool flux_clay_home(flux_app_t *app)
     int balance_h=portrait?142:134;
     int reminder_h=portrait?80:78;
     int action_h=portrait?100:140;
-    layout_error=false;
-    if(!context){
-        Clay_SetMaxElementCount(128);
-        if(Clay_MinMemorySize()>sizeof(arena_memory)) return false;
-        context=Clay_Initialize(Clay_CreateArenaWithCapacityAndMemory(sizeof(arena_memory),arena_memory),
-            (Clay_Dimensions){w,h},(Clay_ErrorHandler){.errorHandlerFunction=clay_error});
-        if(!context||layout_error) return false;
-    }
-    Clay_SetCurrentContext(context);
-    Clay_SetLayoutDimensions((Clay_Dimensions){w,h});
-    Clay_SetMeasureTextFunction(measure,ui);
+    if(!prepare_context(ui,w,h))return false;
     Clay_ResetMeasureTextCache(); /* Font metrics change with UI scale. */
     char date[40],total[48],status[80],count[16];
     flux_lang_t lang=app->settings.lang;
@@ -191,7 +232,7 @@ bool flux_clay_home(flux_app_t *app)
     }else flux_str_copy(status,sizeof(status),s_tr(app,STR_NOTHING_TODAY));
     /* Do not clip or abbreviate money. Unsupported widths use the existing fallback. */
     if(ui_text_width(ui,total,UI_FONT_12,UI_BOLD)>column) return false;
-    Clay_BeginLayout();
+    begin_tree();
     CLAY(CLAY_ID("HomeRoot"),{.layout={.sizing={.width=FIX(w),.height=FIX(h)},
         .padding={margin,margin,12,margin},.childGap=UI_SPACE_8,.layoutDirection=CLAY_TOP_TO_BOTTOM}}){
         CLAY(CLAY_ID("HomeHeader"),{.layout={.sizing={.width=GROW,.height=FIX(header_h)},
@@ -247,7 +288,7 @@ bool flux_clay_home(flux_app_t *app)
             }
         }
     }
-    Clay_RenderCommandArray commands=Clay_EndLayout(0);
+    Clay_RenderCommandArray commands=end_tree();
     if(layout_error) return false;
     int previous_hits=app->hit_count;
     bool ok=hit(app,CLAY_ID("HomeBalance"),FLUX_ACT_HOME_BALANCE)
@@ -323,20 +364,8 @@ static bool grid_impl(ui_t *ui, ui_rect_t area, int rows, int columns,
 {
     if (rows < 1 || columns < 1 || rows * columns > 64 ||
         area.w <= 0 || area.h <= 0) return false;
-    layout_error = false;
-    if (!context) {
-        Clay_SetMaxElementCount(128);
-        if (Clay_MinMemorySize() > sizeof(arena_memory)) return false;
-        context = Clay_Initialize(Clay_CreateArenaWithCapacityAndMemory(
-            sizeof(arena_memory), arena_memory),
-            (Clay_Dimensions){area.w, area.h},
-            (Clay_ErrorHandler){.errorHandlerFunction=clay_error});
-        if (!context || layout_error) return false;
-    }
-    Clay_SetCurrentContext(context);
-    Clay_SetLayoutDimensions((Clay_Dimensions){area.w, area.h});
-    Clay_SetMeasureTextFunction(measure, ui);
-    Clay_BeginLayout();
+    if(!prepare_context(ui,area.w,area.h))return false;
+    begin_tree();
     CLAY(CLAY_ID("GridRoot"), {.layout={
         .sizing={.width=FIX(area.w),.height=FIX(area.h)},
         .layoutDirection=CLAY_TOP_TO_BOTTOM,.childGap=gap}}) {
@@ -351,7 +380,7 @@ static bool grid_impl(ui_t *ui, ui_rect_t area, int rows, int columns,
             }
         }
     }
-    Clay_EndLayout(0);
+    end_tree();
     if (layout_error) return false;
     for (int i=0; i<rows*columns; ++i) {
         Clay_ElementData e=Clay_GetElementData(CLAY_IDI("GridCell",i));
@@ -383,21 +412,8 @@ bool flux_clay_tracks(ui_t *ui, ui_rect_t area, bool vertical, int padding,
         ++ui->clay_fallbacks;
         return false;
     }
-    layout_error=false;
-    if(!context){
-        Clay_SetMaxElementCount(128);
-        if(Clay_MinMemorySize()>sizeof(arena_memory)) {
-            ++ui->clay_fallbacks; return false;
-        }
-        context=Clay_Initialize(Clay_CreateArenaWithCapacityAndMemory(
-            sizeof(arena_memory),arena_memory),(Clay_Dimensions){area.w,area.h},
-            (Clay_ErrorHandler){.errorHandlerFunction=clay_error});
-    }
-    if(!context || layout_error){++ui->clay_fallbacks;return false;}
-    Clay_SetCurrentContext(context);
-    Clay_SetLayoutDimensions((Clay_Dimensions){area.w,area.h});
-    Clay_SetMeasureTextFunction(measure,ui);
-    Clay_BeginLayout();
+    if(!prepare_context(ui,area.w,area.h)){++ui->clay_fallbacks;return false;}
+    begin_tree();
     CLAY(CLAY_ID("TracksRoot"),{.layout={
         .sizing={.width=FIX(area.w),.height=FIX(area.h)},
         .padding=CLAY_PADDING_ALL(padding),.childGap=gap,
@@ -409,7 +425,7 @@ bool flux_clay_tracks(ui_t *ui, ui_rect_t area, bool vertical, int padding,
                 .height=vertical?(sizes[i]>0?FIX(sizes[i]):GROW):GROW}}}){}
         }
     }
-    Clay_EndLayout(0);
+    end_tree();
     if(layout_error){++ui->clay_fallbacks;return false;}
     for(int i=0;i<count;++i){
         Clay_ElementData e=Clay_GetElementData(CLAY_IDI("Track",i));
@@ -459,21 +475,10 @@ static bool component_impl(ui_t *ui,ui_rect_t area,const ui_layout_node_t *nodes
            nodes[i].width < -1||nodes[i].height < -1||
            nodes[i].pad_x<0||nodes[i].pad_y<0||nodes[i].gap<0)return false;
     }
-    layout_error=false;
-    if(!context){
-        Clay_SetMaxElementCount(128);
-        if(Clay_MinMemorySize()>sizeof(arena_memory))return false;
-        context=Clay_Initialize(Clay_CreateArenaWithCapacityAndMemory(
-            sizeof(arena_memory),arena_memory),(Clay_Dimensions){area.w,area.h},
-            (Clay_ErrorHandler){.errorHandlerFunction=clay_error});
-    }
-    if(!context||layout_error)return false;
-    Clay_SetCurrentContext(context);
-    Clay_SetLayoutDimensions((Clay_Dimensions){area.w,area.h});
-    Clay_SetMeasureTextFunction(measure,ui);
-    Clay_BeginLayout();
+    if(!prepare_context(ui,area.w,area.h))return false;
+    begin_tree();
     component_node(nodes,count,0,area);
-    Clay_EndLayout(0);
+    end_tree();
     if(layout_error)return false;
     for(int i=0;i<count;++i){
         const Clay_ElementData e=Clay_GetElementData(CLAY_IDI("ComponentNode",i));
