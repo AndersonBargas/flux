@@ -1242,7 +1242,7 @@ static void app_keypad_backspace(flux_app_t *app)
 static void app_change_page(flux_app_t *app, int delta)
 {
     int count = 0;
-    int per_page = ui_page_capacity(app->height, 82, 78);
+    int per_page = ui_page_capacity(app->height,82,UI_ENTRY_STRIDE);
     uint8_t *page = &app->list_page;
     if (app->modal == FLUX_MODAL_PICKER) {
         count = app->picker_count;
