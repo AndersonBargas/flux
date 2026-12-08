@@ -172,7 +172,7 @@ static void app_refresh_reminders(flux_app_t *app)
 {
     app->reminder_count = flux_book_reminders(&app->book, app->today, app->reminders,
                                               FLUX_REMINDERS_MAX);
-    const uint8_t pages = app_page_count(app->reminder_count, ui_page_capacity(app->height, 96, 108));
+    const uint8_t pages = app_page_count(app->reminder_count, ui_page_capacity(app->height,UI_REMINDERS_TOP,UI_REMINDERS_STRIDE(app->width,app->height)));
     if (app->reminder_page >= pages) {
         app->reminder_page = pages > 0U ? (uint8_t)(pages - 1U) : 0U;
     }
@@ -343,7 +343,7 @@ bool flux_app_flush(flux_app_t *app)
 
 static void app_refresh_picker(flux_app_t *app)
 {
-    const uint8_t pages = app_page_count(app->picker_count, ui_page_capacity(app->height, 80, 80));
+    const uint8_t pages = app_page_count(app->picker_count, ui_page_capacity(app->height,UI_PICKER_TOP,UI_PICKER_STRIDE(app->width,app->height)));
     if (app->picker_page >= pages) {
         app->picker_page = pages > 0U ? (uint8_t)(pages - 1U) : 0U;
     }
@@ -1246,11 +1246,11 @@ static void app_change_page(flux_app_t *app, int delta)
     uint8_t *page = &app->list_page;
     if (app->modal == FLUX_MODAL_PICKER) {
         count = app->picker_count;
-        per_page = ui_page_capacity(app->height, 80, 80);
+        per_page = ui_page_capacity(app->height,UI_PICKER_TOP,UI_PICKER_STRIDE(app->width,app->height));
         page = &app->picker_page;
     } else if (app->screen == FLUX_SCREEN_TIMELINE) {
         count = app->book.txn_count;
-        per_page = ui_page_capacity(app->height, 82, app->height>app->width?112:84);
+        per_page = ui_page_capacity(app->height,UI_TIMELINE_TOP,UI_TIMELINE_STRIDE(app->width,app->height));
         page = &app->timeline_page;
     } else if (app->screen == FLUX_SCREEN_BALANCE) {
         count = app->book.account_count;
@@ -1258,7 +1258,7 @@ static void app_change_page(flux_app_t *app, int delta)
         page = &app->balance_page;
     } else if (app->screen == FLUX_SCREEN_REMINDERS) {
         count = app->reminder_count;
-        per_page = ui_page_capacity(app->height, 96, 108);
+        per_page = ui_page_capacity(app->height,UI_REMINDERS_TOP,UI_REMINDERS_STRIDE(app->width,app->height));
         page = &app->reminder_page;
     } else if (app->screen == FLUX_SCREEN_ACCOUNTS) {
         count = app->book.account_count;
@@ -1759,7 +1759,7 @@ bool flux_app_key(flux_app_t *app, flux_key_t key)
                 app->dirty = true;
             }
         } else {
-            const int pages = (app->picker_count + 3) / 4;
+            const int pages=app_page_count(app->picker_count,ui_page_capacity(app->height,UI_PICKER_TOP,UI_PICKER_STRIDE(app->width,app->height)));
             if ((int)app->picker_page + 1 < pages) {
                 app->picker_page++;
                 app->dirty = true;
