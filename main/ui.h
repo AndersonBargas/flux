@@ -7,6 +7,15 @@
 #include "u8g2.h"
 #include "ui_tokens.h"
 
+/* Shared screen pagination geometry, including non-touch navigation. */
+#define UI_TIMELINE_TOP (UI_HEADER_H+18)
+#define UI_TIMELINE_STRIDE(w,h) ((h)>(w)?148:90)
+#define UI_REMINDERS_TOP (UI_HEADER_H+32)
+#define UI_REMINDERS_STRIDE(w,h) ((h)>(w)?152:108)
+#define UI_PICKER_TOP (UI_HEADER_H+UI_SPACE_16)
+#define UI_PICKER_STRIDE(w,h) ((h)>(w)?92:80)
+
+
 typedef enum {
     UI_FONT_12 = 0,
     UI_FONT_16,
