@@ -152,6 +152,7 @@ static bool account_row(flux_app_t *app,ui_rect_t row,const flux_account_t *acco
     if(portrait){
         /* Give the full line to the account name; avoid fighting the value. */
         n[1]=(ui_layout_node_t){.parent=0,.vertical=true,.gap=UI_SPACE_2};
+        n[2].height=ui_font_height(ui,UI_TYPE_BODY_STRONG,UI_BOLD);
         n[3]=(ui_layout_node_t){.parent=1};
         bank_id=count++;n[bank_id]=(ui_layout_node_t){.parent=0,.height=meta};
         owner_id=count++;n[owner_id]=(ui_layout_node_t){.parent=0,.height=meta};
@@ -697,6 +698,7 @@ static void draw_timeline(flux_app_t *app)
         const int bold_meta=ui_font_height(ui,UI_TYPE_CAPTION,UI_BOLD);
         const int caption_h=meta>bold_meta?meta:bold_meta;
         const int date_w=portrait?64:88;
+        const ui_font_t date_font=portrait?UI_TYPE_HEADLINE:UI_TYPE_TITLE;
         const int content_w=row.w-date_w-UI_RULE-2*UI_SPACE_8;
         const ui_font_t money_font=amount_font_for(ui,amount,portrait?content_w:content_w/2,UI_TYPE_HEADLINE);
         const int money_w=ui_text_width(ui,amount,money_font,UI_BOLD);
@@ -706,7 +708,7 @@ static void draw_timeline(flux_app_t *app)
             {.parent=-1,.vertical=true,.gap=UI_SPACE_4},
             {.parent=0,.gap=UI_SPACE_8},
             {.parent=1,.width=date_w,.vertical=true,.gap=UI_SPACE_2,.center_y=true},
-            {.parent=2,.height=ui_font_height(ui,UI_TYPE_HEADLINE,UI_BOLD)},
+            {.parent=2,.height=ui_font_height(ui,date_font,UI_BOLD)},
             {.parent=2,.height=bold_meta},
             {.parent=1,.width=UI_RULE},
             {.parent=1,.vertical=true,.gap=UI_SPACE_4},
@@ -714,7 +716,7 @@ static void draw_timeline(flux_app_t *app)
         };
         int count=8,name_id,money_id,account_id,status_id,kind_id=-1;
         if(portrait){
-            name_id=count++;n[name_id]=(ui_layout_node_t){.parent=6};
+            name_id=count++;n[name_id]=(ui_layout_node_t){.parent=6,.height=ui_font_height(ui,UI_TYPE_BODY_STRONG,UI_BOLD)};
             money_id=count++;n[money_id]=(ui_layout_node_t){.parent=6};
             account_id=count++;n[account_id]=(ui_layout_node_t){.parent=6,.height=caption_h};
             const int foot=count++;n[foot]=(ui_layout_node_t){.parent=6,.height=caption_h,.gap=UI_SPACE_8};
@@ -730,7 +732,7 @@ static void draw_timeline(flux_app_t *app)
         }
         ui_rect_t b[16];
         if(!ui_component_layout(ui,row,n,count,b))continue;
-        ui_label_box(ui,b[3],day,UI_TYPE_HEADLINE,UI_BOLD,false,true,false);
+        ui_label_box(ui,b[3],day,date_font,UI_BOLD,false,true,false);
         ui_label_box(ui,b[4],flux_i18n_month_short(app->settings.lang,txn->date.month),
                      UI_TYPE_CAPTION,UI_BOLD,false,true,false);
         /* The date column uses whitespace instead of a competing vertical rule. */
