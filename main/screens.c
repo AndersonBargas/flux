@@ -379,7 +379,7 @@ static void amount_field(flux_app_t *app,ui_rect_t rect,const char *label,
 {
     if(!clearable){form_field(app,rect,label,value,placeholder,field);return;}
     ui_t *ui=&app->ui;
-    const int side=UI_HEADER_ACTION_SIZE;
+    const int side=rect.h<UI_TOUCH_PREFERRED?rect.h:UI_TOUCH_PREFERRED;
     const ui_layout_node_t nodes[]={
         {.parent=-1,.gap=UI_SPACE_8,.center_y=true},
         {.parent=0},
@@ -405,19 +405,20 @@ static void amount_hero(flux_app_t *app,ui_rect_t rect,const char *value,bool en
         {.parent=0,.gap=UI_SPACE_8,.center_y=true},
         {.parent=2},
         {.parent=0,.height=invalid?UI_RULE_STRONG:UI_RULE},
-        {.parent=2,.width=UI_HEADER_ACTION_SIZE,.height=UI_HEADER_ACTION_SIZE}
+        {.parent=2,.width=UI_TOUCH_PREFERRED,.height=UI_HEADER_ACTION_SIZE}
     };
     ui_rect_t b[6];
     if(!ui_component_layout(ui,rect,nodes,entered?6:5,b))return;
     ui_label_box(ui,b[1],s_tr(app,STR_AMOUNT),UI_TYPE_CAPTION,UI_REGULAR,false,false,false);
     ui_label_box(ui,b[3],value,UI_TYPE_DISPLAY,entered?UI_BOLD:UI_REGULAR,false,false,false);
     ui_fill(ui,b[4]);
-    /* The label and value are both editable; clear is a separate target. */
-    s_hit(app,b[1],FLUX_ACT_FIELD,FLUX_FIELD_TXN_AMOUNT);
-    s_hit(app,b[3],FLUX_ACT_FIELD,FLUX_FIELD_TXN_AMOUNT);
+    /* One continuous target for the value and its label. A second column
+     * contains the clear affordance, with no competing hit or dead gap. */
+    const int edit_w=entered?b[3].w:rect.w;
+    s_hit(app,ui_rect(rect.x,rect.y,edit_w,rect.h),FLUX_ACT_FIELD,FLUX_FIELD_TXN_AMOUNT);
     if(entered){
         ui_button(ui,b[5],"×",UI_BTN_SECONDARY);
-        s_hit(app,b[5],FLUX_ACT_CLEAR_AMOUNT,0U);
+        s_hit(app,ui_rect(b[5].x,rect.y,b[5].w,rect.h),FLUX_ACT_CLEAR_AMOUNT,0U);
     }
 }
 
