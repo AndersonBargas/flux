@@ -198,23 +198,27 @@ ui_rect_t ui_empty_state(ui_t *ui,ui_rect_t area,ui_icon_t icon,
 {
     const bool action=cta&&cta[0];
     const int w=minimum(area.w,440);
-    const int title_h=ui_font_height(ui,UI_TYPE_TITLE,UI_BOLD);
-    const int hint_h=3*ui_font_metrics(ui,UI_TYPE_CAPTION,UI_REGULAR).line_height;
+    const ui_control_text_t title_fit=ui_measure_control_text(ui,ui_rect(0,0,w,72),title,UI_TYPE_TITLE,UI_BOLD);
+    const int title_h=title_fit.height;
+    const int pitch=ui_font_metrics(ui,UI_TYPE_CAPTION,UI_REGULAR).line_height;
+    const ui_control_text_t hint_fit=ui_measure_control_text(ui,ui_rect(0,0,w,2*pitch),hint,UI_TYPE_CAPTION,UI_REGULAR);
+    const int hint_h=(hint_fit.complete?(hint_fit.split?2:1):3)*pitch;
+    const int action_h=ui->height>ui->width?UI_TOUCH_PREFERRED:UI_CONTROL_H;
     const int group_h=68+title_h+hint_h+2*UI_SPACE_12+
-                     (action?UI_SPACE_12+UI_CONTROL_H:0);
+                     (action?UI_SPACE_12+action_h:0);
     const ui_layout_node_t nodes[]={
         {.parent=-1,.vertical=true,.center_x=true,.center_y=true},
         {.parent=0,.width=w,.height=group_h,.vertical=true,.gap=UI_SPACE_12,.center_x=true},
         {.parent=1,.width=68,.height=68},
         {.parent=1,.height=title_h},
         {.parent=1,.height=hint_h},
-        {.parent=1,.width=minimum(w,320),.height=UI_CONTROL_H}
+        {.parent=1,.width=minimum(w,320),.height=action_h}
     };
     ui_rect_t b[N(nodes)];
     if(!ui_component_layout(ui,area,nodes,action?N(nodes):N(nodes)-1,b))
         return ui_rect(0,0,0,0);
     ui_icon_tile(ui,b[2],icon,false);
-    ui_label_box(ui,b[3],title,UI_TYPE_TITLE,UI_BOLD,false,true,false);
+    ui_control_label(ui,b[3],title,title_fit.font,UI_BOLD,false);
     ui_text_wrap(ui,b[4],hint,UI_TYPE_CAPTION,UI_REGULAR,true);
     if(action){ui_button(ui,b[5],cta,UI_BTN_PRIMARY);return b[5];}
     return ui_rect(0,0,0,0);
@@ -300,7 +304,7 @@ bool ui_layout_confirmation(ui_t *ui,ui_rect_t card,const char *title,ui_dialog_
         {.parent=-1,.vertical=true,.pad_x=UI_MARGIN,.pad_y=UI_SPACE_16,.gap=UI_GAP},
         {.parent=0,.height=title_h},
         {.parent=0},
-        {.parent=0,.height=UI_CONTROL_H,.gap=UI_GAP},
+        {.parent=0,.height=ui->height>ui->width?72:64,.gap=UI_GAP},
         {.parent=3},
         {.parent=3}
     };
@@ -314,7 +318,7 @@ ui_segment_geometry_t ui_settings_section(ui_t *ui,ui_rect_t area,const char *ti
                                          const char *hint,const char *left,const char *right,int selected)
 {
     const int title_h=ui_font_height(ui,UI_TYPE_BODY_STRONG,UI_BOLD);
-    const int control_h=area.h>140?UI_CONTROL_H:44;
+    const int control_h=area.h>=200?UI_TOUCH_PREFERRED:area.h>140?UI_CONTROL_H:44;
     const ui_layout_node_t nodes[]={
         {.parent=-1,.vertical=true,.gap=UI_SPACE_6},
         {.parent=0,.height=title_h},
