@@ -50,14 +50,15 @@ const data=/*__GALLERY_DATA__*/;
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
 const modeNames={"landscape-s1":"Horizontal S1","landscape-s2":"Horizontal S2","portrait-s1":"Vertical S1","portrait-s2":"Vertical S2"};
-const criteria=["Aparência","Usabilidade","Legibilidade","Intuitividade","Uso do Clay"];
-const storeKey="flux-gallery-review-v1";
+const criteria=["Aparência","Usabilidade","Legibilidade","Intuitividade","Consistência visual","Aproveitamento do espaço","Uso do Clay","Acabamento"];
+const perfect=scores=>criteria.every(c=>Number(scores?.[c])===10);
+const storeKey="flux-gallery-review-v2";
 let reviews={};let persistent=true;
 try{reviews=JSON.parse(localStorage.getItem(storeKey)||"{}")||{}}catch(e){persistent=false}
 function save(){try{localStorage.setItem(storeKey,JSON.stringify(reviews))}catch(e){persistent=false}}
 const key=f=>[f.id,f.language,f.mode,f.sha256].join(":");
 const review=f=>reviews[key(f)]||{status:"pending",scores:{},notes:""};
-function change(f,patch){reviews[key(f)]={...review(f),...patch};save();updateCount()}
+function change(f,patch){const next={...review(f),...patch};if(next.status==="approved"&&!perfect(next.scores))next.status="pending";reviews[key(f)]=next;save();updateCount()}
 function updateCount(){const shown=filtered();const approved=data.frames.filter(f=>review(f).status==="approved").length;$("count").textContent=shown.length+" capturas exibidas · "+approved+"/"+data.frames.length+" aprovadas manualmente"+(persistent?"":" · armazenamento local indisponível, exporte antes de fechar")}
 function filtered(){const q=$("search").value.toLowerCase().trim();return data.frames.filter(f=>(!$("family").value||f.family===$("family").value)&&(!$("lang").value||f.language===$("lang").value)&&(!$("mode").value||f.mode===$("mode").value)&&(!q||[f.id,f.title,f.family].join(" ").toLowerCase().includes(q))&&(!$("touch").checked||f.smallTargets)&&(!$("reviewFilter").value||review(f).status===$("reviewFilter").value))}
 function view(f,zoom=false){
@@ -80,7 +81,7 @@ function frame(f){
  const d=el("details","review");d.append(el("summary",null,"Avaliação manual · "+(review(f).status==="approved"?"aprovada":review(f).status==="changes"?"ajustar":"pendente")));
  const ratings=el("div","ratings");for(const name of criteria){const l=el("label",null,name),s=el("select");s.append(new Option("Sem nota",""));for(let i=0;i<=10;i++)s.append(new Option(i+"/10",String(i)));s.value=review(f).scores[name]??"";s.onchange=()=>change(f,{scores:{...review(f).scores,[name]:s.value}});l.append(s);ratings.append(l)}d.append(ratings);
  const notes=el("textarea");notes.placeholder="Observações e correções necessárias";notes.setAttribute("aria-label","Observações");notes.value=review(f).notes;notes.oninput=()=>change(f,{notes:notes.value});d.append(notes);
- const st=el("select","status");st.setAttribute("aria-label","Estado de aprovação");st.append(new Option("Pendente","pending"),new Option("Aprovar","approved"),new Option("Solicitar ajustes","changes"));st.value=review(f).status;st.onchange=()=>{change(f,{status:st.value});d.querySelector("summary").textContent="Avaliação manual · "+(st.value==="approved"?"aprovada":st.value==="changes"?"ajustar":"pendente")};d.append(st);c.append(d);return c
+ const st=el("select","status");st.setAttribute("aria-label","Estado de aprovação");st.append(new Option("Pendente","pending"),new Option("Aprovar","approved"),new Option("Solicitar ajustes","changes"));st.value=review(f).status;st.onchange=()=>{if(st.value==="approved"&&!perfect(review(f).scores)){alert("A aprovação exige 10/10 em todos os oito critérios.");st.value=review(f).status;return}change(f,{status:st.value});d.querySelector("summary").textContent="Avaliação manual · "+(st.value==="approved"?"aprovada":st.value==="changes"?"ajustar":"pendente")};d.append(st);c.append(d);return c
 }
 function render(){
  document.body.classList.toggle("show-boxes",$("boxes").checked);
@@ -105,7 +106,7 @@ $("reviewFile").onchange=async()=>{
    const id=[item.id,item.language,item.mode,item.sha256].join(":");
    if(!valid.has(id)){skipped++;continue}
    const scores={};for(const name of criteria){const v=item.scores?.[name];if(v!==undefined&&v!==""&&Number.isInteger(Number(v))&&Number(v)>=0&&Number(v)<=10)scores[name]=String(v)}
-   reviews[id]={scores,notes:typeof item.notes==="string"?item.notes:"",status:["pending","approved","changes"].includes(item.status)?item.status:"pending"};accepted++;
+   reviews[id]={scores,notes:typeof item.notes==="string"?item.notes:"",status:item.status==="approved"&&perfect(scores)?"approved":item.status==="changes"?"changes":"pending"};accepted++;
   }
   save();render();$("count").textContent+=" · "+accepted+" avaliações importadas, "+skipped+" de outros bitmaps ignoradas";
  }catch(e){$("count").textContent="Não foi possível importar: "+e.message}
