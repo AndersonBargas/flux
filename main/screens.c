@@ -87,7 +87,7 @@ static void draw_settings(flux_app_t *app)
     }else{
         const ui_layout_node_t nodes[]={
             {.parent=-1,.vertical=true,.gap=UI_SPACE_12},
-            {.parent=0,.gap=UI_SPACE_24},
+            {.parent=0,.height=188,.gap=UI_SPACE_24},
             {.parent=1},
             {.parent=1},
             {.parent=0},
