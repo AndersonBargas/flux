@@ -24,6 +24,11 @@ static uint8_t app_page_count(int count, int per_page)
 
 static void app_set_screen(flux_app_t *app, flux_screen_t screen, flux_screen_t back)
 {
+    if(app->os_text_active){
+        app->os_text_active=false;
+        app->request_screen_keyboard=false;
+        app->request_screen_keyboard_hide=true;
+    }
     app->screen = screen;
     app->back_screen = back;
     app->modal = FLUX_MODAL_NONE;
@@ -1018,6 +1023,7 @@ bool flux_app_text_key(flux_app_t *app, uint8_t key)
         app->os_text_active = false;
         app->field = FLUX_FIELD_NONE;
         app->modal = FLUX_MODAL_NONE;
+        app->request_screen_keyboard=false;
         app->request_screen_keyboard_hide = true;
         app->dirty = true;
         return true;
@@ -1053,6 +1059,7 @@ static void app_apply_amount(flux_app_t *app)
         app->entry_form.amount_cents = 0;
         app->entry_form.has_amount = false;
         app->entry_form.amount_text[0] = '\0';
+        app->field = FLUX_FIELD_NONE;
         app->modal = FLUX_MODAL_NONE;
         app->dirty = true;
         return;
@@ -1284,6 +1291,12 @@ static void app_change_page(flux_app_t *app, int delta)
 
 static void app_activate(flux_app_t *app, flux_action_t action, uint16_t id)
 {
+    if(action==FLUX_ACT_MODAL_BLOCK)return;
+    if(app->os_text_active && action==FLUX_ACT_KB_DONE){
+        (void)flux_app_text_key(app,'\r');
+        app_clear_error(app);
+        return;
+    }
     if (app->os_text_active && action != FLUX_ACT_FIELD) {
         app->os_text_active = false;
         app->field = FLUX_FIELD_NONE;
@@ -1768,6 +1781,7 @@ bool flux_app_key(flux_app_t *app, flux_key_t key)
         return app->dirty;
     }
     if (key == FLUX_KEY_ESCAPE) {
+        if(app->os_text_active)return flux_app_text_key(app,'\r');
         if (app->modal != FLUX_MODAL_NONE) {
             app->modal = FLUX_MODAL_NONE;
             app->field = FLUX_FIELD_NONE;
