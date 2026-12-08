@@ -137,7 +137,7 @@ static bool account_row(flux_app_t *app,ui_rect_t row,const flux_account_t *acco
     s_money_text(app,flux_book_account_balance(&app->book,account->id),false,balance,sizeof(balance));
     s_join3(detail,sizeof(detail),account->bank," · ",account->owner);
     const int meta=ui_font_height(ui,UI_TYPE_CAPTION,UI_REGULAR);
-    ui_font_t font=UI_TYPE_BODY_STRONG;
+    ui_font_t font=portrait?UI_TYPE_HEADLINE:UI_TYPE_TITLE;
     const int amount_limit=portrait?row.w:row.w/2;
     while(font>UI_TYPE_CAPTION&&ui_text_width(ui,balance,font,UI_BOLD)>amount_limit)
         font=(ui_font_t)(font-1);
@@ -698,9 +698,10 @@ static void draw_timeline(flux_app_t *app)
         const int caption_h=meta>bold_meta?meta:bold_meta;
         const int date_w=portrait?64:88;
         const int content_w=row.w-date_w-UI_RULE-2*UI_SPACE_8;
-        const ui_font_t money_font=amount_font_for(ui,amount,portrait?content_w:content_w/2,UI_TYPE_BODY_STRONG);
+        const ui_font_t money_font=amount_font_for(ui,amount,portrait?content_w:content_w/2,UI_TYPE_HEADLINE);
         const int money_w=ui_text_width(ui,amount,money_font,UI_BOLD);
-        const int status_w=ui_text_width(ui,status,UI_TYPE_CAPTION,UI_BOLD);
+        const ui_weight_t status_weight=txn->settled?UI_REGULAR:UI_BOLD;
+        const int status_w=ui_text_width(ui,status,UI_TYPE_CAPTION,status_weight);
         ui_layout_node_t n[16]={
             {.parent=-1,.vertical=true,.gap=UI_SPACE_4},
             {.parent=0,.gap=UI_SPACE_8},
@@ -732,12 +733,12 @@ static void draw_timeline(flux_app_t *app)
         ui_label_box(ui,b[3],day,UI_TYPE_HEADLINE,UI_BOLD,false,true,false);
         ui_label_box(ui,b[4],flux_i18n_month_short(app->settings.lang,txn->date.month),
                      UI_TYPE_CAPTION,UI_BOLD,false,true,false);
-        ui_fill(ui,b[5]);
+        /* The date column uses whitespace instead of a competing vertical rule. */
         ui_label_box(ui,b[name_id],txn->name,UI_TYPE_BODY_STRONG,UI_BOLD,false,false,false);
         ui_label_box(ui,b[money_id],amount,money_font,UI_BOLD,true,false,false);
         ui_label_box(ui,b[account_id],portrait?account_name:detail,UI_TYPE_CAPTION,UI_REGULAR,false,false,false);
         if(portrait)ui_label_box(ui,b[kind_id],kind,UI_TYPE_CAPTION,UI_REGULAR,false,false,false);
-        ui_label_box(ui,b[status_id],status,UI_TYPE_CAPTION,UI_BOLD,true,false,false);
+        ui_label_box(ui,b[status_id],status,UI_TYPE_CAPTION,status_weight,true,false,false);
         ui_fill(ui,b[7]);
         s_hit(app, row, FLUX_ACT_ROW_TXN, txn->id);
     }
@@ -828,7 +829,7 @@ static void draw_reminders(flux_app_t *app)
         return;
     }
     ui_label_box(ui,ui_rect(UI_MARGIN,UI_HEADER_H+UI_SPACE_4,ui->width-2*UI_MARGIN,36),
-                 summary,UI_TYPE_BODY_STRONG,UI_BOLD,false,false,false);
+                 summary,UI_TYPE_HEADLINE,UI_BOLD,false,false,false);
     const bool portrait=ui->height>ui->width;
     const int stride=UI_REMINDERS_STRIDE(ui->width,ui->height);
     const int per_page=ui_page_capacity(ui->height,UI_REMINDERS_TOP,stride);
@@ -892,7 +893,9 @@ static void draw_reminders(flux_app_t *app)
         if(amount_id>=0)ui_label_box(ui,b[amount_id],amount,font,UI_BOLD,true,false,false);
         ui_label_box(ui,b[detail_id],portrait?account_name:detail,UI_TYPE_CAPTION,UI_REGULAR,false,false,false);
         if(kind_id>=0)ui_label_box(ui,b[kind_id],kind,UI_TYPE_CAPTION,UI_REGULAR,false,false,false);
-        ui_button(ui,b[button_id],s_tr(app,STR_MARK_DONE),UI_BTN_PRIMARY);
+        /* Opening settlement is not itself a payment confirmation. Keep
+         * the commit action visually dominant on the subsequent screen. */
+        ui_button(ui,b[button_id],s_tr(app,STR_MARK_DONE),UI_BTN_SECONDARY);
         ui_fill(ui,b[rule_id]);
         s_hit(app,row,FLUX_ACT_ROW_REMINDER,reminder->rule_id);
     }
@@ -926,11 +929,11 @@ static void draw_txn_detail(flux_app_t *app)
         {.parent=-1,.vertical=true,.gap=UI_GAP},
         {.parent=0,.vertical=portrait,.gap=UI_SPACE_16},
         {.parent=1,.width=portrait?0:ui->width*2/5,.height=portrait?156:0,.vertical=true,.gap=UI_SPACE_8},
-        {.parent=2,.height=portrait?64:72},
-        {.parent=2,.height=portrait?48:64},
-        {.parent=2,.height=UI_RULE},
+        {.parent=2,.height=portrait?80:88},
+        {.parent=2,.height=40},
+        {.parent=2,.height=UI_RULE_STRONG},
         {.parent=1,.vertical=true,.gap=UI_SPACE_4},
-        {.parent=0,.height=UI_CONTROL_H,.gap=UI_GAP}
+        {.parent=0,.height=portrait?UI_TOUCH_PREFERRED:UI_CONTROL_H,.gap=UI_GAP}
     };
     int used=8;
     const int mark=pending?used++:-1;
