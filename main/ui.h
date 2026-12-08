@@ -9,10 +9,10 @@
 
 /* Shared screen pagination geometry, including non-touch navigation. */
 #define UI_TIMELINE_TOP (UI_HEADER_H+18)
-#define UI_TIMELINE_STRIDE(w,h) ((h)>(w)?148:90)
+#define UI_TIMELINE_STRIDE(w,h) ((h)>(w)?156:90)
 #define UI_REMINDERS_TOP (UI_HEADER_H+48)
 #define UI_REMINDERS_STRIDE(w,h) ((h)>(w)?196:108)
-#define UI_ACCOUNT_STRIDE(w,h) ((h)>(w)?148:86)
+#define UI_ACCOUNT_STRIDE(w,h) ((h)>(w)?164:86)
 #define UI_ENTRY_STRIDE 86
 #define UI_RULES_STRIDE(w,h) ((h)>(w)?180:104)
 #define UI_PICKER_TOP (UI_HEADER_H+UI_SPACE_16)
@@ -212,6 +212,8 @@ typedef struct {
 ui_control_text_t ui_measure_control_text(ui_t *ui, ui_rect_t area,
                                          const char *text, ui_font_t preferred,
                                          ui_weight_t weight);
+void ui_control_label_left(ui_t *ui,ui_rect_t area,const char *text,ui_font_t preferred,
+                           ui_weight_t weight,bool inverse);
 void ui_control_label(ui_t *ui, ui_rect_t area, const char *text,
                       ui_font_t preferred, ui_weight_t weight, bool inverse);
 void ui_editor_value(ui_t *ui, ui_rect_t area, const char *text);
