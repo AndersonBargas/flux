@@ -168,6 +168,7 @@ typedef struct {
     bool vertical, center_x, center_y;
 } ui_layout_node_t;
 
+void ui_clay_memory_stats(uint32_t *capacity,uint32_t *minimum,uint32_t *peak);
 bool ui_component_layout(ui_t *ui, ui_rect_t area,
                          const ui_layout_node_t *nodes, int count,
                          ui_rect_t *boxes);
