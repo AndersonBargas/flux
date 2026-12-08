@@ -80,8 +80,8 @@ static void draw_settings(flux_app_t *app)
     s_header(app, flux_i18n(app->settings.lang, STR_SETTINGS), true);
     ui_rect_t sections[4];
     const bool portrait=ui->height>ui->width;
-    const int section_h=portrait?172:118;
-    const int heights[]={section_h,section_h,section_h,24};
+    const int section_h=portrait?208:118;
+    const int heights[]={section_h,section_h,section_h,0};
     s_layout(ui,ui_rect(UI_MARGIN,74,ui->width-2*UI_MARGIN,ui->height-84),
              4,1,heights,portrait?16:6,sections);
     const ui_segment_geometry_t language = ui_settings_section(ui,sections[0],
@@ -104,7 +104,7 @@ static void draw_settings(flux_app_t *app)
 
     char version[64];
     s_join3(version, sizeof(version), s_tr(app, STR_VERSION), " ", FLUX_VERSION);
-    ui_label_box(ui,sections[3],version,UI_TYPE_CAPTION,UI_REGULAR,false,false,false);
+    ui_label_box(ui,sections[3],version,UI_TYPE_CAPTION,UI_REGULAR,false,true,false);
 }
 
 static void draw_list_empty(flux_app_t *app, ui_icon_t icon, const char *title,
@@ -809,8 +809,8 @@ static void draw_reminders(flux_app_t *app)
                       FLUX_ACT_HOME_REGISTRATIONS);
         return;
     }
-    ui_label_box(ui,ui_rect(UI_MARGIN,UI_HEADER_H+UI_SPACE_4,ui->width-2*UI_MARGIN,28),
-                 summary,UI_TYPE_BODY,UI_BOLD,false,false,false);
+    ui_label_box(ui,ui_rect(UI_MARGIN,UI_HEADER_H+UI_SPACE_4,ui->width-2*UI_MARGIN,36),
+                 summary,UI_TYPE_BODY_STRONG,UI_BOLD,false,false,false);
     const bool portrait=ui->height>ui->width;
     const int stride=UI_REMINDERS_STRIDE(ui->width,ui->height);
     const int per_page=ui_page_capacity(ui->height,UI_REMINDERS_TOP,stride);
@@ -857,7 +857,7 @@ static void draw_reminders(flux_app_t *app)
             kind_id=count++;
             n[kind_id]=(ui_layout_node_t){.parent=0,.height=meta};
             button_id=count++;
-            n[button_id]=(ui_layout_node_t){.parent=0,.height=40};
+            n[button_id]=(ui_layout_node_t){.parent=0,.height=80};
         }else{
             const int foot=count++;
             n[foot]=(ui_layout_node_t){.parent=0,.height=48,.gap=UI_GAP,.center_y=true};
