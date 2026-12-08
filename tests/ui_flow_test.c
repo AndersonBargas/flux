@@ -101,14 +101,90 @@ static void type_string(const char *text)
 
 static void type_amount(const char *text)
 {
+    /* Whole-unit fixtures now use the cents-first keypad. */
     for (size_t i = 0U; text[i] != '\0'; i++) {
-        if (text[i] == '.' || text[i] == ',') {
-            tap(FLUX_ACT_KP_DECIMAL, 0U);
-        } else {
-            tap(FLUX_ACT_KP_DIGIT, (uint16_t)(unsigned char)text[i]);
-        }
+        assert(text[i] >= '0' && text[i] <= '9');
+        tap(FLUX_ACT_KP_DIGIT, (uint16_t)(unsigned char)text[i]);
     }
+    tap(FLUX_ACT_KP_DECIMAL, 0U); /* 00 */
     tap(FLUX_ACT_KP_DONE, 0U);
+}
+
+static void test_keypad_edges(void)
+{
+    const flux_lang_t original=app.settings.lang;
+    for(int locale=0;locale<2;++locale){
+        app.settings.lang=locale?FLUX_LANG_PT:FLUX_LANG_EN;
+        const char *zero=locale?"0,00":"0.00";
+        const char *negative_zero=locale?"-0,00":"-0.00";
+        flux_app_open_account_form(&app,0);
+        flux_app_amount_edit(&app,FLUX_FIELD_ACCOUNT_INITIAL);
+        tap(FLUX_ACT_KP_CLEAR,0);
+        assert(app.edit_length==0&&app.edit_text[0]==0);
+        tap(FLUX_ACT_KP_SIGN,0);
+        assert(strcmp(app.edit_text,negative_zero)==0);
+        tap(FLUX_ACT_KP_DIGIT,'1');
+        assert(strcmp(app.edit_text,locale?"-0,01":"-0.01")==0);
+        tap(FLUX_ACT_KP_DIGIT,'2');
+        assert(strcmp(app.edit_text,locale?"-0,12":"-0.12")==0);
+        tap(FLUX_ACT_KP_BACKSPACE,0);
+        assert(strcmp(app.edit_text,locale?"-0,01":"-0.01")==0);
+        tap(FLUX_ACT_KP_BACKSPACE,0);
+        assert(strcmp(app.edit_text,negative_zero)==0);
+        tap(FLUX_ACT_KP_DECIMAL,0);
+        assert(strcmp(app.edit_text,negative_zero)==0);
+        tap(FLUX_ACT_KP_SIGN,0);
+        assert(strcmp(app.edit_text,zero)==0);
+        tap(FLUX_ACT_KP_CLEAR,0);
+        for(int i=0;i<11;++i)tap(FLUX_ACT_KP_DIGIT,'9');
+        const char *maximum=locale?"999999999,99":"999999999.99";
+        assert(strcmp(app.edit_text,maximum)==0);
+        tap(FLUX_ACT_KP_DIGIT,'9');
+        tap(FLUX_ACT_KP_DECIMAL,0);
+        assert(strcmp(app.edit_text,maximum)==0);
+        tap(FLUX_ACT_KP_SIGN,0);
+        const char *negative_maximum=locale?"-999999999,99":"-999999999.99";
+        assert(strcmp(app.edit_text,negative_maximum)==0);
+        tap(FLUX_ACT_KP_DIGIT,'1');
+        tap(FLUX_ACT_KP_DECIMAL,0);
+        assert(strcmp(app.edit_text,negative_maximum)==0);
+        tap(FLUX_ACT_KP_DONE,0);
+        assert(app.account_form.initial_cents==-99999999999LL);
+        assert(app.modal==FLUX_MODAL_NONE&&app.field==FLUX_FIELD_NONE);
+        flux_app_amount_edit(&app,FLUX_FIELD_ACCOUNT_INITIAL);
+        tap(FLUX_ACT_KP_CLEAR,0);
+        tap(FLUX_ACT_KP_SIGN,0);
+        tap(FLUX_ACT_KP_DONE,0);
+        assert(app.account_form.initial_cents==0);
+        assert(strcmp(app.account_form.initial_text,zero)==0);
+        flux_app_open_entry_form(&app,0,FLUX_FLOW_OUT);
+        flux_app_amount_edit(&app,FLUX_FIELD_ENTRY_AMOUNT);
+        tap(FLUX_ACT_KP_CLEAR,0);
+        tap(FLUX_ACT_KP_DONE,0);
+        assert(!app.entry_form.has_amount&&app.entry_form.amount_text[0]==0);
+        assert(app.modal==FLUX_MODAL_NONE&&app.field==FLUX_FIELD_NONE);
+    }
+    app.settings.lang=original;
+}
+
+static void test_native_editor_exit(void)
+{
+    app.settings.flux_keyboard=false;
+    flux_app_open_account_form(&app,0);
+    flux_app_text_edit(&app,FLUX_FIELD_ACCOUNT_NAME);
+    assert(flux_app_text_key(&app,'Z'));
+    tap(FLUX_ACT_MODAL_BLOCK,0);
+    assert(app.os_text_active&&app.field==FLUX_FIELD_ACCOUNT_NAME);
+    tap(FLUX_ACT_KB_DONE,0);
+    assert(app.screen==FLUX_SCREEN_ACCOUNT_FORM);
+    assert(!app.os_text_active&&app.request_screen_keyboard_hide&&app.field==FLUX_FIELD_NONE);
+    assert(strcmp(app.account_form.name,"Z")==0);
+    flux_app_text_edit(&app,FLUX_FIELD_ACCOUNT_BANK);
+    assert(flux_app_text_key(&app,'B'));
+    assert(flux_app_key(&app,FLUX_KEY_ESCAPE));
+    assert(app.screen==FLUX_SCREEN_ACCOUNT_FORM&&!app.os_text_active);
+    assert(strcmp(app.account_form.bank,"B")==0);
+    app.settings.flux_keyboard=true;
 }
 
 int main(void)
@@ -134,6 +210,9 @@ int main(void)
     app.settings.flux_keyboard = true;
     flux_app_go_home(&app);
     flux_canvas_setup(&g, frame, 800, 480);
+    test_keypad_edges();
+    test_native_editor_exit();
+    flux_app_go_home(&app);
 
     /* Empty state: add an account from the home registration path. */
     flux_app_go_accounts(&app);
@@ -146,6 +225,18 @@ int main(void)
     tap(FLUX_ACT_FIELD, FLUX_FIELD_ACCOUNT_OWNER);
     type_string("Dono");
     tap(FLUX_ACT_FIELD, FLUX_FIELD_ACCOUNT_INITIAL);
+    tap(FLUX_ACT_KP_CLEAR, 0U);
+    tap(FLUX_ACT_KP_DIGIT, '1');
+    assert(strcmp(app.edit_text, "0.01") == 0);
+    tap(FLUX_ACT_KP_DIGIT, '2');
+    assert(strcmp(app.edit_text, "0.12") == 0);
+    tap(FLUX_ACT_KP_DIGIT, '3');
+    assert(strcmp(app.edit_text, "1.23") == 0);
+    tap(FLUX_ACT_KP_BACKSPACE, 0U);
+    assert(strcmp(app.edit_text, "0.12") == 0);
+    tap(FLUX_ACT_KP_SIGN, 0U);
+    assert(strcmp(app.edit_text, "-0.12") == 0);
+    tap(FLUX_ACT_KP_SIGN, 0U);
     tap(FLUX_ACT_KP_CLEAR, 0U);
     type_amount("200");
     tap(FLUX_ACT_SAVE_ACCOUNT, 0U);

@@ -7,6 +7,76 @@
 #include "i18n.h"
 #include "money.h"
 
+bool flux_clay_grid(ui_t *ui, ui_rect_t area, int rows, int columns,
+                    const int *heights, int gap, ui_rect_t *out);
+
+/* A bounded fallback keeps input usable if Clay exhausts its arena. */
+static inline void s_layout(ui_t *ui, ui_rect_t area, int rows, int columns,
+                           const int *heights, int gap, ui_rect_t *out)
+{
+    if (flux_clay_grid(ui, area, rows, columns, heights, gap, out)) return;
+    int fixed = 0, flexible = 0, y = area.y;
+    for (int i=0; i<rows; ++i) {
+        if (heights && heights[i]>0) fixed += heights[i];
+        else ++flexible;
+    }
+    const int remaining = area.h - fixed - (rows-1)*gap;
+    const int grow = flexible && remaining>0 ? remaining/flexible : 1;
+    for (int i=0; i<rows; ++i) {
+        const int h = heights && heights[i]>0 ? heights[i] : grow;
+        const int width = area.w - (columns-1)*gap;
+        for (int j=0; j<columns; ++j) {
+            const int left = j*width/columns;
+            const int right = (j+1)*width/columns;
+            out[i*columns+j]=ui_rect(area.x+left+j*gap,y,right-left,h);
+        }
+        y += h+gap;
+    }
+}
+
+/* Shared component tracks. The fallback is counted by the Clay adapter. */
+static inline void s_tracks(ui_t *ui,ui_rect_t rect,bool vertical,int padding,
+                            int gap,int count,const int *sizes,ui_rect_t *out)
+{
+    if(flux_clay_tracks(ui,rect,vertical,padding,gap,count,sizes,out))return;
+    int available=(vertical?rect.h:rect.w)-2*padding-(count-1)*gap;
+    int grow=0;
+    for(int i=0;i<count;++i){if(sizes[i]>0)available-=sizes[i];else ++grow;}
+    int offset=padding;
+    for(int i=0;i<count;++i){
+        const int length=sizes[i]>0?sizes[i]:(grow?available/grow:0);
+        out[i]=vertical?ui_rect(rect.x+padding,rect.y+offset,rect.w-2*padding,length):
+                        ui_rect(rect.x+offset,rect.y+padding,length,rect.h-2*padding);
+        offset+=length+gap;
+    }
+}
+
+/* List rows use a shared separator track with explicit breathing room.
+ * Title and trailing content are aligned in the same horizontal track. */
+static inline void s_row_layout(ui_t *ui,ui_rect_t row,int metadata_rows,ui_rect_t *slots)
+{
+    if(!ui_layout_row(ui,row,metadata_rows,slots)){
+        for(int i=0;i<metadata_rows+2;++i)slots[i]=ui_rect(row.x,row.y,row.w,1);
+        return;
+    }
+    ui_fill(ui,slots[metadata_rows+1]);
+}
+
+static inline void s_cell_text(ui_t *ui,ui_rect_t cell,const char *text,
+                               ui_font_t font,ui_weight_t weight,bool right)
+{
+    ui_label_box(ui,cell,text,font,weight,right,false,false);
+}
+
+static inline void s_list_layout(ui_t *ui, int top, int stride, int count,
+                                ui_rect_t *rows)
+{
+    int heights[32];
+    for (int i=0; i<count; ++i) heights[i]=stride-UI_SPACE_6;
+    s_layout(ui, ui_rect(UI_MARGIN,top,ui->width-2*UI_MARGIN,
+                         count*stride-UI_SPACE_6), count,1,heights,UI_SPACE_6,rows);
+}
+
 static inline const char *s_tr(const flux_app_t *app, flux_str_t id)
 {
     return flux_i18n(app->settings.lang, id);
@@ -80,70 +150,69 @@ static inline void s_money_text(const flux_app_t *app, int64_t cents, bool sign,
     flux_money_format(cents, app->settings.lang, app->settings.currency, out, capacity);
 }
 
+/* Header targets own the full empty gutter beside the title. The visible
+ * glyph and action face stay unchanged; no hit crosses the divider or title. */
+static inline ui_rect_t s_header_touch(const ui_t *ui,bool action)
+{
+    const ui_rect_t face=action?ui->header_action:ui->header_back;
+    if(face.w<=0||face.h<=0)return face;
+    const int x=action?ui->header_title.x+ui->header_title.w:0;
+    const int right=action?ui->width:ui->header_title.x;
+    return ui_rect(x,0,right-x,ui->header_divider.y);
+}
+
 static inline void s_header(flux_app_t *app, const char *title, bool back)
 {
-    ui_header(&app->ui, title, back);
+    ui_header(&app->ui, title, back, false);
     if (back) {
-        s_hit(app, ui_back_rect(), FLUX_ACT_BACK, 0U);
+        s_hit(app,s_header_touch(&app->ui,false),FLUX_ACT_BACK,0U);
     }
 }
 
 static inline void s_header_add(flux_app_t *app, const char *title, flux_action_t action)
 {
-    s_header(app, title, true);
-    const ui_rect_t rect = ui_header_action_rect(&app->ui);
+    ui_header(&app->ui,title,true,true);
+    s_hit(app,s_header_touch(&app->ui,false),FLUX_ACT_BACK,0U);
+    const ui_rect_t rect = app->ui.header_action;
     ui_icon_button(&app->ui, rect, UI_ICON_PLUS, true);
-    s_hit(app, rect, action, 0U);
+    s_hit(app,s_header_touch(&app->ui,true),action,0U);
 }
 
 static inline void s_header_delete(flux_app_t *app, const char *title)
 {
-    s_header(app, title, true);
-    const ui_rect_t rect = ui_header_action_rect(&app->ui);
+    ui_header(&app->ui,title,true,true);
+    s_hit(app,s_header_touch(&app->ui,false),FLUX_ACT_BACK,0U);
+    const ui_rect_t rect = app->ui.header_action;
     ui_icon_button(&app->ui, rect, UI_ICON_TRASH, false);
-    s_hit(app, rect, FLUX_ACT_DELETE, 0U);
+    s_hit(app,s_header_touch(&app->ui,true),FLUX_ACT_DELETE,0U);
 }
 
-static inline void s_page_controls(flux_app_t *app, uint8_t page, uint8_t pages,
-                                   flux_action_t prev_action, flux_action_t next_action)
+static inline void s_page_controls(flux_app_t *app,uint8_t page,uint8_t pages,
+                                   int count,int per_page,
+                                   flux_action_t prev_action,flux_action_t next_action)
 {
-    ui_page_footer(&app->ui, page, pages);
-    if (pages <= 1U) {
-        return;
-    }
-    const int y = app->height - 46;
-    const ui_rect_t prev = ui_rect(UI_MARGIN, y, 52, 36);
-    const ui_rect_t next = ui_rect(app->width - UI_MARGIN - 52, y, 52, 36);
-    s_hit(app, prev, prev_action, 0U);
-    s_hit(app, next, next_action, 0U);
+    const ui_pagination_geometry_t g=ui_page_footer(&app->ui,page,pages,count,per_page);
+    if(pages<=1U)return;
+    if(page>0U&&g.prev.w>0)s_hit(app,g.prev,prev_action,0U);
+    if(page+1U<pages&&g.next.w>0)s_hit(app,g.next,next_action,0U);
 }
 
-static inline void s_empty_state(flux_app_t *app, ui_icon_t icon, const char *title,
-                                 const char *hint, const char *cta, flux_action_t action)
+static inline void s_segment(flux_app_t *app,ui_rect_t rect,const char *left,
+                             const char *right,int selected,flux_action_t a,flux_action_t b)
 {
-    ui_t *ui = &app->ui;
-    const int button_h = 64;
-    const bool has_cta = cta != NULL && cta[0] != '\0';
-    const int group_h = 68 + 16 + 34 + 10 + 26 + (has_cta ? 20 + button_h : 0);
-    int top = UI_HEADER_H + (ui->height - UI_HEADER_H - group_h) / 2;
-    if (top < UI_HEADER_H + 12) {
-        top = UI_HEADER_H + 12;
-    }
-    ui_icon_tile(ui, ui_rect(app->width / 2 - 34, top, 68, 68), icon, false);
-    ui_text_fit_centered(ui, ui_rect(UI_MARGIN, top + 84,
-                                    app->width - UI_MARGIN * 2, 34),
-                         title, UI_FONT_24, UI_BOLD);
-    ui_text_fit_centered(ui, ui_rect(UI_MARGIN, top + 124,
-                                    app->width - UI_MARGIN * 2, 26),
-                         hint, UI_FONT_16, UI_REGULAR);
-    if (has_cta) {
-        const int width = app->width - UI_MARGIN * 2;
-        const int button_w = width > 320 ? 320 : width;
-        const ui_rect_t button = ui_rect((app->width - button_w) / 2,
-                                        top + 174, button_w, button_h);
-        ui_button(ui, button, cta, UI_BTN_PRIMARY);
-        s_hit(app, button, action, 0U);
-    }
+    const ui_segment_geometry_t g=ui_segment(&app->ui,rect,left,right,selected);
+    if(g.hit[0].w>0)s_hit(app,g.hit[0],a,0U);
+    if(g.hit[1].w>0)s_hit(app,g.hit[1],b,0U);
+}
+
+static inline void s_empty_state(flux_app_t *app,ui_icon_t icon,const char *title,
+                                 const char *hint,const char *cta,flux_action_t action)
+{
+    ui_t *ui=&app->ui;
+    const ui_rect_t area=ui_rect(UI_MARGIN,UI_HEADER_H,ui->width-2*UI_MARGIN,
+                                  ui->height-UI_HEADER_H-UI_SPACE_8);
+    const ui_rect_t hit=ui_empty_state(ui,area,icon,title,hint,cta);
+    if(cta&&cta[0]&&hit.w>0)s_hit(app,hit,action,0U);
 }
 
 static inline void s_draw_toast(flux_app_t *app)

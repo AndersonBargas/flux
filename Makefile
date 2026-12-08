@@ -4,13 +4,13 @@ BUILD := build-host
 
 CORE_SRCS := main/book.c main/dates.c main/i18n.c main/money.c main/store.c
 APP_SRCS := main/app.c main/book.c main/canvas.c main/dates.c main/i18n.c main/modals.c \
-            main/money.c main/screens.c main/store.c main/ui.c
+            main/money.c main/home_clay.c main/screens.c main/store.c main/ui.c main/ui_components.c
 U8G2_SRCS := $(wildcard main/vendor/u8g2/*.c)
 FONT_SRCS := $(wildcard main/fonts/*.c)
 
-.PHONY: all test ui-test compact-test device-test preview loader-check elf-check clean
+.PHONY: all test ui-test compact-test device-test preview gallery tokens-check loader-check elf-check clean
 
-all: test ui-test compact-test device-test preview
+all: test ui-test compact-test device-test preview gallery
 
 $(BUILD):
 	mkdir -p $(BUILD)
@@ -23,7 +23,10 @@ ui-test: | $(BUILD)
 	$(CC) $(CFLAGS) tests/ui_flow_test.c $(APP_SRCS) $(U8G2_SRCS) $(FONT_SRCS) -o $(BUILD)/ui-flow-test
 	$(BUILD)/ui-flow-test
 
-compact-test: | $(BUILD)
+tokens-check:
+	python3 scripts/gen_ui_tokens.py --check
+
+compact-test: tokens-check | $(BUILD)
 	$(CC) $(CFLAGS) tests/compact_test.c $(APP_SRCS) $(U8G2_SRCS) $(FONT_SRCS) -o $(BUILD)/compact-test
 	$(BUILD)/compact-test
 
@@ -34,6 +37,12 @@ device-test: | $(BUILD)
 preview: | $(BUILD)
 	$(CC) $(CFLAGS) tools/preview.c $(APP_SRCS) $(U8G2_SRCS) $(FONT_SRCS) -o $(BUILD)/preview
 	$(BUILD)/preview $(BUILD)/screens
+
+gallery: tokens-check | $(BUILD)
+	$(CC) $(CFLAGS) tools/gallery.c $(APP_SRCS) $(U8G2_SRCS) $(FONT_SRCS) -o $(BUILD)/gallery-render
+	mkdir -p $(BUILD)/gallery
+	$(BUILD)/gallery-render $(BUILD)/gallery
+	python3 scripts/build_gallery.py $(BUILD)/gallery
 
 # Run after `idf.py elf` and from a checkout where ../src/services is SolarOS.
 loader-check: | $(BUILD)

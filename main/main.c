@@ -303,7 +303,7 @@ int main(int argc, char **argv)
     uint16_t width = 0U;
     uint16_t height = 0U;
     if (device.app->video_dimensions(&width, &height) != SOLAR_OS_NATIVE_OK ||
-        width < 320U || height < 240U) {
+        width < 240U || height < 240U) {
         return 3;
     }
     device.height = (int)(height / 8U) * 8U;
@@ -340,9 +340,10 @@ int main(int argc, char **argv)
     (void)device_read_calendar(&today);
     const flux_io_t io = {device_read, device_write, &device};
     const uint64_t start_us = device.app->time_us();
-    device.scale2 = device.width == 400 && device.height == 240;
-    const int layout_width = device.scale2 ? 800 : device.width;
-    const int layout_height = device.scale2 ? 480 : device.height;
+    device.scale2 = (device.width == 400 && device.height == 240) ||
+                    (device.width == 240 && device.height == 400);
+    const int layout_width = device.scale2 ? device.width * 2 : device.width;
+    const int layout_height = device.scale2 ? device.height * 2 : device.height;
     flux_app_init(&app, &io, device.path, today, layout_width, layout_height, start_us);
     flux_app_set_ui_scale(&app, device.scale2 ? 2 : 1);
     device.last_calendar_us = start_us;

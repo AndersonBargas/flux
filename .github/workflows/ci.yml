@@ -31,3 +31,88 @@ jobs:
 
       - name: Render every screen
         run: make preview
+
+      - name: Convert native frames to PNG
+        run: |
+          python3 -m pip install --user pillow
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          src = Path("build-host/screens")
+          dst = Path("build-host/preview-png")
+          dst.mkdir(parents=True, exist_ok=True)
+          frames = sorted(src.glob("*.pbm"))
+          if not frames:
+              raise SystemExit("No native preview frames produced")
+          for frame in frames:
+              with Image.open(frame) as image:
+                  image.convert("1").save(dst / (frame.stem + ".png"))
+          import json
+          import hashlib
+          records = [json.loads(line) for line in (src / "screen-audit.jsonl").read_text().splitlines()]
+          if len(records) != len(frames) or {r["file"] for r in records} != {f.stem + ".png" for f in frames}:
+              raise SystemExit("Screen audit matrix does not match native frames")
+          for record in records:
+              record["sha256"] = hashlib.sha256((dst / record["file"]).read_bytes()).hexdigest()
+          summary = {"frames": len(records), "layouts": sum(r["layouts"] for r in records),
+                     "fallbacks": sum(r["fallbacks"] for r in records),
+                     "activeTargets": sum(len(r["targets"]) for r in records),
+                     "smallTargets": sum(r["smallTargets"] for r in records),
+                     "preferredLogicalPixels": 80}
+          (dst / "screen-audit.json").write_text(json.dumps({"summary":summary,"frames":records}, indent=2))
+          print(json.dumps(summary))
+          memory = json.loads((src / "clay-memory.json").read_text())
+          (dst / "clay-memory.json").write_text(json.dumps(memory, indent=2))
+          print(json.dumps(memory))
+          PY
+
+      - name: Record host binary sections (not device ELF)
+        run: |
+          size -A build-host/preview build-host/device-harness > build-host/preview-png/host-sections.txt
+          nm -S --size-sort build-host/preview | tail -30 >> build-host/preview-png/host-sections.txt
+          cat build-host/preview-png/clay-memory.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload screen previews
+        id: previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: flux-native-previews
+          path: |
+            build-host/preview-png/*.png
+            build-host/preview-png/screen-audit.json
+            build-host/preview-png/clay-memory.json
+            build-host/preview-png/host-sections.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Link previews from CI summary
+        run: |
+          echo "## Flux native screen previews" >> "$GITHUB_STEP_SUMMARY"
+          echo "[Download PNG previews (800x480 and 400x240)](${{ steps.previews.outputs.artifact-url }})" >> "$GITHUB_STEP_SUMMARY"
+          echo "Rendered by the actual 1-bit canvas using fictional fixture data." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Render and validate Component Gallery
+        run: make gallery
+
+      - name: Upload Component Gallery
+        id: gallery
+        uses: actions/upload-artifact@v4
+        with:
+          name: flux-component-gallery
+          path: |
+            build-host/gallery/index.html
+            build-host/gallery/manifest.json
+            build-host/gallery/*.png
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Link Component Gallery from CI summary
+        run: |
+          echo "## Flux Component Gallery" >> "$GITHUB_STEP_SUMMARY"
+          echo "[Download offline catalog and native PNGs](${{ steps.gallery.outputs.artifact-url }})" >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          s = json.load(open("build-host/gallery/manifest.json"))["summary"]
+          print(f'{s["stories"]} scenarios · {s["frames"]} frames · {s["families"]} families · {s["fallbacks"]} Clay failures')
+          print(f'{s["smallTargets"]}/{s["targets"]} documented targets below preferred size. Manual visual approval remains separate.')
+          PY

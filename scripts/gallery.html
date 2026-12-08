@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flux · Component Gallery</title>
+<style>
+:root{color-scheme:light;--ink:#171714;--muted:#686862;--line:#d5d5cc;--paper:#f7f7f2;--white:#fff;--accent:#245b49;font-family:system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink)}
+header{padding:32px clamp(16px,4vw,64px) 24px;border-bottom:1px solid var(--line);background:var(--white)}
+.eyebrow{font-size:12px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);font-weight:700}
+h1{font-size:clamp(30px,5vw,52px);letter-spacing:-.045em;margin:8px 0}h2{font-size:20px;margin:0}p{line-height:1.5}header p{max-width:800px}
+.stats{display:flex;flex-wrap:wrap;gap:24px;margin-top:20px}.stat{min-width:110px}.stat b{display:block;font-size:26px;font-variant-numeric:tabular-nums}.stat small{color:var(--muted)}
+main{max-width:1700px;margin:auto;padding:24px clamp(12px,3vw,40px) 60px}
+.controls{background:var(--white);border:1px solid var(--line);padding:16px;display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:20px;border-radius:8px}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:650}select,input,button,textarea{font:inherit;color:inherit}select,input[type=search],button{min-height:40px;border:1px solid #aaa99e;border-radius:4px;background:white;padding:7px 10px}button{cursor:pointer;font-weight:650}button:hover{background:#ecece6}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #326d57;outline-offset:2px}
+.toggle{flex-direction:row;align-items:center;min-height:40px;font-size:13px}.toggle input{width:18px;height:18px}
+.notice{font-size:13px;border-left:3px solid #927443;padding:4px 12px;margin:12px 0 22px;max-width:960px}.count{color:var(--muted);font-size:13px;margin:12px 0}
+.story{border-top:2px solid var(--ink);padding:16px 0 28px;margin-top:24px}.story-head{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px}.story-head small{color:var(--muted);display:block;margin-bottom:4px}.story-head button{font-size:13px}
+.frames{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px;align-items:start}
+.frame{background:white;border:1px solid var(--line);border-radius:6px;overflow:hidden;min-width:0}.frame-head{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px 12px;font-size:13px}.frame-head b{font-size:13px}
+.device{display:flex;justify-content:center;align-items:center;background:#eaeae4;padding:14px;min-height:160px;overflow:auto}.viewport{position:relative;flex:none;max-width:100%;border:1px solid #92928a;background:white;line-height:0}.viewport img{display:block;width:100%;height:auto;image-rendering:pixelated;cursor:zoom-in}.viewport svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none}.show-boxes .viewport svg{display:block}
+.meta{padding:12px;font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 12px}.ok{color:var(--accent);font-weight:650}.warn{color:#835719;font-weight:650}
+.review{border-top:1px solid var(--line);padding:12px}.review summary{cursor:pointer;font-size:13px;font-weight:650}.ratings{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:12px 0}.ratings select{width:100%}.review textarea{width:100%;border:1px solid var(--line);border-radius:4px;padding:8px;resize:vertical;min-height:65px}.review .status{margin-top:8px;width:100%}
+dialog{border:1px solid var(--line);border-radius:8px;max-width:95vw;max-height:94vh;padding:16px;background:white;overflow:auto}dialog::backdrop{background:#000a}dialog header{padding:0 0 12px;display:flex;gap:16px;align-items:center;justify-content:space-between;border:0}dialog .viewport{max-width:none}dialog .device{min-width:0;max-width:85vw;max-height:80vh;justify-content:start}dialog p{font-size:13px}
+@media(max-width:600px){header{padding:24px 16px}.controls{padding:10px;gap:8px}label{flex:1 1 120px}.toggle{flex:1 1 150px}.story-head{align-items:start}.stats{gap:16px}}
+@media print{.controls,.story-head button,.review,dialog{display:none!important}body{background:white}.story{break-inside:avoid}.frames{grid-template-columns:repeat(2,1fr)}.device{padding:4px}.frame{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header><div class="eyebrow">Flux / Compact Editorial / Design system</div><h1>Component Gallery</h1><p>Catálogo de componentes isolados, renderizados pelo mesmo código C, Clay e U8g2 do aplicativo. Use os filtros para comparar orientação, escala, idioma e estados; as imagens são bitmaps reais de 1 bit.</p><div class="stats" id="stats"></div></header>
+<main>
+<section class="controls" aria-label="Filtros e visualização">
+<label>Família<select id="family"><option value="">Todas</option></select></label>
+<label>Idioma<select id="lang"><option value="pt">Português</option><option value="en">English</option><option value="">Ambos</option></select></label>
+<label>Modo<select id="mode"><option value="">Quatro modos</option><option value="landscape-s1">Horizontal · S1</option><option value="landscape-s2">Horizontal · S2</option><option value="portrait-s1">Vertical · S1</option><option value="portrait-s2">Vertical · S2</option></select></label>
+<label>Pesquisar<input id="search" type="search" placeholder="Campo, editor, header…"></label>
+<label>Revisão<select id="reviewFilter"><option value="">Todas</option><option value="pending">Pendentes</option><option value="approved">Aprovadas</option><option value="changes">Ajustar</option></select></label>
+<label>Visualização<select id="crop"><option value="crop">Recorte do componente</option><option value="full">Tela inteira</option></select></label>
+<label class="toggle"><input type="checkbox" id="boxes"> Exibir geometria Clay</label>
+<label class="toggle"><input type="checkbox" id="touch"> Apenas alvos abaixo da meta</label>
+<button id="export">Exportar avaliações</button><button id="import">Importar avaliações</button><input type="file" id="reviewFile" accept="application/json,.json" hidden><button id="reset">Limpar filtros</button>
+</section>
+<div class="notice"><strong>O que foi validado:</strong> presença de pixels, dimensões, cobertura da matriz e ausência de falhas de layout. A meta de toque é 80 px lógicos (40 px no Scale 2); valores menores são sinalizados, não ocultados. As notas de aparência, usabilidade, legibilidade e intuitividade são avaliações humanas, não geradas automaticamente. Os retângulos registrados incluem áreas externas e folhas internas, portanto podem se conter. Os alvos são ocorrências nas capturas, não controles únicos. Os recortes mantêm os pixels originais; selecione Tela inteira para ver o contexto. As imagens são estáticas, não uma simulação do toque.</div>
+<div id="count" class="count" role="status"></div><div id="stories"></div>
+</main>
+<dialog id="zoom"><header><b id="zoomTitle"></b><button id="close">Fechar</button></header><div id="zoomImage"></div><p>Ampliação em pixels inteiros (2×), sem interpolação. Pressione Esc para fechar.</p></dialog>
+<script>
+const data=/*__GALLERY_DATA__*/;
+const $=id=>document.getElementById(id);
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const modeNames={"landscape-s1":"Horizontal S1","landscape-s2":"Horizontal S2","portrait-s1":"Vertical S1","portrait-s2":"Vertical S2"};
+const criteria=["Aparência","Usabilidade","Legibilidade","Intuitividade","Consistência visual","Aproveitamento do espaço","Uso do Clay","Acabamento"];
+const perfect=scores=>criteria.every(c=>Number(scores?.[c])===10);
+const storeKey="flux-gallery-review-v2";
+let reviews={};let persistent=true;
+try{reviews=JSON.parse(localStorage.getItem(storeKey)||"{}")||{}}catch(e){persistent=false}
+function save(){try{localStorage.setItem(storeKey,JSON.stringify(reviews))}catch(e){persistent=false}}
+const key=f=>[f.id,f.language,f.mode,f.sha256].join(":");
+const review=f=>reviews[key(f)]||{status:"pending",scores:{},notes:""};
+function change(f,patch){const next={...review(f),...patch};if(next.status==="approved"&&!perfect(next.scores))next.status="pending";reviews[key(f)]=next;save();updateCount()}
+function updateCount(){const shown=filtered();const approved=data.frames.filter(f=>review(f).status==="approved").length;$("count").textContent=shown.length+" capturas exibidas · "+approved+"/"+data.frames.length+" aprovadas manualmente"+(persistent?"":" · armazenamento local indisponível, exporte antes de fechar")}
+function filtered(){const q=$("search").value.toLowerCase().trim();return data.frames.filter(f=>(!$("family").value||f.family===$("family").value)&&(!$("lang").value||f.language===$("lang").value)&&(!$("mode").value||f.mode===$("mode").value)&&(!q||[f.id,f.title,f.family].join(" ").toLowerCase().includes(q))&&(!$("touch").checked||f.smallTargets)&&(!$("reviewFilter").value||review(f).status===$("reviewFilter").value))}
+function view(f,zoom=false){
+ const cropped=$("crop").value==="crop"&&f.crop;
+ const [cx,cy,cw,ch]=cropped?f.crop:[0,0,f.width,f.height];
+ const host=el("div","device");const v=el("div","viewport");v.style.width=(zoom?cw*2:cw)+"px";if(zoom)v.style.maxWidth="none";
+ const img=el("img");img.src=cropped?f.cropImage:f.image;img.alt=f.title+" — "+modeNames[f.mode];img.width=cw;img.height=ch;img.loading=zoom?"eager":"lazy";img.decoding="async";if(!zoom){img.tabIndex=0;img.setAttribute("role","button");img.onclick=()=>openZoom(f);img.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openZoom(f)}}}
+ v.append(img);
+ const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox",[cx*f.scale,cy*f.scale,cw*f.scale,ch*f.scale].join(" "));svg.setAttribute("aria-hidden","true");
+ for(const b of f.boxes){const r=document.createElementNS(ns,"rect");for(const a of ["x","y","w","h"])r.setAttribute(a==="w"?"width":a==="h"?"height":a,b[a]);r.setAttribute("fill",b.target?"#c67a1714":"none");r.setAttribute("stroke",b.target?"#c67a17":"#287c8a");r.setAttribute("stroke-width",1);r.setAttribute("stroke-dasharray",b.target?"5 3":"2 2");svg.append(r)}
+ v.append(svg);host.append(v);return host
+}
+function openZoom(f){$("zoomTitle").textContent=f.title+" · "+f.width+"×"+f.height;const z=$("zoomImage");z.replaceChildren(view(f,true));$("zoom").showModal()}
+function frame(f){
+ const c=el("article","frame"),h=el("div","frame-head");h.append(el("b",null,modeNames[f.mode]+" · "+f.language.toUpperCase()),el("span",null,f.width+"×"+f.height));c.append(h,view(f));
+ const m=el("div","meta");m.append(el("span","ok","Clay: "+f.clayLayouts+" layouts · 0 falhas"),el("span",null,f.inkPercent+"% tinta"),el("span",null,f.boxes.length+" regiões"));
+ if(f.minTarget)m.append(el("span",f.smallTargets?"warn":"ok","Menor alvo: "+Math.floor(f.minTarget/f.scale)+" px físicos"));
+ if(f.smallTargets)m.append(el("span","warn",f.smallTargets+" abaixo da meta"));
+ if(f.incompleteControls)m.append(el("span","warn",f.incompleteControls+" rótulo(s) incompleto(s)"));c.append(m);
+ const d=el("details","review");d.append(el("summary",null,"Avaliação manual · "+(review(f).status==="approved"?"aprovada":review(f).status==="changes"?"ajustar":"pendente")));
+ const ratings=el("div","ratings");for(const name of criteria){const l=el("label",null,name),s=el("select");s.append(new Option("Sem nota",""));for(let i=0;i<=10;i++)s.append(new Option(i+"/10",String(i)));s.value=review(f).scores[name]??"";s.onchange=()=>change(f,{scores:{...review(f).scores,[name]:s.value}});l.append(s);ratings.append(l)}d.append(ratings);
+ const notes=el("textarea");notes.placeholder="Observações e correções necessárias";notes.setAttribute("aria-label","Observações");notes.value=review(f).notes;notes.oninput=()=>change(f,{notes:notes.value});d.append(notes);
+ const st=el("select","status");st.setAttribute("aria-label","Estado de aprovação");st.append(new Option("Pendente","pending"),new Option("Aprovar","approved"),new Option("Solicitar ajustes","changes"));st.value=review(f).status;st.onchange=()=>{if(st.value==="approved"&&!perfect(review(f).scores)){alert("A aprovação exige 10/10 em todos os oito critérios.");st.value=review(f).status;return}change(f,{status:st.value});d.querySelector("summary").textContent="Avaliação manual · "+(st.value==="approved"?"aprovada":st.value==="changes"?"ajustar":"pendente")};d.append(st);c.append(d);return c
+}
+function render(){
+ document.body.classList.toggle("show-boxes",$("boxes").checked);
+ const fs=filtered(),groups=new Map();for(const f of fs){if(!groups.has(f.id))groups.set(f.id,[]);groups.get(f.id).push(f)}
+ const frag=document.createDocumentFragment();
+ for(const [id,items] of groups){const section=el("section","story");section.id=id;const h=el("div","story-head"),heading=el("div");heading.append(el("small",null,items[0].family+" / "+id),el("h2",null,items[0].title));const btn=el("button",null,"Comparar só este");btn.onclick=()=>{$("search").value=id;render();window.scrollTo({top:0,behavior:"smooth"})};h.append(heading,btn);section.append(h);const grid=el("div","frames");for(const f of items)grid.append(frame(f));section.append(grid);frag.append(section)}
+ $("stories").replaceChildren(frag);updateCount();
+}
+for(const family of Object.keys(data.summary.familiesBreakdown))$("family").append(new Option(family,family));
+for(const [n,label] of [[data.summary.stories,"cenários"],[data.summary.frames,"capturas nativas"],[data.summary.families,"famílias"],[data.summary.fallbacks,"falhas Clay"],[data.summary.smallTargets+" / "+data.summary.targets,"alvos abaixo da meta"],[data.summary.incompleteControls??0,"rótulos de ação incompletos"]]){const s=el("div","stat");s.append(el("b",null,String(n)),el("small",null,label));$("stats").append(s)}
+for(const id of ["family","lang","mode","reviewFilter","touch","crop"])$(id).onchange=render;$("search").oninput=render;$("boxes").onchange=()=>document.body.classList.toggle("show-boxes",$("boxes").checked);
+$("close").onclick=()=>$("zoom").close();
+$("reset").onclick=()=>{for(const id of ["family","mode","search","reviewFilter"])$(id).value="";$("lang").value="pt";$("crop").value="crop";$("touch").checked=false;$("boxes").checked=false;render()};
+$("export").onclick=()=>{const out=data.frames.map(f=>({id:f.id,language:f.language,mode:f.mode,sha256:f.sha256,...review(f)}));const url=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:"application/json"}));const a=el("a");a.href=url;a.download="flux-gallery-review.json";a.click();URL.revokeObjectURL(url)};
+$("import").onclick=()=>$("reviewFile").click();
+$("reviewFile").onchange=async()=>{
+ const file=$("reviewFile").files[0];if(!file)return;
+ try{
+  const incoming=JSON.parse(await file.text());if(!Array.isArray(incoming))throw Error("Formato inválido");
+  const valid=new Set(data.frames.map(key));let accepted=0,skipped=0;
+  for(const item of incoming){
+   const id=[item.id,item.language,item.mode,item.sha256].join(":");
+   if(!valid.has(id)){skipped++;continue}
+   const scores={};for(const name of criteria){const v=item.scores?.[name];if(v!==undefined&&v!==""&&Number.isInteger(Number(v))&&Number(v)>=0&&Number(v)<=10)scores[name]=String(v)}
+   reviews[id]={scores,notes:typeof item.notes==="string"?item.notes:"",status:item.status==="approved"&&perfect(scores)?"approved":item.status==="changes"?"changes":"pending"};accepted++;
+  }
+  save();render();$("count").textContent+=" · "+accepted+" avaliações importadas, "+skipped+" de outros bitmaps ignoradas";
+ }catch(e){$("count").textContent="Não foi possível importar: "+e.message}
+ $("reviewFile").value="";
+};
+render();
+</script>
+</body></html>
