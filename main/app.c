@@ -24,15 +24,11 @@ static uint8_t app_page_count(int count, int per_page)
 
 static void app_set_screen(flux_app_t *app, flux_screen_t screen, flux_screen_t back)
 {
-    if(app->os_text_active){
-        app->os_text_active=false;
-        app->request_screen_keyboard=false;
-        app->request_screen_keyboard_hide=true;
-    }
     app->screen = screen;
     app->back_screen = back;
     app->modal = FLUX_MODAL_NONE;
     app->field = FLUX_FIELD_NONE;
+    app->list_page = 0U;
     app->dirty = true;
 }
 
@@ -177,7 +173,7 @@ static void app_refresh_reminders(flux_app_t *app)
 {
     app->reminder_count = flux_book_reminders(&app->book, app->today, app->reminders,
                                               FLUX_REMINDERS_MAX);
-    const uint8_t pages = app_page_count(app->reminder_count, ui_page_capacity(app->height,UI_REMINDERS_TOP,UI_REMINDERS_STRIDE(app->width,app->height)));
+    const uint8_t pages = app_page_count(app->reminder_count, 3);
     if (app->reminder_page >= pages) {
         app->reminder_page = pages > 0U ? (uint8_t)(pages - 1U) : 0U;
     }
@@ -326,7 +322,6 @@ void flux_app_render(flux_app_t *app, u8g2_t *g)
     ui_set_scale(&app->ui, app->ui_scale);
     ui_clear(&app->ui);
     app->hit_count = 0;
-    app->hit_error=false;
     flux_app_screens_render(app);
     app->dirty = false;
 }
@@ -349,7 +344,7 @@ bool flux_app_flush(flux_app_t *app)
 
 static void app_refresh_picker(flux_app_t *app)
 {
-    const uint8_t pages = app_page_count(app->picker_count, ui_page_capacity(app->height,UI_PICKER_TOP,UI_PICKER_STRIDE(app->width,app->height)));
+    const uint8_t pages = app_page_count(app->picker_count, 4);
     if (app->picker_page >= pages) {
         app->picker_page = pages > 0U ? (uint8_t)(pages - 1U) : 0U;
     }
@@ -598,7 +593,7 @@ static void app_save_account(flux_app_t *app)
     app->storage_dirty = true;
     const bool saved = app_save(app);
     app_refresh_reminders(app);
-    app_set_screen(app, FLUX_SCREEN_ACCOUNTS, FLUX_SCREEN_REGISTRATIONS);
+    flux_app_go_accounts(app);
     if (saved) {
         app->toast_active = false;
         flux_app_toast(app, flux_i18n(app->settings.lang, STR_SAVED), false, app->now_us);
@@ -643,7 +638,7 @@ static void app_save_entry(flux_app_t *app)
     app->storage_dirty = true;
     const bool saved = app_save(app);
     app_refresh_reminders(app);
-    app_set_screen(app, FLUX_SCREEN_ENTRIES, FLUX_SCREEN_REGISTRATIONS);
+    flux_app_go_entries(app);
     if (saved) {
         app->toast_active = false;
         flux_app_toast(app, flux_i18n(app->settings.lang, STR_SAVED), false, app->now_us);
@@ -680,7 +675,7 @@ static void app_save_rule(flux_app_t *app)
     app->storage_dirty = true;
     const bool saved = app_save(app);
     app_refresh_reminders(app);
-    app_set_screen(app, app->rule_form.flow == FLUX_FLOW_IN ? FLUX_SCREEN_RULES_IN : FLUX_SCREEN_RULES_OUT, FLUX_SCREEN_REGISTRATIONS);
+    flux_app_go_rules(app, (flux_flow_t)app->rule_form.flow);
     if (saved) {
         app->toast_active = false;
         flux_app_toast(app, flux_i18n(app->settings.lang, STR_SAVED), false, app->now_us);
@@ -796,7 +791,7 @@ static void app_save_settle(flux_app_t *app)
     app->storage_dirty = true;
     const bool saved = app_save(app);
     app_refresh_reminders(app);
-    app_set_screen(app, FLUX_SCREEN_REMINDERS, FLUX_SCREEN_HOME);
+    flux_app_go_reminders(app);
     if (saved) {
         app->toast_active = false;
         flux_app_toast(app, flux_i18n(app->settings.lang, STR_REMINDER_DONE), false,
@@ -839,13 +834,13 @@ static void app_delete_current(flux_app_t *app)
     const bool saved = app_save(app);
     app_refresh_reminders(app);
     if (app->confirm == FLUX_CONFIRM_DELETE_ACCOUNT) {
-        app_set_screen(app, FLUX_SCREEN_ACCOUNTS, FLUX_SCREEN_REGISTRATIONS);
+        flux_app_go_accounts(app);
     } else if (app->confirm == FLUX_CONFIRM_DELETE_ENTRY) {
-        app_set_screen(app, FLUX_SCREEN_ENTRIES, FLUX_SCREEN_REGISTRATIONS);
+        flux_app_go_entries(app);
     } else if (app->confirm == FLUX_CONFIRM_DELETE_RULE) {
-        app_set_screen(app, app->rule_form.flow == FLUX_FLOW_IN ? FLUX_SCREEN_RULES_IN : FLUX_SCREEN_RULES_OUT, FLUX_SCREEN_REGISTRATIONS);
+        flux_app_go_rules(app, (flux_flow_t)app->rule_form.flow);
     } else {
-        app_set_screen(app, FLUX_SCREEN_TIMELINE, FLUX_SCREEN_HOME);
+        flux_app_go_timeline(app);
     }
     if (saved) {
         app->toast_active = false;
@@ -945,14 +940,6 @@ void flux_app_amount_edit(flux_app_t *app, flux_field_t field)
     flux_str_copy(app->edit_text, sizeof(app->edit_text), value);
     app->edit_length = (uint8_t)flux_str_len(app->edit_text);
     app->edit_max = sizeof(app->edit_text) - 1U;
-    /* Canonical two-decimal representation; an empty optional value stays unset. */
-    int64_t cents = 0;
-    if (flux_money_parse(app->edit_text,
-                         flux_money_decimal_separator(app->settings.lang), &cents)) {
-        flux_money_edit_text(cents, flux_money_decimal_separator(app->settings.lang),
-                             app->edit_text, sizeof(app->edit_text));
-        app->edit_length = (uint8_t)flux_str_len(app->edit_text);
-    }
     app->edit_sign = sign;
     app->os_text_active = false;
     app->request_screen_keyboard_hide = true;
@@ -1024,7 +1011,6 @@ bool flux_app_text_key(flux_app_t *app, uint8_t key)
         app->os_text_active = false;
         app->field = FLUX_FIELD_NONE;
         app->modal = FLUX_MODAL_NONE;
-        app->request_screen_keyboard=false;
         app->request_screen_keyboard_hide = true;
         app->dirty = true;
         return true;
@@ -1060,13 +1046,11 @@ static void app_apply_amount(flux_app_t *app)
         app->entry_form.amount_cents = 0;
         app->entry_form.has_amount = false;
         app->entry_form.amount_text[0] = '\0';
-        app->field = FLUX_FIELD_NONE;
         app->modal = FLUX_MODAL_NONE;
         app->dirty = true;
         return;
     }
-    if (!(app->field == FLUX_FIELD_ACCOUNT_INITIAL && app->edit_text[0] == '\0') &&
-        !flux_money_parse(app->edit_text, flux_money_decimal_separator(app->settings.lang),
+    if (!flux_money_parse(app->edit_text, flux_money_decimal_separator(app->settings.lang),
                           &cents)) {
         flux_app_toast(app, flux_i18n(app->settings.lang, STR_ERR_AMOUNT), true, app->now_us);
         return;
@@ -1075,9 +1059,6 @@ static void app_apply_amount(flux_app_t *app)
         flux_app_toast(app, flux_i18n(app->settings.lang, STR_ERR_AMOUNT), true, app->now_us);
         return;
     }
-    flux_money_edit_text(cents, flux_money_decimal_separator(app->settings.lang),
-                         app->edit_text, sizeof(app->edit_text));
-    app->edit_length = (uint8_t)flux_str_len(app->edit_text);
     switch (app->field) {
     case FLUX_FIELD_ACCOUNT_INITIAL:
         app->account_form.initial_cents = cents;
@@ -1209,76 +1190,52 @@ static void app_keyboard_backspace(flux_app_t *app)
     app->dirty = true;
 }
 
-/* Keep the editing buffer canonical, with digits entering from the cents end.
- * A separate negative-zero representation preserves the sign before typing. */
-static void app_keypad_set_cents(flux_app_t *app, int64_t cents, bool negative)
-{
-    const char decimal = flux_money_decimal_separator(app->settings.lang);
-    if (cents == 0 && negative) {
-        app->edit_text[0] = '-';
-        flux_money_edit_text(0, decimal, app->edit_text + 1, sizeof(app->edit_text) - 1);
-    } else {
-        flux_money_edit_text(cents, decimal, app->edit_text, sizeof(app->edit_text));
-    }
-    app->edit_length = (uint8_t)flux_str_len(app->edit_text);
-    app->dirty = true;
-}
-
 static void app_keypad_insert(flux_app_t *app, char ch)
 {
-    if (ch < '0' || ch > '9') return;
-    int64_t cents = 0;
-    const bool negative = app->edit_text[0] == '-';
-    (void)flux_money_parse(app->edit_text,
-                          flux_money_decimal_separator(app->settings.lang), &cents);
-    const int64_t absolute = cents < 0 ? -cents : cents;
-    const int digit = ch - '0';
-    if (absolute > (FLUX_MONEY_CENTS_MAX - digit) / 10) return;
-    const int64_t next = absolute * 10 + digit;
-    app_keypad_set_cents(app, negative ? -next : next, negative);
+    if (app->edit_length + 1U >= app->edit_max) {
+        return;
+    }
+    app->edit_text[app->edit_length++] = ch;
+    app->edit_text[app->edit_length] = '\0';
+    app->dirty = true;
 }
 
 static void app_keypad_backspace(flux_app_t *app)
 {
-    if (!app->edit_length) return;
-    int64_t cents = 0;
-    (void)flux_money_parse(app->edit_text,
-                          flux_money_decimal_separator(app->settings.lang), &cents);
-    app_keypad_set_cents(app, cents / 10, app->edit_text[0] == '-');
+    if (app->edit_length == 0U) {
+        return;
+    }
+    app->edit_length--;
+    app->edit_text[app->edit_length] = '\0';
+    app->dirty = true;
 }
 
 static void app_change_page(flux_app_t *app, int delta)
 {
     int count = 0;
-    int per_page = ui_page_capacity(app->height,UI_LIST_TOP,UI_ENTRY_STRIDE);
+    int per_page = 4;
     uint8_t *page = &app->list_page;
     if (app->modal == FLUX_MODAL_PICKER) {
         count = app->picker_count;
-        per_page = ui_page_capacity(app->height,UI_PICKER_TOP,UI_PICKER_STRIDE(app->width,app->height));
         page = &app->picker_page;
     } else if (app->screen == FLUX_SCREEN_TIMELINE) {
         count = app->book.txn_count;
-        per_page = ui_page_capacity(app->height,UI_TIMELINE_TOP,UI_TIMELINE_STRIDE(app->width,app->height));
         page = &app->timeline_page;
     } else if (app->screen == FLUX_SCREEN_BALANCE) {
         count = app->book.account_count;
-        per_page = ui_page_capacity(app->height,UI_BALANCE_TOP, UI_ACCOUNT_STRIDE(app->width,app->height));
         page = &app->balance_page;
     } else if (app->screen == FLUX_SCREEN_REMINDERS) {
         count = app->reminder_count;
-        per_page = ui_page_capacity(app->height,UI_REMINDERS_TOP,UI_REMINDERS_STRIDE(app->width,app->height));
+        per_page = 3;
         page = &app->reminder_page;
     } else if (app->screen == FLUX_SCREEN_ACCOUNTS) {
         count = app->book.account_count;
-        per_page=ui_page_capacity(app->height,UI_LIST_TOP,UI_ACCOUNT_STRIDE(app->width,app->height));
     } else if (app->screen == FLUX_SCREEN_ENTRIES) {
         count = app->book.entry_count;
     } else if (app->screen == FLUX_SCREEN_RULES_OUT) {
         count = flux_app_rule_count_for_flow(app, FLUX_FLOW_OUT);
-        per_page = ui_page_capacity(app->height,UI_LIST_TOP, UI_RULES_STRIDE(app->width,app->height));
     } else if (app->screen == FLUX_SCREEN_RULES_IN) {
         count = flux_app_rule_count_for_flow(app, FLUX_FLOW_IN);
-        per_page = ui_page_capacity(app->height,UI_LIST_TOP, UI_RULES_STRIDE(app->width,app->height));
     } else {
         return;
     }
@@ -1292,12 +1249,6 @@ static void app_change_page(flux_app_t *app, int delta)
 
 static void app_activate(flux_app_t *app, flux_action_t action, uint16_t id)
 {
-    if(action==FLUX_ACT_MODAL_BLOCK)return;
-    if(app->os_text_active && action==FLUX_ACT_KB_DONE){
-        (void)flux_app_text_key(app,'\r');
-        app_clear_error(app);
-        return;
-    }
     if (app->os_text_active && action != FLUX_ACT_FIELD) {
         app->os_text_active = false;
         app->field = FLUX_FIELD_NONE;
@@ -1543,11 +1494,19 @@ static void app_activate(flux_app_t *app, flux_action_t action, uint16_t id)
         app->dirty = true;
         break;
     case FLUX_ACT_PICK_PREV:
-        app_change_page(app, -1);
+        if (app->picker_page > 0U) {
+            app->picker_page--;
+            app->dirty = true;
+        }
         break;
-    case FLUX_ACT_PICK_NEXT:
-        app_change_page(app, 1);
+    case FLUX_ACT_PICK_NEXT: {
+        const int pages = (app->picker_count + 3) / 4;
+        if ((int)app->picker_page + 1 < pages) {
+            app->picker_page++;
+            app->dirty = true;
+        }
         break;
+    }
     case FLUX_ACT_KB_CHAR:
         app_keyboard_insert(app, id);
         break;
@@ -1577,16 +1536,19 @@ static void app_activate(flux_app_t *app, flux_action_t action, uint16_t id)
     case FLUX_ACT_KP_DIGIT:
         app_keypad_insert(app, (char)id);
         break;
-    case FLUX_ACT_KP_DECIMAL: {
-        /* Reuse the former separator action for an atomic double-zero key. */
-        int64_t cents = 0;
-        (void)flux_money_parse(app->edit_text,
-                              flux_money_decimal_separator(app->settings.lang), &cents);
-        if (cents <= FLUX_MONEY_CENTS_MAX / 100 &&
-            cents >= -FLUX_MONEY_CENTS_MAX / 100)
-            app_keypad_set_cents(app, cents * 100, app->edit_text[0] == '-');
+    case FLUX_ACT_KP_DECIMAL:
+        if (app->edit_text[0] != '\0') {
+            bool has_separator = false;
+            for (size_t i = 0U; i < app->edit_length; i++) {
+                if (app->edit_text[i] == '.' || app->edit_text[i] == ',') {
+                    has_separator = true;
+                }
+            }
+            if (!has_separator) {
+                app_keypad_insert(app, flux_money_decimal_separator(app->settings.lang));
+            }
+        }
         break;
-    }
     case FLUX_ACT_KP_BACKSPACE:
         app_keypad_backspace(app);
         break;
@@ -1597,10 +1559,20 @@ static void app_activate(flux_app_t *app, flux_action_t action, uint16_t id)
         break;
     case FLUX_ACT_KP_SIGN:
         if (app->edit_sign) {
-            int64_t cents = 0;
-            (void)flux_money_parse(app->edit_text,
-                                  flux_money_decimal_separator(app->settings.lang), &cents);
-            app_keypad_set_cents(app, -cents, app->edit_text[0] != '-');
+            if (app->edit_text[0] == '-') {
+                for (size_t i = 0U; i < app->edit_length; i++) {
+                    app->edit_text[i] = app->edit_text[i + 1U];
+                }
+                app->edit_length--;
+            } else if (app->edit_length + 1U < app->edit_max) {
+                for (size_t i = app->edit_length; i > 0U; i--) {
+                    app->edit_text[i] = app->edit_text[i - 1U];
+                }
+                app->edit_text[0] = '-';
+                app->edit_length++;
+                app->edit_text[app->edit_length] = '\0';
+            }
+            app->dirty = true;
         }
         break;
     case FLUX_ACT_KP_CANCEL:
@@ -1745,9 +1717,7 @@ static flux_hit_t *app_find_hit(flux_app_t *app, int x, int y)
 
 void flux_app_hit(flux_app_t *app, ui_rect_t rect, flux_action_t action, uint16_t id)
 {
-    if (app->hit_count >= FLUX_HITS_MAX || rect.w<=0 || rect.h<=0 ||
-        rect.x<0 || rect.y<0 || rect.x+rect.w>app->width || rect.y+rect.h>app->height) {
-        app->hit_error=true;
+    if (app->hit_count >= FLUX_HITS_MAX) {
         return;
     }
     flux_hit_t *hit = &app->hits[app->hit_count++];
@@ -1775,7 +1745,7 @@ bool flux_app_key(flux_app_t *app, flux_key_t key)
                 app->dirty = true;
             }
         } else {
-            const int pages=app_page_count(app->picker_count,ui_page_capacity(app->height,UI_PICKER_TOP,UI_PICKER_STRIDE(app->width,app->height)));
+            const int pages = (app->picker_count + 3) / 4;
             if ((int)app->picker_page + 1 < pages) {
                 app->picker_page++;
                 app->dirty = true;
@@ -1784,7 +1754,6 @@ bool flux_app_key(flux_app_t *app, flux_key_t key)
         return app->dirty;
     }
     if (key == FLUX_KEY_ESCAPE) {
-        if(app->os_text_active)return flux_app_text_key(app,'\r');
         if (app->modal != FLUX_MODAL_NONE) {
             app->modal = FLUX_MODAL_NONE;
             app->field = FLUX_FIELD_NONE;

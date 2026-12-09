@@ -261,7 +261,6 @@ typedef struct {
 
     flux_hit_t hits[FLUX_HITS_MAX];
     int hit_count;
-    bool hit_error;
 
     bool pointer_down;
     bool pressed_valid;

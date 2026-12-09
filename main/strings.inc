@@ -31,12 +31,12 @@
     X(STR_REMINDERS, "Reminders", "Lembretes") \
     X(STR_REGISTRATIONS, "Registrations", "Cadastros") \
     X(STR_SETTINGS, "Settings", "Configurações") \
-    X(STR_HOME_NEW_HINT, "Income or expense", "Entrada ou saída") \
-    X(STR_HOME_TIMELINE_HINT, "Transactions", "Movimentações") \
+    X(STR_HOME_NEW_HINT, "Record money in or out", "Registre uma entrada ou saída") \
+    X(STR_HOME_TIMELINE_HINT, "What happened, in order", "O que aconteceu, em ordem") \
     X(STR_HOME_BALANCE_HINT, "Where your money stands", "Onde seu dinheiro está") \
-    X(STR_HOME_REMINDERS_HINT, "Due dates", "Vencimentos") \
-    X(STR_HOME_REG_HINT, "Accounts and repeats", "Contas e recorrências") \
-    X(STR_HOME_SETTINGS_HINT, "Preferences", "Preferências") \
+    X(STR_HOME_REMINDERS_HINT, "Today's expected items", "Previstos para hoje") \
+    X(STR_HOME_REG_HINT, "Accounts, entries and repeats", "Contas, lançamentos e recorrências") \
+    X(STR_HOME_SETTINGS_HINT, "Language and currency", "Idioma e moeda") \
     X(STR_DUE_TODAY, "due today", "hoje") \
     X(STR_NOTHING_TODAY, "Nothing for today", "Nada para hoje") \
     X(STR_TOTAL_BALANCE, "Total balance", "Saldo total") \
@@ -102,7 +102,7 @@
     X(STR_AT_CONFIRMATION, "Account at confirmation", "Conta na confirmação") \
     X(STR_DAYS, "days", "dias") \
     \
-    X(STR_TXN_KNOWN, "Known", "Conhecido") \
+    X(STR_TXN_KNOWN, "Known entry", "Lançamento conhecido") \
     X(STR_ONE_OFF, "One-off", "Pontual") \
     X(STR_CHOOSE_ENTRY, "Choose an entry", "Escolha um lançamento") \
     X(STR_DATE, "Date", "Data") \
